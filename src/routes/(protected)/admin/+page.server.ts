@@ -20,7 +20,7 @@ import { ADMIN, CACHE, DATABASE, LOGGER } from "#lib/services/index.js";
 import type { Logger } from "#lib/services/logger.service.js";
 import { MAILER_SERVICE } from "#lib/services/mailer.service.js";
 import { dev } from "$app/env";
-import { NUVIO_ADMIN_PORT } from "$app/env/private";
+import { NUVIO_ADMIN_PORT, NUVIO_PUBLIC_URL } from "$app/env/private";
 import { resolve } from "$app/paths";
 import type { PageServerLoad } from "./$types";
 
@@ -81,7 +81,7 @@ export const load: PageServerLoad = () => {
 		siteHref:
 			NUVIO_ADMIN_PORT === null
 				? resolve("/(protected)/(app)")
-				: siteUrl(event.url, sitePort(dev)),
+				: siteUrl(event.url, sitePort(dev), NUVIO_PUBLIC_URL),
 		users: deferred(
 			logger,
 			"users",

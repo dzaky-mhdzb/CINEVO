@@ -22,6 +22,11 @@
 					"icon": "container"
 				},
 				{
+					"slug": "deploy-vps",
+					"title": "Deploy on a VPS",
+					"icon": "cloud"
+				},
+				{
 					"slug": "desktop",
 					"title": "Desktop app",
 					"icon": "monitor"

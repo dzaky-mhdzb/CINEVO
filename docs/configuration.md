@@ -97,6 +97,7 @@ The admin page is opt-in and off unless you name at least one administrator.
 | ----------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
 | `NUVIO_ADMIN_EMAILS`          | _empty_ | Addresses allowed to reach `/admin`, comma or whitespace separated                                        |
 | `NUVIO_ADMIN_PORT`            | _unset_ | Serves the admin page on this port only, with its own sign-in; unset keeps it at `/admin` on the site     |
+| `NUVIO_ADMIN_PUBLIC_URL`      | _unset_ | The dashboard's public address when it has a host of its own, for the links between it and the site       |
 | `NUVIO_DATA_DIR`              | `data`  | Where the SQLite database lives (`/app/data` in the image)                                                |
 | `NUVIO_ALLOW_CUSTOM_BACKENDS` | _unset_ | `true` turns **Allow custom backends** on from the first boot; the admin page's own choice wins once made |
 
@@ -104,6 +105,12 @@ With `NUVIO_ADMIN_PORT` set, `/admin` 404s on the site's port, and the admin
 port serves nothing but the dashboard, its sign-in page and the build's assets.
 Its session cookie is separate from the site's, so signing in or out on one does
 not touch the other. Publish that port only where admins can reach it.
+
+The site links to the dashboard at the same host on that port, and back. When
+the two have hosts of their own (behind a tunnel or a reverse proxy, as in
+[Deploy on a VPS](deploy-vps)), set `NUVIO_ADMIN_PUBLIC_URL` to the dashboard's
+address (`https://admin.cinevo.example`) and `NUVIO_PUBLIC_URL` to the site's,
+and the links use those.
 
 Unset `NUVIO_ADMIN_EMAILS` means the admin page 404s for everybody. Addresses on
 this list can always sign in, even while the instance is locked, so a bad

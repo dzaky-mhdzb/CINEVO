@@ -46,13 +46,34 @@ export function isAdminPath(pathname: string): boolean {
 	return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
-/** The dashboard's URL as seen from a page on the site. */
-export function adminUrl(site: URL, port: number): string {
+/**
+ * The dashboard's URL as seen from a page on the site: its public origin when
+ * it has a host of its own (behind a tunnel or proxy), else the site's host on
+ * the admin port.
+ */
+export function adminUrl(
+	site: URL,
+	port: number,
+	publicOrigin: string | null = null,
+): string {
+	if (publicOrigin !== null) {
+		return `${publicOrigin}/admin`;
+	}
 	return `${site.protocol}//${site.hostname}:${port}/admin`;
 }
 
-/** The site's home as seen from the dashboard. */
-export function siteUrl(admin: URL, port: number): string {
+/**
+ * The site's home as seen from the dashboard: the site's public origin when
+ * one is set, else the dashboard's host on the site's port.
+ */
+export function siteUrl(
+	admin: URL,
+	port: number,
+	publicOrigin: string | null = null,
+): string {
+	if (publicOrigin !== null) {
+		return `${publicOrigin}/`;
+	}
 	return `${admin.protocol}//${admin.hostname}:${port}/`;
 }
 

@@ -6,7 +6,7 @@ import { safeColor, toProfileView } from "#lib/nuvio/profile.js";
 import { pullAvatars, pullProfiles } from "#lib/nuvio/profiles-data.js";
 import { adminUrl } from "#lib/server/admin-port.js";
 import { ADMIN, CACHE, SESSION } from "#lib/services/index.js";
-import { NUVIO_ADMIN_PORT } from "$app/env/private";
+import { NUVIO_ADMIN_PORT, NUVIO_ADMIN_PUBLIC_URL } from "$app/env/private";
 import { resolve } from "$app/paths";
 import type { LayoutServerLoad } from "./$types";
 
@@ -82,7 +82,7 @@ export const load: LayoutServerLoad = async ({ locals, url, fetch }) => {
 		adminHref:
 			NUVIO_ADMIN_PORT === null
 				? resolve("admin")
-				: adminUrl(url, NUVIO_ADMIN_PORT),
+				: adminUrl(url, NUVIO_ADMIN_PORT, NUVIO_ADMIN_PUBLIC_URL),
 		access: managed
 			? {
 					expiresAt: managed.isAdmin ? null : managed.expiresAt,

@@ -1,0 +1,45 @@
+# CINEVO on a VPS, behind a Cloudflare Tunnel. Guide: docs/deploy-vps.md
+#
+#   cp .env.example .env    # then fill it in, CLOUDFLARE_TUNNEL_TOKEN included
+#   mkdir -p data && sudo chown -R 10001:10001 data
+#   docker compose -f compose.vps.yaml up -d --build
+#
+# No port is published: the only way in is the tunnel, so the headers below
+# (set by Cloudflare) can be trusted. In the Cloudflare dashboard, point the
+# tunnel's public hostnames at http://cinevo:3000 (the site) and
+# http://cinevo:3001 (the admin dashboard, behind Cloudflare Access).
+
+name: cinevo
+
+services:
+  cinevo:
+    build: .
+    image: cinevo:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 3000
+      NUVIO_ADMIN_PORT: 3001
+      # Cloudflare's edge names the scheme and the visitor's own address.
+      PROTOCOL_HEADER: x-forwarded-proto
+      ADDRESS_HEADER: cf-connecting-ip
+    volumes:
+      - ./data:/app/data
+    networks:
+      - internal
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN:
+        ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on:
+      cinevo:
+        condition: service_healthy
+    networks:
+      - internal
+
+networks:
+  internal:

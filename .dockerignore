@@ -63,6 +63,10 @@ LICENSE
 
 compose.e2e.yaml
 compose.test.yaml
+compose.vps.yaml
+
+# The instance's database and secrets
+/data/
 
 **/playwright.config.ts
 **/playwright.local.config.ts

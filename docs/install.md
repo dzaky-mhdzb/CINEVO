@@ -71,6 +71,10 @@ Keep the account and addon settings in `.env` (see `.env.example`): an addon URL
 often carries its configuration, a debrid key included, so it does not belong in
 a file you share. Then open the site at the HTTPS address your proxy serves.
 
+On a VPS, [Deploy on a VPS](deploy-vps) runs it behind a Cloudflare Tunnel
+instead, with `compose.vps.yaml`: no open port, and Cloudflare Access in front
+of the dashboard.
+
 ## What is in the image
 
 The runtime layer is `debian:bookworm-slim`, `curl` for the health check, and

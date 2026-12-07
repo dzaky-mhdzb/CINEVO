@@ -37,6 +37,7 @@ import {
 	NuvioApiError,
 	NuvioClient,
 } from "#lib/nuvio/index.js";
+import { adminUrl } from "#lib/server/admin-port.js";
 import {
 	ADMIN,
 	ADMIN_NOTIFIER,
@@ -46,6 +47,7 @@ import {
 	SESSION,
 } from "#lib/services/index.js";
 import { NUVIO_SYNC } from "#lib/userdata/tokens.js";
+import { NUVIO_ADMIN_PORT, NUVIO_ADMIN_PUBLIC_URL } from "$app/env/private";
 import { resolve } from "$app/paths";
 import { form, getRequestEvent } from "$app/server";
 
@@ -203,6 +205,13 @@ function failed(
 	throw error;
 }
 
+/** The dashboard's address for an emailed link: on its own port or host when it has one. */
+function adminHome(site: URL): string {
+	return NUVIO_ADMIN_PORT === null
+		? `${site.origin}${resolve("admin")}`
+		: adminUrl(site, NUVIO_ADMIN_PORT, NUVIO_ADMIN_PUBLIC_URL);
+}
+
 /** Notes a user's own backend for the admin tab, and tells the admins the first time. */
 async function noteCustomBackend(url: string, key: string): Promise<void> {
 	const event = getRequestEvent();
@@ -218,7 +227,7 @@ async function noteCustomBackend(url: string, key: string): Promise<void> {
 				.get(ADMIN_NOTIFIER)
 				.notify(
 					{ kind: "custom_backend_seen", backendId: seen.id, url },
-					`${event.url.origin}${resolve("admin")}${adminTabSearch("backends")}`,
+					`${adminHome(event.url)}${adminTabSearch("backends")}`,
 				);
 		}
 	} catch (error) {

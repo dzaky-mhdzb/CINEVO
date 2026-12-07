@@ -111,6 +111,8 @@ vi.mock("$app/server", () => ({
 vi.mock("$app/env", () => ({ dev: false }));
 vi.mock("$app/env/private", () => ({
 	NUVIO_ADMIN_EMAILS: "",
+	NUVIO_ADMIN_PORT: null,
+	NUVIO_ADMIN_PUBLIC_URL: null,
 	NUVIO_DATA_DIR: "data",
 }));
 vi.mock("#lib/nuvio/index.js", () => ({

@@ -66,6 +66,23 @@ export const variables = defineEnvVars({
 			return url.origin;
 		},
 	},
+	NUVIO_ADMIN_PUBLIC_URL: {
+		description:
+			"The admin dashboard's public address when it has a host of its own (e.g. https://admin.cinevo.example), used for the links between the site and the dashboard. Unset means the site's host on NUVIO_ADMIN_PORT.",
+		schema: (value: string | undefined) => {
+			const trimmed = value?.trim() ?? "";
+			if (trimmed === "") {
+				return null;
+			}
+			const url = URL.canParse(trimmed) ? new URL(trimmed) : null;
+			if (url?.protocol !== "http:" && url?.protocol !== "https:") {
+				throw new Error(
+					`Invalid NUVIO_ADMIN_PUBLIC_URL: ${value}. Use an http:// or https:// address.`,
+				);
+			}
+			return url.origin;
+		},
+	},
 	NUVIO_DATA_DIR: {
 		description:
 			"Directory holding the admin database (sign-in metrics + instance lock).",
