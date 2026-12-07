@@ -92,7 +92,7 @@ if (ELECTROBUN_OS === "macos" && !devBuild) {
 		);
 	}
 	// The self-extracting wrapper Electrobun would have put in its DMG. Its
-	// name carries the channel (`Nuvio Web-canary.app`), so take the one there.
+	// name carries the channel (`CINEVO-canary.app`), so take the one there.
 	const bundle = readdirSync(ELECTROBUN_BUILD_DIR).find((name) =>
 		name.endsWith(".app"),
 	);

@@ -103,25 +103,11 @@ value inlined.
 
 ## Releases
 
-[`zedensix/releaser`](https://github.com/zedensix/releaser), driven by commit
-subjects. `fix`, `feat`, `perf`, `revert`, `refactor` and breaking changes all
-bump the patch; other types, `docs` included, don't release (Publish ignores
-docs-only pushes anyway, so a `docs:` commit ships with the next code change).
-`main` is the canary channel:
+CINEVO has no release automation yet: the upstream `Publish` workflow (canary
+images, a release PR, Docker Hub) was removed with the fork, and no image is
+pushed anywhere. A release is a commit on `main` with its entry in
+`CHANGELOG.md`; whoever runs it builds the image from that commit (see
+[Install](install)).
 
-- Every push to `main` builds the image (pull requests only check that it
-  builds, they never push one), pushes it as `:canary`, and publishes an
-  `X.Y.Z-canary.N` GitHub prerelease. With nothing releasable since the last
-  release, `X.Y.Z` is that release's patch plus one, so the canary still sorts
-  after it.
-- The same run opens or updates a `chore(release): X.Y.Z` pull request carrying
-  the version bump and the changelog.
-- Merging that PR releases the last canary as is: its image is re-tagged
-  `:vX.Y.Z` and `:latest`, nothing is rebuilt, and releaser tags the release
-  commit and publishes the GitHub release.
-
-releaser pushes the release branch and tags over a deploy key
-(`RELEASE_DEPLOY_KEY` secret, write access). A push made with `github.token`
-triggers no workflow, so the release PR would never get its required `CI Gate`
-check. To rotate it: `ssh-keygen -t ed25519 -N "" -f release`, add `release.pub`
-as a deploy key with write access, store `release` as the secret.
+Commit subjects still follow Conventional Commits, so the automation can come
+back without rewriting history.

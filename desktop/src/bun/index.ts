@@ -28,7 +28,7 @@ import {
 	watchForUpdates,
 } from "./updater.ts";
 
-// Nuvio Web's own server, run on loopback with its data in the user's app-data
+// CINEVO's own server, run on loopback with its data in the user's app-data
 // folder, and a window that waits for it. Signing in goes to the official Nuvio
 // server or any other backend the user names.
 
@@ -41,7 +41,7 @@ const dataDir = join(Utils.paths.userData, "data");
 mkdirSync(dataDir, { recursive: true });
 // Downloads are files the user sees: ~/Movies on macOS, Videos on Windows,
 // XDG_VIDEOS_DIR (else ~/Videos) on Linux, unless the user picked a folder.
-const defaultDownloadsDir = join(Utils.paths.videos, "Nuvio Web");
+const defaultDownloadsDir = join(Utils.paths.videos, "CINEVO");
 const downloadsFolderFile = join(Utils.paths.userData, "downloads-folder");
 const logs = openLogDb();
 
@@ -180,7 +180,7 @@ const engine = MpvEngine.load({
 });
 
 const window = new BrowserWindow({
-	title: "Nuvio Web",
+	title: "CINEVO",
 	html: splash({ logo }),
 	frame: { width: 1280, height: 800 },
 	preload: [
@@ -361,7 +361,7 @@ Electrobun.events.on("new-window-open", (event) => {
 /** `update` is a downloaded version, offered from the app menu. */
 const appMenu = (update?: string): ApplicationMenuItemConfig[] => [
 	{
-		label: "Nuvio Web",
+		label: "CINEVO",
 		submenu: [
 			...(update
 				? [

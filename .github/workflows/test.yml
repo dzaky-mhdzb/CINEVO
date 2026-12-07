@@ -22,7 +22,5 @@ jobs:
       - name: Unit tests + coverage (server / remote layer)
         run: bun run test:unit:coverage
 
-  e2e:
-    name: Playwright
-    uses: ./.github/workflows/e2e.yml
-    secrets: inherit
+  # The Playwright suite (e2e.yml) is not run here: it needs a running stack
+  # and a test account. Run it locally with `bun run test:e2e`.

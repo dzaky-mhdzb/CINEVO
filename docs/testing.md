@@ -73,8 +73,31 @@ needs to write to it (`admin-activity.spec.ts`) runs its SQL there with
 can't be shared with the host across Docker's VM.
 
 It needs Docker, and `NUVIO_TEST_EMAIL` and `NUVIO_TEST_PASSWORD` in `.env` (see
-`.env.example`). A fork PR gets no secrets, so CI runs only the specs that never
-sign in there; the full suite runs again on `main` before anything ships.
+`.env.example`).
+
+### Against a CINEVO instance
+
+The suite was written for an account on `api.nuvio.tv`. To run it against a
+CINEVO server and its built-in backend instead, start one with
+`NUVIO_DEFAULT_BACKEND=builtin`, `NUVIO_E2E=1` and a `NUVIO_SEED_ACCOUNT`, then
+point Playwright at it:
+
+| Variable                     | What it does                                                   |
+| ---------------------------- | -------------------------------------------------------------- |
+| `E2E_ORIGIN`                 | The server to test, instead of `http://localhost:3000`         |
+| `NUVIO_TEST_API`             | The backend to sign in through: `<E2E_ORIGIN>/api/nuvio`       |
+| `NUVIO_TEST_PUBLISHABLE_KEY` | That backend's publishable key, from the admin page            |
+| `NUVIO_TEST_EMAIL`           | The seeded account, `<username>@cinevo.local`                  |
+| `NUVIO_TEST_PASSWORD`        | Its password                                                   |
+| `CHROME_PATH`                | A Chromium to launch when Playwright's own build isn't present |
+
+`cinevo-admin.spec.ts` covers the admin port's own sign-in and vouchers. It also
+needs `E2E_ADMIN_ORIGIN`, the instance's admin port (`NUVIO_ADMIN_PORT`), with
+the test account in `NUVIO_ADMIN_EMAILS`; without it the spec is skipped.
+
+Run it with `bun run playwright test …`, not `bunx`: the specs import `bun`. A
+separate instance with its own data directory keeps the tests away from real
+accounts.
 
 The whole suite shares **one** auth token (`e2e/auth.ts` memoises the password
 grant), because the real `api.nuvio.tv` rate-limits. Do not re-run the full
@@ -161,6 +184,9 @@ staying put.
 
 - **Code Quality** runs the prek hook set on every PR.
 - **Test** runs the unit suite.
-- **Nuvio API contract** runs daily, checking the committed spec snapshot
-  against the live one. See [The Nuvio API spec](nuvio-api).
-- **Docker** builds `linux/amd64` and `linux/arm64` per PR and on main.
+- **Docker** builds `linux/amd64` and `linux/arm64` per PR, and pushes nothing.
+- **Desktop** builds the desktop app.
+
+The end-to-end suite is not part of CI: it needs a test account, and this fork's
+CI has none. Run it yourself before you merge. The workflow is kept in
+`e2e.yml`, called by nothing, for when it gets one.

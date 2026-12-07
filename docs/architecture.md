@@ -1,16 +1,16 @@
 # Architecture
 
-Nuvio Web is one server process sitting between your browser and everything it
-needs: your Nuvio account, the Stremio addons you installed, a small local
-database, and a handful of public metadata services. This page is about who
-talks to whom, over what, and where each piece of data lives.
+CINEVO is one server process sitting between your browser and everything it
+needs: the account backend (built in, on CINEVO), the Stremio addons the admin
+pinned, a small local database, and a handful of public metadata services. This
+page is about who talks to whom, over what, and where each piece of data lives.
 
 ## The big picture
 
 ```mermaid
 flowchart TB
     browser["Browser<br/>pages, player, local mirror (IndexedDB),<br/>downloads (OPFS)"]
-    server["Nuvio Web server<br/>one binary, this app"]
+    server["CINEVO server<br/>one binary, this app"]
     direct["Stream hosts, image CDNs,<br/>YouTube, Wikipedia"]
     nuvio[("Nuvio API")]
     addons["Stremio addons"]
@@ -41,7 +41,7 @@ Two rules shape everything else:
 ```mermaid
 sequenceDiagram
     participant B as Browser
-    participant S as Nuvio Web server
+    participant S as CINEVO server
     participant U as Addons and Nuvio
     B->>S: GET /detail/movie/tt…
     S->>U: start every call the page needs
@@ -80,7 +80,7 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant S as Nuvio Web server
+    participant S as CINEVO server
     participant N as Nuvio API
     S->>N: sign in (email + password)
     N-->>S: access + refresh token, kept server-side only
@@ -110,7 +110,7 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant S as Nuvio Web server
+    participant S as CINEVO server
     participant G as SSRF guard
     participant A as Stremio addons (any HTTPS host)
     S->>G: manifest (cached, rebuilt periodically)
@@ -165,7 +165,7 @@ long cast list from opening dozens of connections.
 flowchart LR
     browser["Browser"]
     host["Debrid or addon host"]
-    proxy["Nuvio Web<br/>/api/downloads/proxy"]
+    proxy["CINEVO<br/>/api/downloads/proxy"]
     tv["TV"]
     app["VLC, Infuse, Outplayer,<br/>VidHub, IINA, Android chooser"]
 
@@ -193,7 +193,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     internet(["Internet"]) --> proxy["Reverse proxy (TLS)"]
-    proxy --> app["Nuvio Web binary"]
+    proxy --> app["CINEVO binary"]
     app --> volume[("/app/data volume<br/>SQLite + session secret")]
 ```
 

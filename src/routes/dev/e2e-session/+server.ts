@@ -1,8 +1,9 @@
 import process from "node:process";
 import { error, json } from "@sveltejs/kit";
 import * as v from "valibot";
+import { policyOrDefault } from "#lib/admin/backends-data.js";
 import type { AuthSession } from "#lib/nuvio/index.js";
-import { SESSION } from "#lib/services/index.js";
+import { DATABASE, SESSION } from "#lib/services/index.js";
 import type { RequestHandler } from "./$types";
 
 const bodySchema = v.object({
@@ -36,7 +37,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	}
 	const { profileId, ...tokens } = body.output;
 	const session = locals.services.get(SESSION);
-	session.write({ ...tokens, token_type: "bearer" } as AuthSession);
+	// The tokens come from the instance default: the official API, or this
+	// server's own backend when it is the default (CINEVO's case).
+	const backend = policyOrDefault(
+		locals.services.get(DATABASE).tryConnect(),
+	).defaultBackend;
+	session.write({ ...tokens, token_type: "bearer" } as AuthSession, backend);
 	if (profileId !== undefined) {
 		session.writeProfileId(profileId, true);
 	}

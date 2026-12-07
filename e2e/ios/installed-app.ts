@@ -87,7 +87,7 @@ async function installFromSafari(): Promise<void> {
 		}
 		await tap(driver, "~AddToHomeScreenAddButton");
 		// Adding drops you on the home screen page that holds the new icon.
-		await tap(driver, "~Nuvio Web");
+		await tap(driver, "~CINEVO");
 	});
 }
 

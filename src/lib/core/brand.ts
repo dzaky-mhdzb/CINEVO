@@ -17,6 +17,13 @@ export const APP_SLUG = "cinevo";
 export const SOURCE_URL = "https://github.com/dzaky-mhdzb/CINEVO";
 
 /**
+ * Where this build's desktop app installers are downloaded from (a GitHub
+ * `releases/latest/download` URL). Null: no desktop app is published, and the
+ * install dialog offers the installable web app alone.
+ */
+export const DESKTOP_RELEASES_URL: string | null = null;
+
+/**
  * Accounts are keyed by email, but a sign-in may give a bare username
  * (`admin`): it stands for `<username>@<LOCAL_EMAIL_DOMAIN>`. `.local` is
  * reserved for local networks, so no real mailbox can collide with it.

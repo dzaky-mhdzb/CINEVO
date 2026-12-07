@@ -18,7 +18,7 @@ const PORT = 3017;
 const ORIGIN = `http://localhost:${PORT}`;
 const FOLDER = "/app/data/downloads";
 const SOURCE =
-	"https://raw.githubusercontent.com/zedensix/nuvio-web/main/static/e2e/sample.webm";
+	"https://raw.githubusercontent.com/dzaky-mhdzb/CINEVO/main/static/e2e/sample.webm";
 const SAMPLE_SIZE = statSync(
 	new URL("../static/e2e/sample.webm", import.meta.url),
 ).size;
@@ -139,7 +139,7 @@ test("desktop downloads: into the folder, with the addon's headers, played back 
 				openDownloads: () => sent.push("open"),
 				chooseDownloadsFolder: () => sent.push("choose"),
 				resetDownloadsFolder: () => sent.push("default"),
-				defaultDownloadsFolder: "/home/someone/Videos/Nuvio Web",
+				defaultDownloadsFolder: "/home/someone/Videos/CINEVO",
 			},
 		});
 	});

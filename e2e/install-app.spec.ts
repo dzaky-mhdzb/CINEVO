@@ -1,9 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { DESKTOP_RELEASES_URL } from "../src/lib/core/brand.ts";
 import { signIn } from "./auth.ts";
 import { collectRuntimeErrors } from "./errors.ts";
-
-const RELEASE =
-	"https://github.com/zedensix/nuvio-web/releases/latest/download/";
 
 test.beforeEach(async ({ context }) => {
 	await signIn(context);
@@ -21,6 +19,10 @@ test.beforeEach(async ({ context }) => {
 test("install app: choose the desktop app and get this computer's build", async ({
 	page,
 }) => {
+	test.skip(
+		DESKTOP_RELEASES_URL === null,
+		"this build publishes no desktop app",
+	);
 	const errors = collectRuntimeErrors(page);
 	await page.goto("/discover");
 	await page.waitForLoadState("networkidle");
@@ -39,10 +41,35 @@ test("install app: choose the desktop app and get this computer's build", async 
 
 	await expect(
 		dialog.getByRole("link", { name: "Download for Windows" }),
-	).toHaveAttribute("href", `${RELEASE}win-x64-NuvioWeb-Setup.zip`);
+	).toHaveAttribute(
+		"href",
+		`${DESKTOP_RELEASES_URL?.replace(/\/+$/, "")}/win-x64-NuvioWeb-Setup.zip`,
+	);
 	await expect(dialog.getByRole("listitem")).toHaveCount(4);
 	await dialog.getByRole("button", { name: "Back" }).click();
 	await expect(dialog.getByRole("button", { name: /Web app/ })).toBeVisible();
+
+	expect(errors, "runtime errors").toEqual([]);
+});
+
+test("install app: with no desktop app published, only the web app is offered", async ({
+	page,
+}) => {
+	test.skip(
+		DESKTOP_RELEASES_URL !== null,
+		"this build publishes a desktop app",
+	);
+	const errors = collectRuntimeErrors(page);
+	await page.goto("/discover");
+	await page.waitForLoadState("networkidle");
+
+	await page.getByRole("button", { name: "Profile menu" }).click();
+	await page.getByRole("menuitem", { name: "Install app" }).click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.getByRole("button", { name: /Web app/ })).toBeVisible();
+	await expect(dialog.getByRole("button", { name: /Desktop app/ })).toHaveCount(
+		0,
+	);
 
 	expect(errors, "runtime errors").toEqual([]);
 });

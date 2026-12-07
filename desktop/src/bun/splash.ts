@@ -61,7 +61,6 @@ main { position: relative; display: grid; justify-items: center; gap: 22px; }
 }
 h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: 0.01em; white-space: pre; }
 h1 .l { display: inline-block; opacity: 0; animation: rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.3s + var(--i) * 40ms) forwards; }
-h1 .web .l { color: var(--violet); font-weight: 500; }
 .bar { width: 148px; height: 3px; border-radius: 3px; overflow: hidden; background: var(--track); opacity: 0; animation: fade 0.4s ease-out 0.7s forwards; }
 .bar i { display: block; width: 40%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), var(--violet)); animation: sweep 1.15s ease-in-out infinite; }
 p { margin: 0; max-width: 32rem; padding: 0 16px; text-align: center; color: var(--muted); opacity: 0; animation: fade 0.4s ease-out 0.8s forwards; -webkit-user-select: text; user-select: text; }
@@ -107,5 +106,5 @@ export function splash({
 	const mark = logo
 		? `<div class="mark" style="--logo:url('${escapeHtml(logo)}')"><div class="halo"></div><img src="${escapeHtml(logo)}" alt=""><div class="shine"></div></div>`
 		: "";
-	return `<!doctype html><html${failed ? ' class="failed"' : ""}><head><meta charset="utf-8"><title>Nuvio Web</title><style>${STYLE}</style></head><body><div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><main>${mark}<h1 aria-label="Nuvio Web">${letters("Nuvio", 0)}<span class="web"> ${letters("Web", 6)}</span></h1>${failed ? "" : '<div class="bar" aria-hidden="true"><i></i></div>'}${message ? `<p role="status">${escapeHtml(message)}</p>` : ""}</main></body></html>`;
+	return `<!doctype html><html${failed ? ' class="failed"' : ""}><head><meta charset="utf-8"><title>CINEVO</title><style>${STYLE}</style></head><body><div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><main>${mark}<h1 aria-label="CINEVO">${letters("CINEVO", 0)}</h1>${failed ? "" : '<div class="bar" aria-hidden="true"><i></i></div>'}${message ? `<p role="status">${escapeHtml(message)}</p>` : ""}</main></body></html>`;
 }

@@ -5,6 +5,7 @@
 	import MonitorDownIcon from "@lucide/svelte/icons/monitor-down";
 	import { Button } from "#lib/components/ui/button/index.js";
 	import * as Dialog from "#lib/components/ui/dialog/index.js";
+	import { DESKTOP_RELEASES_URL } from "#lib/core/brand.js";
 	import { m } from "#lib/i18n/index.js";
 	import {
 		INSTALLERS,
@@ -22,6 +23,9 @@
 			hints: string[],
 		) => Promise<{ architecture?: string }>;
 	}
+
+	// No desktop app published: the web app is the only thing to install.
+	const releases = DESKTOP_RELEASES_URL;
 
 	let chosen = $state<"choose" | "desktop">("choose");
 	// Already running as the installed web app: only the desktop app is left.
@@ -51,7 +55,7 @@
 	$effect(() => {
 		if (open) {
 			standalone = matchMedia("(display-mode: standalone)").matches;
-			chosen = standalone ? "desktop" : "choose";
+			chosen = standalone && releases ? "desktop" : "choose";
 			webHelp = null;
 			void detect();
 		}
@@ -79,7 +83,7 @@
         <Dialog.Title>{m.shell_install_title()}</Dialog.Title>
         <Dialog.Description>{m.shell_install_description()}</Dialog.Description>
       </Dialog.Header>
-      <div class="grid gap-3 sm:grid-cols-2">
+      <div class="grid gap-3 {releases ? 'sm:grid-cols-2' : ''}">
         <button
           type="button"
           onclick={installWebApp}
@@ -91,6 +95,7 @@
             >{webHelp ?? m.shell_install_web_description()}</span
           >
         </button>
+        {#if releases}
         <button
           type="button"
           onclick={() => (chosen = "desktop")}
@@ -102,14 +107,15 @@
             >{m.shell_install_desktop_description()}</span
           >
         </button>
+        {/if}
       </div>
-    {:else}
+    {:else if releases}
       <Dialog.Header>
         <Dialog.Title>{m.shell_install_desktop_title()}</Dialog.Title>
         <Dialog.Description>{m.shell_install_desktop_description()}</Dialog.Description>
       </Dialog.Header>
       {#if match}
-        <Button href={installerUrl(match)} size="lg" class="w-full">
+        <Button href={installerUrl(match, releases)} size="lg" class="w-full">
           <DownloadIcon />{m.shell_install_download_for({ platform: match.label })}
         </Button>
       {/if}
@@ -121,7 +127,7 @@
           {#each others as installer (installer.file)}
             <li>
               <a
-                href={installerUrl(installer)}
+                href={installerUrl(installer, releases)}
                 class="flex items-center justify-between gap-3 rounded-md px-2 py-2 transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span>{installer.label}</span>

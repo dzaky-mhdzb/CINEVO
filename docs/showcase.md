@@ -1,6 +1,6 @@
 # Showcase
 
-A tour of Nuvio Web, one screen at a time. Every title below is a
+A tour of CINEVO, one screen at a time. Every title below is a
 [Blender open movie](https://studio.blender.org/films/), released under Creative
 Commons Attribution by the Blender Foundation and streamed from Wikimedia
 Commons.
@@ -11,8 +11,8 @@ Commons.
 
 ![The sign-up screen](images/sign-up.webp)
 
-Sign in with the Nuvio account you already use on your phone, or create one. It
-is the same account the mobile app uses.
+Sign in with a username or an email, or create an account. Accounts live on this
+server; a new one starts with a trial.
 
 ## Browsing
 
@@ -117,9 +117,21 @@ history and a collection built from those films. The seed is idempotent, so
 every run starts from the same state.
 
 The instance loads the addon from
-`https://raw.githubusercontent.com/zedensix/nuvio-web/main/e2e/showcase-addon/`,
+`https://raw.githubusercontent.com/dzaky-mhdzb/CINEVO/main/e2e/showcase-addon/`,
 not from your checkout: addon requests go through the SSRF guard, which refuses
 localhost. A change to the fixture shows up in the shots once it is on `main`.
+
+The current shots were taken against a throwaway CINEVO instance, not a real
+one: its own data directory, `NUVIO_DEFAULT_BACKEND=builtin`, `NUVIO_E2E=1`, a
+seeded `showcase` account, and the variables from
+[Testing](testing#against-a-cinevo-instance) pointing Playwright at it:
+
+```bash
+bun run playwright test --project=showcase
+```
+
+No pinned addons on that instance, so the showcase addon is the only one on
+screen.
 
 The fixture is plain JSON: a catalog, one `meta` and one `stream` file per film,
 and a `search=blender` catalog page so the search shot has results. Add a film

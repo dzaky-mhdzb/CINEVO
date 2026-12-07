@@ -1,8 +1,7 @@
 # Contributing
 
-The long-form documentation lives in [`docs/`](docs/) and is published at
-<https://zedensix.com/nuvio-web>. This file is the short version: what you need
-to get a change landed.
+The long-form documentation lives in [`docs/`](docs/). This file is the short
+version: what you need to get a change landed.
 
 - [docs/development.md](docs/development.md) : setup, scripts, hooks,
   conventions
@@ -86,6 +85,6 @@ prek run --all-files
 ## Docker
 
 ```bash
-docker buildx build -t nuvio-web:latest .
-docker run --rm -p 3000:3000 nuvio-web:latest
+docker buildx build -t cinevo:latest .
+docker run --rm -p 3000:3000 cinevo:latest
 ```

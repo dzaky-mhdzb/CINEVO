@@ -2,9 +2,9 @@
 
 ## Profiles
 
-Profiles are your Nuvio account's profiles, with the same avatars you see on
-mobile. Picking one is required before the app will show you anything: library,
-progress, history, addons and settings are all per profile.
+An account has up to six profiles, each with its own avatar. Picking one is
+required before the app will show you anything: library, progress, history,
+addons and settings are all per profile.
 
 A shared link carries through the picker. Open someone's `/detail/...` link
 while signed out and you land on sign-in, then the profile picker, then **that
@@ -18,16 +18,13 @@ restarts with **Remember this profile on this browser** turned off under the
 picker (a per-browser choice).
 
 The account's first profile is its **main profile**, marked so in the picker.
-Another profile can use the main profile's addons instead of its own: **Use the
-main profile's addons** when editing it, the same setting as in Nuvio's other
-apps. Its addons are then the main profile's, changes included, and its addon
-settings show them read-only: they change from the main profile. A change made
-in another app shows within a minute.
+Every profile gets the same addons: the list the admin pins (see
+[Addons](addons)).
 
 ## Settings
 
-Settings live on your Nuvio account, so they follow you between devices. They
-are split into six sections, each its own page (`/settings/playback`), so it
+Settings live on the server, per profile, so they follow you between devices.
+They are split into sections, each its own page (`/settings/playback`), so it
 survives back/forward and can be linked to. Account works the same way
 (`/account/history`).
 
@@ -55,8 +52,7 @@ goes back to the default (the first eight catalogs in addon order). Once you
 have arranged the list, Home shows up to sixteen rows, since you chose each one.
 A catalog from an addon you install later appears at the end until you move it.
 
-The arrangement is stored on your Nuvio account under this web app's own
-platform, so it doesn't change what the mobile or TV app shows.
+The arrangement is stored on the server with the profile's other settings.
 
 ### Playback
 
@@ -65,30 +61,18 @@ platform, so it doesn't change what the mobile or TV app shows.
   `720p` or `480p`. `auto` means the addons' own order.
 - **Subtitle size**, **colour** and **background plate**.
 - **Preferred audio language**, picked when a file carries several audio tracks:
-  a language, the browser's language, or the file's own default. Left on "Nuvio
-  app setting" it follows what the Nuvio mobile app has for the profile. That
-  value is only read: Nuvio has no shared language setting, each client keeps
-  its own, and this one never writes into the mobile app's.
+  a language, the browser's language, or the file's own default. "Mobile app
+  setting" reads the language a Nuvio mobile app saved for the profile, which on
+  a CINEVO account is usually none, so it falls back to the file's default.
 - **Preferred subtitle language**, auto-selected when a stream has a matching
   track. Empty means off.
 - **Watch region** for the "where to watch" lookup, or `auto` to derive it from
   the browser.
 - **Reuse last link** and **link cache days** — see [The player](player).
 
-### Sync
-
-`librarySource` and `progressSource`. Only `nuvio` works today; see
-[Library and sync](library-and-sync).
-
-### Addons
-
-The same install / reorder / enable surface as the Addons page. See
-[Addons](addons).
-
-### Integrations
-
-Your personal [TheIntroDB](https://theintrodb.org) API key, for skip intro and
-outro. Optional: the public keyless tier works without one.
+CINEVO has no Sync, Addons or Integrations sections: data lives on the server,
+the admin picks the addons, and skip intro and outro use
+[TheIntroDB](https://theintrodb.org)'s public keyless tier.
 
 ## Accessibility
 

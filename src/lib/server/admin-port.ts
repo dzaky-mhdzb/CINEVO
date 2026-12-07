@@ -26,12 +26,16 @@ export function viaAdminPort(request: Request): boolean {
 
 /**
  * Paths the admin port serves; anything else goes to the dashboard. Its sign-in
- * is its own (`/admin/login`), never the site's `/auth` pages.
+ * is its own (`/admin/login`), never the site's `/auth` pages. `/offline` is
+ * the shell the service worker caches at install: redirected, it would cache
+ * the sign-in page in its place.
  */
 export function servedOnAdminPort(pathname: string): boolean {
 	return (
 		pathname === "/admin" ||
 		pathname.startsWith("/admin/") ||
+		pathname === "/offline" ||
+		pathname.startsWith("/offline/") ||
 		pathname.startsWith("/_app/") ||
 		// Root files: the favicon, logos, manifest, service worker.
 		/^\/[^/]+\.[a-z0-9]+$/i.test(pathname)

@@ -7,7 +7,7 @@ vi.mock("@sveltejs/kit", () => ({
 	json: (value: unknown) => Response.json(value),
 }));
 
-import { Container, SESSION } from "#lib/services/index.js";
+import { Container, DATABASE, SESSION } from "#lib/services/index.js";
 import { POST } from "./+server.ts";
 
 const write = vi.fn();
@@ -20,10 +20,13 @@ function call(body: unknown) {
 			body: JSON.stringify(body),
 		}),
 		locals: {
-			services: new Container("test").provide(SESSION, {
-				write,
-				writeProfileId,
-			} as never),
+			services: new Container("test")
+				.provide(SESSION, {
+					write,
+					writeProfileId,
+				} as never)
+				// No database: the instance default is the official API (null).
+				.provide(DATABASE, { tryConnect: () => null } as never),
 		},
 	} as never);
 }
@@ -52,14 +55,20 @@ describe("POST /dev/e2e-session", () => {
 		vi.stubEnv("NUVIO_E2E", "1");
 		const response = await call(valid);
 		expect(response.status).toBe(200);
-		expect(write).toHaveBeenCalledWith({ ...valid, token_type: "bearer" });
+		expect(write).toHaveBeenCalledWith(
+			{ ...valid, token_type: "bearer" },
+			null,
+		);
 		expect(writeProfileId).not.toHaveBeenCalled();
 	});
 
 	it("selects the posted profile through the signed cookie", async () => {
 		vi.stubEnv("NUVIO_E2E", "1");
 		await call({ ...valid, profileId: 2 });
-		expect(write).toHaveBeenCalledWith({ ...valid, token_type: "bearer" });
+		expect(write).toHaveBeenCalledWith(
+			{ ...valid, token_type: "bearer" },
+			null,
+		);
 		expect(writeProfileId).toHaveBeenCalledWith(2, true);
 	});
 

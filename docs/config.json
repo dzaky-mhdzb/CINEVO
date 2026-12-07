@@ -3,7 +3,7 @@
 	"categories": [
 		{
 			"title": "Getting started",
-			"description": "Run Nuvio Web, point it at your Nuvio account, and watch something.",
+			"description": "Run CINEVO, create an account on it, and watch something.",
 			"icon": "rocket",
 			"pages": [
 				{
@@ -39,7 +39,7 @@
 			]
 		},
 		{
-			"title": "Using Nuvio Web",
+			"title": "Using CINEVO",
 			"description": "Every screen, and what it does.",
 			"icon": "tv-minimal",
 			"pages": [
@@ -136,7 +136,7 @@
 		},
 		{
 			"title": "Contributing",
-			"description": "Working on Nuvio Web itself.",
+			"description": "Working on CINEVO itself.",
 			"icon": "git-pull-request",
 			"pages": [
 				{

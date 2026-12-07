@@ -6,8 +6,10 @@ import { E2E_SESSION_SECRET } from "./e2e/session-secret.ts";
 // Tests run against a *production* build (`bun run build && bun run start`),
 // not `vite dev` : the dev server's cold-start compile made CI flaky and timed
 // the whole run out. Locally an already-running server on :3000 is reused.
+// E2E_ORIGIN: a server you started yourself elsewhere (a CINEVO instance with
+// its built-in backend, say; then point NUVIO_TEST_API at its `/api/nuvio`).
 const PORT = 3000;
-const ORIGIN = `http://localhost:${PORT}`;
+const ORIGIN = process.env.E2E_ORIGIN || `http://localhost:${PORT}`;
 
 /**
  * This config is evaluated twice: once in the runner (which is what builds
@@ -46,6 +48,8 @@ export default defineConfig({
 	use: {
 		baseURL: ORIGIN,
 		trace: "retain-on-failure",
+		// CHROME_PATH: an installed Chromium, when Playwright's own build is missing.
+		launchOptions: { executablePath: process.env.CHROME_PATH || undefined },
 		navigationTimeout: 45_000,
 	},
 	projects: [

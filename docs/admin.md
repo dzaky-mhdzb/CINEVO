@@ -22,14 +22,79 @@ remote function re-checks; the nav entry is cosmetic.
 Server admins can always sign in, allowlisted or not, so a typo in the allowlist
 can never lock you out of the page that fixes it.
 
+### On a port of its own
+
+With `NUVIO_ADMIN_PORT` set (say `3001`), the dashboard moves there: `/admin`
+404s on the site's port, and the admin port serves nothing but the dashboard,
+its sign-in page and the build's assets. Publish that port only where admins can
+reach it.
+
+The admin port has its own sign-in page, `/admin/login`, and its own session
+cookies (`cinevo_admin_session`, `cinevo_admin_profile`): cookies don't tell
+ports apart, so the names must. Signing in or out there leaves the site's
+session alone, and the other way round. The form signs in through the instance's
+default backend; an account that isn't a server admin is signed out again at
+once and told so. A session whose email stops being an admin is signed out on
+its next request and sent back to the sign-in page.
+
 ## Tabs
 
-The page has four tabs: **Dashboard** (the numbers), **Backends**,
-**Notifications** and **Settings** (the lock, the allowlist and SMTP). The tab
-is in the URL as `?tab=backends`, `?tab=notifications` or `?tab=settings`, so a
-link (a notification email, a bookmark) opens the right one; the dashboard is
-bare `/admin`, and an unknown value falls back to it. Switching tabs does not
-reload the page's data. On a phone the tab row scrolls sideways.
+The page has seven tabs: **Dashboard** (the numbers), **Users**, **Vouchers**,
+**Addons**, **Backends**, **Notifications** and **Settings** (the lock, the
+allowlist and SMTP). The tab is in the URL as `?tab=users`, `?tab=settings` and
+so on, so a link (a notification email, a bookmark) opens the right one; the
+dashboard is bare `/admin`, and an unknown value falls back to it. Switching
+tabs does not reload the page's data. On a phone the tab row scrolls sideways.
+
+## Users
+
+The **Users** tab lists the accounts on the built-in backend, searchable by
+username or email, with each one's status (active, suspended or expired), its
+access period and its last sign-in.
+
+**Add user** creates an account with a username (or an email) and a password; a
+bare username stands for `<username>@cinevo.local`, and they sign in with the
+username alone. **Edit** renames an account, sets a new password (which signs it
+out everywhere) and sets its **access period**: no limit, a number of days from
+now, or until a date. **Suspend** refuses sign-in and ends the account's
+sessions; **Delete** removes the account and everything it saved.
+
+An admin account always has access: it can't be suspended, renamed, deleted or
+given an access period.
+
+**Trial for new sign-ups** is the access an account made on the sign-up page
+starts with: 3 days unless you change it, `0` for no limit. Accounts you add
+yourself get the period you set.
+
+### Access
+
+Only a **suspended** account is refused at sign-in. An account whose access
+period has run out still signs in, but its addons are emptied and the app shows
+"Your access has ended" with a voucher box instead of anything to watch; its
+Account and Settings pages still open. Each viewer's Account and Settings pages
+show how many days they have left.
+
+## Vouchers
+
+A voucher is a code (`XXXX-XXXX-XXXX`) that adds days to an account's access
+period, once. **Generate** makes a batch: how many, days each, and an optional
+note (`December batch`); copy one code or the whole batch. The list shows each
+code's value, whether it is unused or who used it, and when it was made; filter
+it by status, and delete a code you no longer want to honour.
+
+A viewer redeems a code from their account page, or from the "access has ended"
+screen. The new end date is counted from the later of now and the current end
+date, so a code redeemed early adds to the time left rather than replacing it.
+An account with no time limit doesn't need one and is told so. Redeeming is
+rate-limited to 10 tries per 15 minutes.
+
+## Addons
+
+The **Addons** tab is the list every profile gets, in order: always on, listed
+first, and impossible for a viewer to add, remove or change. Add one by its
+manifest URL, reorder with the arrows, remove it for everyone. An addon that
+doesn't answer is marked "not reachable right now". Until you save a list here,
+`NUVIO_PINNED_ADDONS` is the list; after that, this one wins.
 
 ## Locking the instance
 
@@ -241,5 +306,4 @@ page itself still fails loudly — there, the error is the answer you wanted.
 
 Per-user content. The admin page knows an email, a user id and some timestamps,
 and aggregates over library, progress and history (counts, and the titles most
-accounts played). It never shows one person's library, progress or history, and
-it has no view of addons: those live on the Nuvio account.
+accounts played). It never shows one person's library, progress or history.

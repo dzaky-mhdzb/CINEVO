@@ -1,40 +1,60 @@
 # Install
 
-Nuvio Web is distributed as a multi-arch Docker image
-([`zedensix/nuvio-web`](https://hub.docker.com/r/zedensix/nuvio-web)) for
-`linux/amd64` and `linux/arm64`. There is no database to provision, but mount a
-volume on `/app/data`: the app keeps signed-in sessions and each profile's
-library, watch progress and history there, in SQLite, and syncs them with your
-Nuvio account in the background ([Sync](sync.md)). Without it, a restart signs
-everyone out and drops changes not yet pushed to Nuvio. One container per data
+CINEVO runs as one Docker container for `linux/amd64` or `linux/arm64`. No image
+is published: build it from this repository. There is no database to provision,
+but mount a volume on `/app/data`. The app keeps everything there, in SQLite:
+accounts, sessions, vouchers, and each profile's library, watch progress and
+history. Without it, a restart loses all of that. One container per data
 directory.
 
-You will need a [Nuvio](https://nuvio.tv/) account. You can create one from the
-app's own sign-up screen.
+## Build the image
+
+```bash
+git clone https://github.com/dzaky-mhdzb/CINEVO.git
+cd CINEVO
+docker buildx build -t cinevo:latest .
+```
+
+Or through the bake definition, which also tags it with `$TAG`:
+
+```bash
+docker buildx bake app
+```
 
 ## Docker run
 
 ```bash
-docker run -p 3000:3000 \
+docker run -p 3000:3000 -p 3001:3001 \
   -v ./data:/app/data \
-  zedensix/nuvio-web:latest
+  -e NUVIO_DEFAULT_BACKEND=builtin \
+  -e NUVIO_SEED_ACCOUNT=admin:change-me \
+  -e NUVIO_ADMIN_EMAILS=admin@cinevo.local \
+  -e NUVIO_ADMIN_PORT=3001 \
+  cinevo:latest
 ```
 
+The site is on `:3000` and the admin dashboard on `:3001`. Change the seed
+password before anything else; [First run](first-run) goes on from there.
+
 It works on any URL as is, plain HTTP included. Put HTTPS in front before it
-leaves your network. See [Configuration](configuration).
+leaves your network, and keep the admin port off the internet. See
+[Configuration](configuration).
 
 ## Docker Compose
 
 ```yaml
 services:
-  nuvio:
-    image: zedensix/nuvio-web:latest
+  cinevo:
+    image: cinevo:latest
     restart: unless-stopped
     ports:
       - 3000:3000
+      # The admin dashboard. Publish it only where you can reach it.
+      - 127.0.0.1:3001:3001
     volumes:
-      # Sessions, and your library / progress / history. Back it up.
+      # Accounts, sessions and everyone's data. Back it up.
       - ./data:/app/data
+    env_file: .env
     environment:
       # Behind a reverse proxy that terminates HTTPS. See Configuration.
       PROTOCOL_HEADER: x-forwarded-proto
@@ -47,18 +67,9 @@ services:
       timeout: 30s
 ```
 
-Then open it at the HTTPS address your proxy serves.
-
-## Tags
-
-| Tag      | What it is                                            |
-| -------- | ----------------------------------------------------- |
-| `latest` | The most recent stable release                        |
-| `vX.Y.Z` | A specific stable release                             |
-| `canary` | The latest build of `main`, ahead of the next release |
-
-Pin a `vX.Y.Z` tag if you want an upgrade to be a decision rather than a
-restart.
+Keep the account and addon settings in `.env` (see `.env.example`): an addon URL
+often carries its configuration, a debrid key included, so it does not belong in
+a file you share. Then open the site at the HTTPS address your proxy serves.
 
 ## What is in the image
 
@@ -72,17 +83,10 @@ ships no Bun install and no `node_modules`. It runs as an unprivileged user (uid
 `GET /api/health` answers 200 while the server is up. The image's `HEALTHCHECK`
 curls it; orchestrators can probe it directly.
 
-## Building it yourself
+## Upgrading
 
-```bash
-docker buildx build -t nuvio-web:latest .
-```
-
-Or through the bake definition, which is what CI uses:
-
-```bash
-docker buildx bake app
-```
+Pull the repository, build the image again and restart the container. The data
+volume carries over; migrations run on boot. Back the volume up first.
 
 ## Without Docker
 
@@ -92,4 +96,5 @@ bun run build
 bun run start   # serves ./build/server on :3000
 ```
 
-Bun is the only prerequisite. See [Development](development) for the dev server.
+Bun is the only prerequisite. `bun run start` reads `.env` from the working
+directory. See [Development](development) for the dev server.

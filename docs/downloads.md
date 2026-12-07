@@ -1,7 +1,7 @@
 # Downloads and offline
 
-Nuvio Web installs as an app and downloads titles so you can watch them without
-a connection: on a plane, on a train, or anywhere the Wi-Fi gives up.
+CINEVO installs as an app and downloads titles so you can watch them without a
+connection: on a plane, on a train, or anywhere the Wi-Fi gives up.
 
 ## Installing the app
 
@@ -10,7 +10,7 @@ In Chrome, Edge and other Chromium browsers, open the profile menu and choose
 browser's own install button in the address bar works too. In Safari, use
 **Share → Add to Dock** (macOS) or **Share → Add to Home Screen** (iOS).
 
-Installed, Nuvio Web opens in its own window, and it opens even with no network.
+Installed, CINEVO opens in its own window, and it opens even with no network.
 The app's code is cached on the device, and a navigation that can't reach the
 server lands on the **offline page** instead of a browser error.
 
@@ -56,7 +56,7 @@ resume, delete, or play.
 ## In the desktop app
 
 The desktop app downloads to a folder on the computer instead of the browser's
-storage: **Nuvio Web** in the system's videos folder (`~/Movies` on macOS,
+storage: **CINEVO** in the system's videos folder (`~/Movies` on macOS,
 `%USERPROFILE%\Videos` on Windows, `XDG_VIDEOS_DIR`, else `~/Videos`, on Linux),
 or the folder picked with **Change folder** on the Downloads page (**Use the
 default folder** goes back). Changing it restarts the app's server on the new

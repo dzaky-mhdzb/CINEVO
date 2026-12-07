@@ -122,11 +122,8 @@ the same video.
 Intro and credits timestamps come from two community databases, neither of which
 needs any server configuration:
 
-- [TheIntroDB](https://theintrodb.org), asked first. The public keyless tier
-  works out of the box. Adding your own API key in **Settings → Integrations**
-  folds your pending submissions into the lookup and raises your rate limits.
-  The key is stored per profile on your Nuvio account, never as a server
-  environment variable.
+- [TheIntroDB](https://theintrodb.org), asked first, on its public keyless tier.
+  CINEVO has no Integrations settings, so there is no personal key to add.
 - [AniSkip](https://aniskip.com), when TheIntroDB has nothing at all for the
   title. It is where anime skip times live, and anime is where TheIntroDB is
   thinnest. AniSkip is keyed by MyAnimeList id, so the title's IMDb, TMDB, Kitsu

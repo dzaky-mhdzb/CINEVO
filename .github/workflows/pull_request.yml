@@ -67,9 +67,9 @@ jobs:
     uses: ./.github/workflows/docker.yml
     with:
       image_tag: pr-${{ github.event.pull_request.number }}
-      image_name: zedensix/nuvio-web
+      image_name: dzaky-mhdzb/cinevo
       registry_name: docker.io
-      registry_username: zedensix
+      registry_username: dzaky-mhdzb
       bake_target: app-ci
       push: false
 

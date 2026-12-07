@@ -49,7 +49,7 @@ export async function offerDownloadedUpdate(log: Log) {
 	const { response } = await Utils.showMessageBox({
 		type: "info",
 		title: "Update ready",
-		message: `Nuvio Web ${version} is ready to install.`,
+		message: `CINEVO ${version} is ready to install.`,
 		detail: "The app restarts into it.",
 		buttons: ["Install and restart", "Later"],
 		defaultId: 0,

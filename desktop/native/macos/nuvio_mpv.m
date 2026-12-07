@@ -110,7 +110,7 @@ static void keep_awake(NuvioMpvPlayer *player) {
     IOPMAssertionID assertion = kIOPMNullAssertionID;
     IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep,
                                 kIOPMAssertionLevelOn,
-                                CFSTR("Nuvio Web is playing a video"),
+                                CFSTR("CINEVO is playing a video"),
                                 &assertion);
     player.awake = assertion;
   } else if (!playing && player.awake != kIOPMNullAssertionID) {

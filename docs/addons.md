@@ -1,63 +1,42 @@
 # Addons
 
 An addon is an HTTP service that publishes a manifest and answers requests for
-catalogs, metadata, streams and subtitles. Nuvio Web speaks the Stremio addon
+catalogs, metadata, streams and subtitles. CINEVO speaks the Stremio addon
 protocol, which is the same protocol Nuvio uses on mobile.
 
-**Addons are yours.** They are installed on your Nuvio account, so an addon
-added here shows up on your phone and vice versa. Nuvio Web neither ships nor
-recommends any addon, and does not verify what one returns. Use only addons you
-have the right to use in your jurisdiction.
+**The admin picks the addons.** On CINEVO a viewer doesn't install anything:
+every profile gets the list on the admin page's **Addons** tab, in that order,
+always on and impossible to remove. CINEVO neither ships nor recommends any
+addon, and does not verify what one returns. Use only addons you have the right
+to use in your jurisdiction.
 
 ## Installing one
 
-From the **Addons** page, or **Settings → Addons**:
+On the admin page's **Addons** tab (see [The admin page](admin#addons)):
 
 1. Paste the addon's URL. Either the manifest URL or the base URL works — the
    app normalizes it.
-2. The app fetches the manifest and shows you a preview: the addon's name,
-   description, logo, and which content types it serves.
-3. Install it.
+2. The server fetches the manifest, with the same guard and size cap as every
+   other addon request, and adds it for every profile.
 
-## Browsing addons
+Until a list is saved there, `NUVIO_PINNED_ADDONS` is the list: a way to start a
+server with its addons already in place. See
+[Configuration](configuration#accounts-and-addons). An addon URL often carries
+its configuration, a debrid key included, so keep it in `.env`.
 
-**Browse addons**, linked from Settings → Addons, lists every addon an addon
-catalog advertises: Stremio's public **Community** directory (the
-`addon_catalog/all/community` listing that Cinemeta serves at
-`https://v3-cinemeta.strem.io`, the same list the Stremio apps show), plus any
-addon catalog one of your installed addons publishes. An addon listed by several
-directories shows once. The Community list is Stremio's, not a recommendation.
-
-Search matches an addon's name and description. Filters narrow the list by
-directory, by what the addon serves (catalogs, metadata, streams, subtitles) and
-by content type. Installed addons carry a badge. A directory that does not
-answer is named above the list, and the others still show.
-
-Opening an addon shows its manifest, fetched by the server with the same guard
-and size cap as installing it: version, description, contact, content types,
-each resource with the types and id prefixes it covers, its catalogs (and
-whether each takes a search, a genre or other extras), and its behaviour hints.
-Adult and peer-to-peer addons carry a warning. From there you can install it,
-uninstall it (with an undo), copy its manifest URL, or open its configuration
-page in a new tab when it has one. An addon that requires configuration cannot
-be installed as listed: configure it first and add the URL its page gives you.
-
-An installed addon's name in Settings → Addons opens the same page. Installing
-re-fetches the manifest rather than trusting the directory's copy. A directory
-listing's page address encodes its public URL. An installed addon's page is
-addressed by a hash of its URL instead, since that URL often carries a debrid or
-API key that has no business in browser history or the access log.
+An addon that requires configuration can't be added as listed: configure it on
+its own page first and add the URL that page gives you.
 
 ## Order matters
 
-Addons are consulted in the order you arrange them, and that order decides:
+Addons are consulted in the order the admin arranges them, and that order
+decides:
 
 - which addon's catalogs lead the home feed,
 - which addon answers first for a title's metadata,
 - the default order of the source list in the player.
 
-Drag to reorder on the Addons page. Disabling an addon leaves it installed but
-takes it out of every fan-out.
+Reorder them with the arrows on the admin page's **Addons** tab.
 
 The same addon can be installed twice with different configurations. Each
 install keeps its own catalogs: the second one's are told apart by a `~2` suffix
@@ -65,10 +44,10 @@ on the addon id in links and home layouts.
 
 ## When an addon is unreachable
 
-A failed addon degrades to an empty row rather than failing the page. The Addons
-page marks it unreachable and shows the error, and re-checks every five seconds
-while anything is failing, so a transient outage recovers without a manual
-reload.
+A failed addon degrades to an empty row rather than failing the page. The admin
+page's **Addons** tab marks it unreachable, and the app re-checks every five
+seconds while anything is failing, so a transient outage recovers without a
+manual reload.
 
 A manifest that loads is cached for thirty minutes. The set of addons for a
 profile is cached for a minute — or five seconds while any of them is failing.

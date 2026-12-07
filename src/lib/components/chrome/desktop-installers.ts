@@ -12,8 +12,9 @@ export const INSTALLERS = [
 	{ file: "linux-arm64-NuvioWeb-Setup.tar.gz", label: "Linux (ARM64)" },
 ] as const satisfies readonly Installer[];
 
-export function installerUrl(installer: Installer): string {
-	return `https://github.com/zedensix/nuvio-web/releases/latest/download/${installer.file}`;
+/** `releases`: where the builds are published, `DESKTOP_RELEASES_URL`. */
+export function installerUrl(installer: Installer, releases: string): string {
+	return `${releases.replace(/\/+$/, "")}/${installer.file}`;
 }
 
 export interface Device {

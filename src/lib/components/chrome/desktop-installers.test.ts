@@ -69,7 +69,10 @@ describe("matchInstaller", () => {
 describe("installerUrl", () => {
 	it("points at the latest stable release", () => {
 		expect(
-			installerUrl({ file: "win-x64-NuvioWeb-Setup.zip", label: "Windows" }),
+			installerUrl(
+				{ file: "win-x64-NuvioWeb-Setup.zip", label: "Windows" },
+				"https://github.com/zedensix/nuvio-web/releases/latest/download/",
+			),
 		).toBe(
 			"https://github.com/zedensix/nuvio-web/releases/latest/download/win-x64-NuvioWeb-Setup.zip",
 		);

@@ -8,10 +8,10 @@ const server =
 
 export default {
 	app: {
-		name: "Nuvio Web",
-		identifier: "com.zedensix.nuvio-web",
+		name: "CINEVO",
+		identifier: "app.cinevo.desktop",
 		version: root.version,
-		description: "Nuvio Web as a desktop app, with its own server built in.",
+		description: "CINEVO as a desktop app, with its own server built in.",
 	},
 	build: {
 		mainProcess: "bun",
@@ -64,7 +64,7 @@ export default {
 	// against the previous release's, and while the release builds `latest`
 	// already points at the new, still empty one.
 	release: {
-		baseUrl: "https://github.com/zedensix/nuvio-web/releases/latest/download",
+		baseUrl: "https://github.com/dzaky-mhdzb/CINEVO/releases/latest/download",
 		generatePatch: false,
 	},
 } satisfies ElectrobunConfig;

@@ -1,50 +1,56 @@
 # First run
 
-From a fresh container to a playing episode.
+From an empty server to a playing episode.
 
-## 1. Sign in
+## 1. Set up the admin
 
-Open the instance and you land on the sign-in screen. Use the email and password
-of your Nuvio account, or **Sign up** to create one; the sign-up screen talks to
-the same Nuvio API the mobile app does, so an account made here works on your
-phone and vice versa.
+Before the first start, set three things (see [Configuration](configuration)):
 
-The session is stored in an `httpOnly` cookie and refreshed transparently on the
-server when the upstream access token expires. Signing out clears it.
+- `NUVIO_DEFAULT_BACKEND=builtin`, so accounts live on this server;
+- `NUVIO_SEED_ACCOUNT=admin:<a password>`, which creates that account on boot;
+- `NUVIO_ADMIN_EMAILS=admin@cinevo.local`, which makes it the server admin.
 
-On an instance whose admin set another default backend, the form says which host
-you sign in through, and your account lives there instead of on Nuvio. If the
-admin allows custom backends, open **Custom backend** under the password to sign
-in through your own: see [Configuration](configuration#backend).
+A bare username stands for `<username>@cinevo.local`, so the seed above is the
+account `admin@cinevo.local`, and the sign-in form takes `admin` on its own.
 
-## 2. Pick a profile
+With `NUVIO_ADMIN_PORT=3001` the dashboard has a port of its own: open
+`http://<host>:3001/admin`, and it asks you to sign in there, separately from
+the site. Without it, the dashboard is `/admin` on the site's own port.
 
-Nuvio accounts have up to six profiles, each with its own library, watch
-progress, history and addon set. After sign-in you get the profile picker; the
-choice is remembered in a second cookie, and everything the app shows afterwards
-is scoped to it.
+## 2. Pick the addons
 
-You can switch profile from the avatar menu in the header at any time. Switching
-re-scopes the sync store, so the library and continue-watching rows change with
-it.
-
-## 3. Add an addon
-
-**An account with no addons has nothing to show.** Nuvio Web renders catalogs,
+**A server with no addons has nothing to show.** CINEVO renders catalogs,
 metadata and streams that addons return; without one the home screen is empty by
 construction.
 
-If your account already has addons (from the mobile app, say), they are there
-already and you can skip this. Otherwise go to **Settings → Addons** and either:
+Open the dashboard's **Addons** tab and add the manifest URLs every viewer
+should get, or start the server with `NUVIO_PINNED_ADDONS` set. Either way they
+are pinned for every profile: always on, listed first, and impossible to remove.
+See [Addons](addons).
 
-- paste an addon's manifest URL into **Add addon** and confirm the preview, or
-- browse an addon catalog, if one of your installed addons serves an
-  `addon_catalog` resource, and install from the list.
+## 3. Let viewers in
 
-Addons are shared with your Nuvio account, so what you install here shows up on
-mobile too. See [Addons](addons) for ordering, enabling and diagnosing them.
+Viewers open the site and **Sign up** with a username or an email. A new account
+starts with a trial, three days unless you change it in the **Users** tab. To
+give someone more time, either set their access period there (unlimited, a
+number of days, or until a date) or generate **Vouchers** and hand them a code:
+they redeem it from their account page.
 
-## 4. Find something
+To keep sign-up closed, lock the instance in **Settings** and add the people you
+want to the allowlist, or create their accounts yourself in **Users**.
+
+## 4. Sign in and pick a profile
+
+Sign in with the username (or email) and password. The session is stored in an
+`httpOnly` cookie and refreshed on the server when its access token expires.
+Signing out clears it.
+
+Each account has up to six profiles, each with its own library, watch progress,
+history and settings. After sign-in you get the profile picker; the choice is
+remembered in a second cookie, and everything the app shows afterwards is scoped
+to it. Switch profile from the avatar menu in the header.
+
+## 5. Find something
 
 The home screen fills in behind skeletons: a hero spotlight, continue watching,
 your library, then one row per catalog. **Search** fans out across every addon
@@ -52,10 +58,10 @@ that serves a search catalog and, before you type, shows catalog rows to browse;
 a row's _See all_ opens **Discover**, the full catalog browser, whose catalog
 and genre choices sit in a filters drawer.
 
-## 5. Play it
+## 6. Play it
 
 Open a title, pick an episode if it is a series, and the source drawer lists
-every stream your addons returned, annotated with quality, codec, size and
+every stream the addons returned, annotated with quality, codec, size and
 release details parsed out of the addon's own label. Pick one, or set a
 preferred resolution in **Settings → Playback** and let auto-pick do it.
 

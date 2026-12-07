@@ -265,6 +265,6 @@ token.
 
 ## Reporting something
 
-Open an issue on [the repository](https://github.com/zedensix/nuvio-web/issues).
+Open an issue on [the repository](https://github.com/dzaky-mhdzb/CINEVO/issues).
 If it is sensitive, say so in the issue without the details and a private
 channel will be arranged.

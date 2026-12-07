@@ -1,8 +1,9 @@
 # Configuration
 
 There is no configuration file. The container is configured entirely through
-environment variables, and for a normal install the only ones that matter say
-how it sits behind your reverse proxy.
+environment variables: the [accounts and addons](#accounts-and-addons) a new
+server starts with, and how it sits behind your reverse proxy. `.env.example`
+lists them all.
 
 ## Origin
 
@@ -22,7 +23,7 @@ carry the public ones:
 docker run -p 3000:3000 \
   -e PROTOCOL_HEADER=x-forwarded-proto \
   -e HOST_HEADER=x-forwarded-host \
-  zedensix/nuvio-web:latest
+  cinevo:latest
 ```
 
 | Variable          | Default                | When you need it                        |
@@ -67,6 +68,27 @@ The desktop app sets it to the system's videos folder. Leave it unset on a
 shared instance: set, every signed-in user can make the server download to its
 disk. See [Downloads and offline](downloads).
 
+## Accounts and addons
+
+| Variable                | Default | What it does                                                                                     |
+| ----------------------- | ------- | ------------------------------------------------------------------------------------------------ |
+| `NUVIO_DEFAULT_BACKEND` | _unset_ | `builtin` makes this server's own account backend the default, so no outside account is needed   |
+| `NUVIO_SEED_ACCOUNT`    | _unset_ | `<username or email>:<password>`: creates that account on the built-in backend at boot, once     |
+| `NUVIO_PINNED_ADDONS`   | _unset_ | Addon URLs, comma or whitespace separated, pinned for every profile until the admin saves a list |
+| `NUVIO_PUBLIC_URL`      | _unset_ | The site's public `http(s)` address, used for links in emails (password reset, confirmation)     |
+
+A bare username stands for `<username>@cinevo.local`, and the sign-in form takes
+the username alone. `NUVIO_DEFAULT_BACKEND` only applies while no default is
+set: once an admin picks one on the **Backends** tab, that choice wins.
+
+Pinned addons are always on, listed first, and impossible to remove. The
+variable is a starting point: once an admin saves the list on the **Addons**
+tab, that list wins. An addon URL often carries its configuration, a debrid key
+included, so keep it in `.env` and out of anything you share.
+
+Without `NUVIO_PUBLIC_URL`, emailed links use the address the built-in backend
+was first set up on, which is wrong when that was `localhost`.
+
 ## Admin surface
 
 The admin page is opt-in and off unless you name at least one administrator.
@@ -74,8 +96,14 @@ The admin page is opt-in and off unless you name at least one administrator.
 | Variable                      | Default | What it does                                                                                              |
 | ----------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
 | `NUVIO_ADMIN_EMAILS`          | _empty_ | Addresses allowed to reach `/admin`, comma or whitespace separated                                        |
+| `NUVIO_ADMIN_PORT`            | _unset_ | Serves the admin page on this port only, with its own sign-in; unset keeps it at `/admin` on the site     |
 | `NUVIO_DATA_DIR`              | `data`  | Where the SQLite database lives (`/app/data` in the image)                                                |
 | `NUVIO_ALLOW_CUSTOM_BACKENDS` | _unset_ | `true` turns **Allow custom backends** on from the first boot; the admin page's own choice wins once made |
+
+With `NUVIO_ADMIN_PORT` set, `/admin` 404s on the site's port, and the admin
+port serves nothing but the dashboard, its sign-in page and the build's assets.
+Its session cookie is separate from the site's, so signing in or out on one does
+not touch the other. Publish that port only where admins can reach it.
 
 Unset `NUVIO_ADMIN_EMAILS` means the admin page 404s for everybody. Addresses on
 this list can always sign in, even while the instance is locked, so a bad
@@ -84,7 +112,10 @@ allowlist cannot lock you out of the page that fixes it. See
 
 ## Backend
 
-Accounts come from the official Nuvio API (`api.nuvio.tv`) unless an admin sets
+CINEVO is meant to run on its own built-in backend
+(`NUVIO_DEFAULT_BACKEND=builtin`, see [above](#accounts-and-addons)), and
+everything below is about the alternatives it inherited. Without that variable,
+accounts come from the official Nuvio API (`api.nuvio.tv`) unless an admin sets
 another default backend on the admin page's **Backends** tab: a self-hosted
 Supabase-style backend with the same API, reachable by URL plus its publishable
 (anon) key. That setting lives in the database, not in the environment, so it

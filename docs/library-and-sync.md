@@ -1,7 +1,7 @@
 # Library and sync
 
-Library, watch progress and history are kept **per profile** on your Nuvio
-account, so they follow you between devices and between the web app and mobile.
+Library, watch progress and history are kept **per profile** on the server, so
+they follow you between devices. See [Your data and Nuvio](sync) for how.
 
 ## Library
 
@@ -13,8 +13,8 @@ filtered by type.
 
 A collection is a page of your own layout, built from **folders**. Each folder
 is fed by one or more catalogs from your addons ("Popular movies" from one,
-"Trending" from another), merged and de-duplicated. Collections live on your
-Nuvio account next to the ones mobile makes, and show up in both.
+"Trending" from another), merged and de-duplicated. Collections live on the
+server with the rest of the profile.
 
 Create, rename, pin or delete a collection from the Collections page. Inside
 one, **Add folder** picks its catalogs; the pencil beside a folder edits it:
@@ -88,9 +88,3 @@ profile, and landing on any auth screen wipes every account's copy — so sharin
 a browser does not share a library, and signing in as someone else cannot
 inherit the previous account's rows or its unflushed writes. Recent searches go
 the same way.
-
-## Other backends
-
-**Settings → Sync** exposes `librarySource` and `progressSource`, mirroring what
-Nuvio's mobile app offers. Only `nuvio` works today — Trakt and SIMKL need their
-own OAuth integration, and the Nuvio API does not proxy them.

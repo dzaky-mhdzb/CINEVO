@@ -1,8 +1,7 @@
 # Watch party
 
 A watch party lets friends watch what you are playing, in sync, from a link.
-They don't need a Nuvio account, an addon, or a debrid service: a browser is
-enough.
+They don't need an account, an addon, or a debrid service: a browser is enough.
 
 ## Starting one
 

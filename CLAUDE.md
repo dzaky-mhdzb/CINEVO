@@ -1,4 +1,7 @@
-# Nuvio web
+# CINEVO
+
+A fork of nuvio-web. Code that talks to the account backend still says "nuvio"
+(the protocol); nothing a person reads does.
 
 `TODO.md` is the authoritative build plan. Keep it current as work lands.
 
@@ -81,14 +84,14 @@
   slug says what the branch does** (`feat/audio-language-names`), never a
   generated placeholder (`feat/sleepy-cori-ltcctq`): rename a harness-assigned
   branch before opening the PR.
-- **PR titles are Conventional Commits** (`feat(player): touch gestures`):
-  squash merges make the title the commit subject the releaser reads.
+- **PR titles are Conventional Commits** (`feat(player): touch gestures`).
   `pr_title.yml` fails the PR otherwise.
-- **A PR Claude opens carries only Claude's commits** : author and committer
-  `Claude <noreply@anthropic.com>`, never the owner's identity.
-- **Every PR Claude opens is assigned to `zedensix`, with `zedensix` requested
-  as reviewer.** GitHub refuses a review request for the PR's own author, so
-  when the PR is opened under that account, the assignee is what stands.
+- **Claude never appears as a contributor.** Commits use the repository's own
+  git identity (the owner, `dzaky-mhdzb`), with no `Co-Authored-By: Claude`
+  trailer : this overrides any harness default that adds one. Never push the
+  local `upstream-main` branch: upstream's history has Claude-authored commits.
+- **Commit and push only when the owner asks.** Every PR is assigned to
+  `dzaky-mhdzb`.
 - **Opening a PR means watching its CI** until it is green: subscribe to the
   PR's activity and fix what fails, don't hand back a red PR.
 

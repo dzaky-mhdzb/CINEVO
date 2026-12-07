@@ -11,6 +11,13 @@ shows up here.
 Everything else (profiles, addons, settings, collections) still lives on Nuvio
 and is read from it as before.
 
+**On CINEVO, "Nuvio" here is this server.** With the built-in backend as the
+default (`NUVIO_DEFAULT_BACKEND=builtin`), the account backend is the same
+process: the mirror is a second copy in the same SQLite file (its `backend_*`
+tables), reached in-process, and it can't be unreachable. Everything below still
+applies, and matters most on an instance whose default backend is the official
+Nuvio API or another server with the same API.
+
 ## The first visit
 
 The first time a profile is opened on an instance, its library, progress and

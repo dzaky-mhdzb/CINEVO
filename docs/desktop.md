@@ -1,13 +1,18 @@
 # Desktop app
 
-The desktop app is Nuvio Web with its own server built in: it starts that server
-on the computer's loopback address, waits for it to answer, and opens it in a
-native window. It needs no Nuvio Web server anywhere else. It is built with
+The desktop app is CINEVO with its own server built in: it starts that server on
+the computer's loopback address, waits for it to answer, and opens it in a
+native window. It needs no CINEVO server anywhere else. It is built with
 [Electrobun](https://github.com/blackboardsh/electrobun) and uses the system's
 web view (WebKit on macOS and Linux, WebView2 on Windows), so video plays with
 the codecs the system has.
 
 ## Getting it
+
+CINEVO doesn't publish desktop builds yet: build it yourself (see
+[Building it](#building-it)). Until `DESKTOP_RELEASES_URL` in
+`src/lib/core/brand.ts` names a releases address, **Install app** offers only
+the web app, and what follows describes it once that is set.
 
 **Profile menu → Install app**, in a desktop browser, offers the web app or the
 desktop app. The web app installs through the browser's own offer where it makes
@@ -54,7 +59,7 @@ refuses.
 
 ## Downloads
 
-Downloads go to **Nuvio Web** in the system's videos folder, fetched by the
+Downloads go to **CINEVO** in the system's videos folder, fetched by the
 built-in server rather than the window, so any source with a link can be saved
 (mpv-only ones included) and mpv can play the files. See
 [Downloads and offline](downloads).

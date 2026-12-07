@@ -1,8 +1,10 @@
 import process from "node:process";
 import type { BrowserContext } from "@playwright/test";
 
-const API = "https://api.nuvio.tv";
-const PUBLISHABLE_KEY = "sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN";
+const API = process.env.NUVIO_TEST_API || "https://api.nuvio.tv";
+const PUBLISHABLE_KEY =
+	process.env.NUVIO_TEST_PUBLISHABLE_KEY ||
+	"sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN";
 
 const EMAIL = process.env.NUVIO_TEST_EMAIL;
 const PASSWORD = process.env.NUVIO_TEST_PASSWORD;
