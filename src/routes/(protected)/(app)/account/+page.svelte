@@ -8,7 +8,10 @@
 	import UsersIcon from "@lucide/svelte/icons/users";
 	import AccessCard from "#lib/account/access-card.svelte";
 	import { ACCOUNT_SECTIONS } from "#lib/account/sections.js";
-	import { installPrompt } from "#lib/components/chrome/install-prompt.svelte.js";
+	import {
+		installPrompt,
+		runningInstalled,
+	} from "#lib/components/chrome/install-prompt.svelte.js";
 	import ProfileAvatar from "#lib/components/chrome/profile-avatar.svelte";
 	import NavGroup, {
 		type NavRow,
@@ -16,12 +19,20 @@
 	import { Button } from "#lib/components/ui/button/index.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
 	import { m } from "#lib/i18n/index.js";
+	import { insideDesktopApp } from "#lib/player/desktop-mpv.js";
 	import { resolve } from "$app/paths";
 	import { signOut } from "../../../auth/auth.remote.ts";
 
 	pageTitle.set(m.nav_account());
 
 	let { data } = $props();
+
+	// Not offered inside the installed app or the desktop app; known only in
+	// the browser, so the server renders without it.
+	let canInstall = $state(false);
+	$effect(() => {
+		canInstall = !(insideDesktopApp() || runningInstalled());
+	});
 
 	// On a phone this is the Profile tab: it also holds what the tab bar has
 	// no room for.
@@ -45,12 +56,12 @@
 			label: m.shell_switch_profile(),
 			icon: UsersIcon,
 		},
-		...(installPrompt.available
+		...(canInstall
 			? [
 					{
 						label: m.shell_install_app(),
 						icon: MonitorDownIcon,
-						onclick: () => installPrompt.show(),
+						onclick: () => installPrompt.openDialog(),
 					},
 				]
 			: []),

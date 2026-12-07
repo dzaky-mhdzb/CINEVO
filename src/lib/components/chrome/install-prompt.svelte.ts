@@ -7,13 +7,32 @@ declare global {
 	}
 }
 
+/** An iPhone or iPad, whatever the browser: they all add to the Home Screen from Share. */
+export function onIos(): boolean {
+	return (
+		/iphone|ipad|ipod/i.test(navigator.userAgent) ||
+		// iPadOS asks for the desktop site and says it is a Mac.
+		(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+	);
+}
+
+/** Already running as the installed app (Safari says so its own way). */
+export function runningInstalled(): boolean {
+	return (
+		matchMedia("(display-mode: standalone)").matches ||
+		(navigator as Navigator & { standalone?: boolean }).standalone === true
+	);
+}
+
 /**
- * The browser's install offer, held back so the profile menu (desktop) or the
- * account page (phone) can make it. Chromium only; Safari installs from its
- * Share menu.
+ * The browser's install offer, held back so the install popup, the profile
+ * menu or the account page can make it. Chromium only; Safari installs from
+ * its Share menu, which the install dialog walks through.
  */
 class InstallPrompt {
 	#event = $state<InstallEvent | null>(null);
+	/** The install dialog, opened from anywhere in the app. */
+	dialogOpen = $state(false);
 
 	get available(): boolean {
 		return this.#event !== null;
@@ -36,6 +55,10 @@ class InstallPrompt {
 			window.removeEventListener("beforeinstallprompt", hold);
 			window.removeEventListener("appinstalled", installed);
 		};
+	}
+
+	openDialog() {
+		this.dialogOpen = true;
 	}
 
 	show() {

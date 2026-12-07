@@ -23,6 +23,24 @@ describe("createPickedLanguages", () => {
 		expect(picked.subtitles).toBe("");
 	});
 
+	it("prefers English when nothing names a language", () => {
+		const picked = createPickedLanguages({
+			...profile,
+			settings: () => ({ audioLanguage: "", subtitleLanguage: "" }),
+			appAudio: () => ({ preferred: null, secondary: null }),
+		});
+		expect(picked.audio).toEqual(["en"]);
+	});
+
+	it("keeps the file's default when the profile asks for it", () => {
+		const picked = createPickedLanguages({
+			...profile,
+			settings: () => ({ audioLanguage: "default", subtitleLanguage: "" }),
+			appAudio: () => ({ preferred: null, secondary: null }),
+		});
+		expect(picked.audio).toEqual([]);
+	});
+
 	it("puts a picked audio language first, by language key", () => {
 		const picked = createPickedLanguages(profile);
 		picked.pick({ audioTrack: 0, audioLanguage: "fre" });

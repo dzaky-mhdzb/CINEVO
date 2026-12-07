@@ -3,6 +3,8 @@
 	import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
 	import DownloadIcon from "@lucide/svelte/icons/download";
 	import MonitorDownIcon from "@lucide/svelte/icons/monitor-down";
+	import ShareIcon from "@lucide/svelte/icons/share";
+	import SquarePlusIcon from "@lucide/svelte/icons/square-plus";
 	import { Button } from "#lib/components/ui/button/index.js";
 	import * as Dialog from "#lib/components/ui/dialog/index.js";
 	import { DESKTOP_RELEASES_URL } from "#lib/core/brand.js";
@@ -13,7 +15,11 @@
 		installerUrl,
 		matchInstaller,
 	} from "./desktop-installers.ts";
-	import { installPrompt } from "./install-prompt.svelte.ts";
+	import {
+		installPrompt,
+		onIos,
+		runningInstalled,
+	} from "./install-prompt.svelte.ts";
 
 	let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -30,6 +36,8 @@
 	let chosen = $state<"choose" | "desktop">("choose");
 	// Already running as the installed web app: only the desktop app is left.
 	let standalone = $state(false);
+	// iPhone and iPad: no install offer, only the Share menu's steps.
+	let ios = $state(false);
 	// No offer to make (Safari, Firefox, or Chromium holding it back): say how.
 	let webHelp = $state<string | null>(null);
 	let match = $state<Installer | null>(null);
@@ -54,7 +62,8 @@
 
 	$effect(() => {
 		if (open) {
-			standalone = matchMedia("(display-mode: standalone)").matches;
+			standalone = runningInstalled();
+			ios = onIos();
 			chosen = standalone && releases ? "desktop" : "choose";
 			webHelp = null;
 			void detect();
@@ -78,7 +87,31 @@
 
 <Dialog.Root bind:open>
   <Dialog.Content class="sm:max-w-lg">
-    {#if chosen === "choose"}
+    {#if ios && !standalone}
+      <Dialog.Header>
+        <Dialog.Title>{m.shell_install_ios_title()}</Dialog.Title>
+        <Dialog.Description>{m.shell_install_ios_description()}</Dialog.Description>
+      </Dialog.Header>
+      <ol class="flex flex-col gap-3">
+        {#each [
+          { text: m.shell_install_ios_step_share(), Icon: ShareIcon },
+          { text: m.shell_install_ios_step_add(), Icon: SquarePlusIcon },
+          { text: m.shell_install_ios_step_confirm(), Icon: null },
+        ] as step, index (index)}
+          <li class="flex items-center gap-3 rounded-lg p-3 ring-1 ring-foreground/10">
+            <span
+              class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-medium text-primary-foreground"
+              aria-hidden="true">{index + 1}</span
+            >
+            <span class="flex-1">{step.text}</span>
+            {#if step.Icon}
+              <step.Icon class="size-5 shrink-0 text-primary" aria-hidden="true" />
+            {/if}
+          </li>
+        {/each}
+      </ol>
+      <p class="text-xs text-muted-foreground">{m.shell_install_ios_note()}</p>
+    {:else if chosen === "choose"}
       <Dialog.Header>
         <Dialog.Title>{m.shell_install_title()}</Dialog.Title>
         <Dialog.Description>{m.shell_install_description()}</Dialog.Description>

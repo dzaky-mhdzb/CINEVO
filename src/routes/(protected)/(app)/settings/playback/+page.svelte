@@ -94,7 +94,7 @@
 				? m.settings_audio_language_app_value({
 						language: audioChoiceLabel(appAudio),
 					})
-				: m.settings_audio_language_app(),
+				: m.settings_audio_language_english_first(),
 		},
 		{ value: "default", label: m.settings_audio_language_default() },
 		{ value: "device", label: m.settings_audio_language_device() },

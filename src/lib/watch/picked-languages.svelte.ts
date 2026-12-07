@@ -7,10 +7,13 @@ import type { PlaybackSettingsPatch } from "#lib/player/types.js";
 /**
  * The audio and caption languages the player should start on: what the viewer
  * picked in it, then this profile's web settings, else what the Nuvio mobile
- * app has. The player page stays mounted from one episode to the next, so a
+ * app has, else English. The player page stays mounted from one episode to the next, so a
  * pick carries over: by language, since a track index means nothing on
  * another file.
  */
+/** Picked when neither this profile nor the mobile app names a language. */
+export const FALLBACK_AUDIO_LANGUAGE = "en";
+
 export function createPickedLanguages(deps: {
 	settings: () => { audioLanguage: string; subtitleLanguage: string };
 	appAudio: () => { preferred: string | null; secondary: string | null };
@@ -23,13 +26,23 @@ export function createPickedLanguages(deps: {
 	const profileAudio = $derived.by(() => {
 		const { audioLanguage } = deps.settings();
 		const app = deps.appAudio();
-		return audioLanguage
-			? audioLanguageTargets(audioLanguage, null, deps.deviceLanguages())
-			: audioLanguageTargets(
-					app.preferred,
-					app.secondary,
-					deps.deviceLanguages(),
-				);
+		if (audioLanguage) {
+			return audioLanguageTargets(audioLanguage, null, deps.deviceLanguages());
+		}
+		// Nothing chosen anywhere: English when the file has it, else the
+		// file's own default.
+		if (!app.preferred?.trim()) {
+			return audioLanguageTargets(
+				FALLBACK_AUDIO_LANGUAGE,
+				app.secondary,
+				deps.deviceLanguages(),
+			);
+		}
+		return audioLanguageTargets(
+			app.preferred,
+			app.secondary,
+			deps.deviceLanguages(),
+		);
 	});
 
 	return {

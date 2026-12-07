@@ -16,6 +16,7 @@
 	import { ACCOUNT_SECTIONS } from "#lib/account/sections.js";
 	import HealthBanner from "#lib/components/chrome/health-banner.svelte";
 	import InstallDialog from "#lib/components/chrome/install-dialog.svelte";
+	import InstallPopup from "#lib/components/chrome/install-popup.svelte";
 	import { installPrompt } from "#lib/components/chrome/install-prompt.svelte.js";
 	import MobileTabBar from "#lib/components/chrome/mobile-tab-bar.svelte";
 	import ProfileAvatar from "#lib/components/chrome/profile-avatar.svelte";
@@ -99,8 +100,6 @@
 	]);
 
 	$effect(() => installPrompt.listen());
-
-	let installOpen = $state(false);
 
 	function isActive(href: string, exact?: boolean) {
 		return exact
@@ -434,7 +433,7 @@
                                 {/snippet}
                             </DropdownMenu.Item>
                             {#if !insideDesktopApp()}
-                                <DropdownMenu.Item onSelect={() => (installOpen = true)}>
+                                <DropdownMenu.Item onSelect={() => installPrompt.openDialog()}>
                                     <MonitorDownIcon />{m.shell_install_app()}
                                 </DropdownMenu.Item>
                             {/if}
@@ -463,7 +462,7 @@
                         </form>
                     </DropdownMenu.Content>
                 </DropdownMenu.Root>
-                <InstallDialog bind:open={installOpen} />
+                <InstallDialog bind:open={installPrompt.dialogOpen} />
             </div>
         </div>
     </header>
@@ -521,6 +520,7 @@
     </main>
 
     {#if !immersive}
+        <InstallPopup />
         <PullToRefresh />
         <MobileTabBar {tabs} />
     {/if}
