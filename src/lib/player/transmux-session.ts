@@ -19,7 +19,7 @@ import {
 import { proxiedUrl } from "#lib/downloads/files.js";
 import { m } from "#lib/i18n/index.js";
 import { preferredTrackIndex } from "#lib/player/audio-language.js";
-import { downmixToStereo } from "#lib/player/downmix.js";
+import { downmixToStereo, StereoLimiter } from "#lib/player/downmix.js";
 import type { AudioTrackOption } from "#lib/player/media.js";
 import { MkvTextTracks } from "#lib/player/mkv-text-tracks.js";
 import {
@@ -82,25 +82,39 @@ interface Attachment {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function toStereo(sample: AudioSample): AudioSample {
-	if (sample.numberOfChannels === 2) {
-		return sample;
-	}
-	const planes = Array.from(
-		{ length: sample.numberOfChannels },
-		(_, planeIndex) => {
-			const plane = new Float32Array(sample.numberOfFrames);
-			sample.copyTo(plane, { planeIndex, format: "f32-planar" });
-			return plane;
-		},
-	);
-	return new AudioSample({
-		data: downmixToStereo(planes),
-		format: "f32-planar",
-		numberOfChannels: 2,
-		sampleRate: sample.sampleRate,
-		timestamp: sample.timestamp,
-	});
+/**
+ * The audio `process` step for one conversion : any channel count to stereo,
+ * limited so a folded-down loud scene reaches the encoder without clipping.
+ */
+function stereoFolder(): (sample: AudioSample) => AudioSample {
+	const limiter = new StereoLimiter();
+	return (sample) => {
+		if (sample.numberOfChannels === 2) {
+			return sample;
+		}
+		const frames = sample.numberOfFrames;
+		const planes = Array.from(
+			{ length: sample.numberOfChannels },
+			(_, planeIndex) => {
+				const plane = new Float32Array(frames);
+				sample.copyTo(plane, { planeIndex, format: "f32-planar" });
+				return plane;
+			},
+		);
+		const stereo = downmixToStereo(planes);
+		limiter.process(
+			stereo.subarray(0, frames),
+			stereo.subarray(frames),
+			sample.sampleRate,
+		);
+		return new AudioSample({
+			data: stereo,
+			format: "f32-planar",
+			numberOfChannels: 2,
+			sampleRate: sample.sampleRate,
+			timestamp: sample.timestamp,
+		});
+	};
 }
 
 function ranges(buffered: TimeRanges): TimeRange[] {
@@ -572,7 +586,7 @@ export class TransmuxSession {
 					: {
 							codec: encoded,
 							forceTranscode: true,
-							process: toStereo,
+							process: stereoFolder(),
 							processedNumberOfChannels: 2,
 						};
 			},

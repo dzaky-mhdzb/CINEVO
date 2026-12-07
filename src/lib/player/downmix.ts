@@ -81,3 +81,39 @@ export function downmixToStereo(planes: readonly Float32Array[]): Float32Array {
 	downmixInto(planes, out.subarray(0, frames), out.subarray(frames));
 	return out;
 }
+
+/**
+ * Keeps a downmixed stereo signal under `ceiling`, sample by sample. Folding
+ * 5.1 or 7.1 down adds the center and surrounds into each side, so a loud
+ * scene sums past full scale; a float graph carries that, but an AAC or Opus
+ * encoder clips it hard, which is the crackle phones played on every loud
+ * moment of a re-encoded film. Gain drops at once to what the loudest sample
+ * needs and recovers over `releaseSeconds`; anything already under the ceiling
+ * passes through untouched. Holds its gain across calls, so one per stream.
+ */
+export class StereoLimiter {
+	readonly #ceiling: number;
+	readonly #releaseSeconds: number;
+	#gain = 1;
+
+	constructor(ceiling = 0.9, releaseSeconds = 0.25) {
+		this.#ceiling = ceiling;
+		this.#releaseSeconds = releaseSeconds;
+	}
+
+	/** Limits `left` and `right` in place. */
+	process(left: Float32Array, right: Float32Array, sampleRate: number): void {
+		const release = 1 - Math.exp(-1 / (this.#releaseSeconds * sampleRate));
+		let gain = this.#gain;
+		for (let frame = 0; frame < left.length; frame++) {
+			const peak = Math.max(Math.abs(left[frame]), Math.abs(right[frame]));
+			gain += (1 - gain) * release;
+			if (peak * gain > this.#ceiling) {
+				gain = this.#ceiling / peak;
+			}
+			left[frame] *= gain;
+			right[frame] *= gain;
+		}
+		this.#gain = gain;
+	}
+}
