@@ -52,11 +52,15 @@
 	const synopsis = $derived(
 		info.episodeOverview ?? info.description ?? m.player_info_no_synopsis(),
 	);
-	const metaBits = $derived(
-		[info.releaseInfo, info.runtime, certification, info.status].filter(
-			(bit): bit is string => Boolean(bit),
+	// Addon text, keyed by value below : a repeat would throw, so it's dropped.
+	const metaBits = $derived([
+		...new Set(
+			[info.releaseInfo, info.runtime, certification, info.status].filter(
+				(bit): bit is string => Boolean(bit),
+			),
 		),
-	);
+	]);
+	const shownGenres = $derived([...new Set(genres)].slice(0, 4));
 	const facts = $derived(
 		[
 			[m.common_cast(), info.cast.join(", ")],
@@ -168,7 +172,7 @@
                     {/each}
                     {#if genres.length > 0}
                       <span class="flex flex-wrap gap-1.5">
-                        {#each genres.slice(0, 4) as genre (genre)}
+                        {#each shownGenres as genre (genre)}
                           <span
                             class="rounded-full bg-white/10 px-2 py-0.5 text-xs @7xl:px-2.5 @7xl:text-sm"
                           >

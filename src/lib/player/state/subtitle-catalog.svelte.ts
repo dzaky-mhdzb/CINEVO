@@ -1,11 +1,9 @@
 import { getLocale, m } from "#lib/i18n/index.js";
 import { languageName } from "#lib/player/format.js";
 import type { MkvTextTrack } from "#lib/player/mkv-text.js";
+import { subtitleKeys } from "#lib/player/subtitles.js";
 import type { SubtitleOption, SubtitleTrack } from "#lib/player/types.js";
 import { createSubtitleTracks } from "./subtitle-tracks.svelte.ts";
-
-const trackKey = (track: SubtitleTrack, index: number): string =>
-	track.id ?? `${track.lang}:${index}`;
 
 export const isSubtitleKind = (track: TextTrack): boolean =>
 	track.kind === "subtitles" || track.kind === "captions";
@@ -197,13 +195,15 @@ export function createSubtitleCatalog(deps: {
 	fileTracks?: () => MkvTextTrack[];
 	openFileTracks?: () => Promise<boolean>;
 }) {
-	const addonOptions = $derived(
-		deps.tracks().map((track, index) => ({
+	const addonOptions = $derived.by(() => {
+		const tracks = deps.tracks();
+		const keys = subtitleKeys(tracks);
+		return tracks.map((track, index) => ({
 			...track,
-			key: trackKey(track, index),
+			key: keys[index],
 			name: languageName(track.lang, getLocale()),
-		})),
-	);
+		}));
+	});
 
 	// Subtitle files are fetched + converted to WebVTT in the browser, on
 	// demand : never proxied through the server.

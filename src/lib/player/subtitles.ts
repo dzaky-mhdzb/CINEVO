@@ -154,3 +154,24 @@ export function delayLabel(offset: number): string {
 export function vttBlobUrl(raw: string): string {
 	return URL.createObjectURL(new Blob([toVtt(raw)], { type: "text/vtt" }));
 }
+
+/**
+ * One key per addon subtitle, unique across the list : the addon's own id,
+ * else `lang:index`. Addons do repeat an id (AIOStreams sends the same release
+ * name from two sources), and a repeated key in a keyed `{#each}` throws, which
+ * took the whole player page down with a 500. A repeat gets `#n` appended.
+ */
+export function subtitleKeys(
+	tracks: readonly { id?: string; lang: string }[],
+): string[] {
+	const seen = new Set<string>();
+	return tracks.map((track, index) => {
+		const base = track.id ?? `${track.lang}:${index}`;
+		let key = base;
+		for (let copy = 2; seen.has(key); copy++) {
+			key = `${base}#${copy}`;
+		}
+		seen.add(key);
+		return key;
+	});
+}

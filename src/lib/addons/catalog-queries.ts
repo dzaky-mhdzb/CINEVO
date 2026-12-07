@@ -213,8 +213,10 @@ export async function similarToTitle(
 		},
 	);
 	for (const result of results) {
+		// One card per id : the end panel keys its row by id, and a repeat throws.
+		const seen = new Set([id]);
 		const metas = (result?.metas ?? [])
-			.filter((meta) => meta.id !== id)
+			.filter((meta) => !seen.has(meta.id) && Boolean(seen.add(meta.id)))
 			.slice(0, 20);
 		if (metas.length >= 6) {
 			return { metas };

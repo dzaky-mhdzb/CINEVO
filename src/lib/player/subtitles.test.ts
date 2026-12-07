@@ -7,6 +7,7 @@ import {
 	isAss,
 	isWebVtt,
 	srtToVtt,
+	subtitleKeys,
 	toVtt,
 	vttTime,
 } from "./subtitles.ts";
@@ -146,5 +147,44 @@ describe("delayLabel", () => {
 		expect(delayLabel(0.5)).toBe("+0.5s");
 		expect(delayLabel(-1.2)).toBe("-1.2s");
 		expect(delayLabel(0)).toBe("0.0s");
+	});
+});
+
+describe("subtitleKeys", () => {
+	it("keeps an addon's own ids and falls back to lang:index", () => {
+		expect(
+			subtitleKeys([
+				{ id: "a", lang: "eng" },
+				{ lang: "ind" },
+				{ id: "b", lang: "eng" },
+			]),
+		).toEqual(["a", "ind:1", "b"]);
+	});
+
+	it("never repeats a key, even when the addon repeats an id", () => {
+		const keys = subtitleKeys([
+			{ id: "release_1", lang: "ind" },
+			{ id: "release_2", lang: "ind" },
+			{ id: "release_1", lang: "ind" },
+			{ id: "release_2", lang: "ind" },
+			{ id: "release_1", lang: "ind" },
+		]);
+		expect(keys).toEqual([
+			"release_1",
+			"release_2",
+			"release_1#2",
+			"release_2#2",
+			"release_1#3",
+		]);
+		expect(new Set(keys).size).toBe(keys.length);
+	});
+
+	it("doesn't collide with an id that already looks like a suffixed one", () => {
+		const keys = subtitleKeys([
+			{ id: "x", lang: "eng" },
+			{ id: "x#2", lang: "eng" },
+			{ id: "x", lang: "eng" },
+		]);
+		expect(new Set(keys).size).toBe(3);
 	});
 });
