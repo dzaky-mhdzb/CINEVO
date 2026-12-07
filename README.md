@@ -1,181 +1,155 @@
-# Nuvio Web
+# CINEVO
 
-Unofficial implementation of the [Nuvio](https://nuvio.tv/) API in a web UI
-(since there is none, yet).
+A self-hosted streaming web app: your own server, your own accounts, and a
+player that streams right in the browser tab.
 
-Sign in with the Nuvio account you already use on mobile and you get the same
-profiles, addons, library and watch progress in a browser : plus a player that
-streams in the tab, casts to a TV, or hands the link off to a native app.
+CINEVO runs its own account backend, so viewers sign up on your server : no
+third-party account needed. You decide who gets in and for how long: new
+accounts get a trial, and access is extended with voucher codes you generate
+from the admin dashboard.
 
-[![Docker Hub](https://img.shields.io/docker/v/zedensix/nuvio-web?label=docker%20hub&sort=semver)](https://hub.docker.com/r/zedensix/nuvio-web)
-[![Image size](https://img.shields.io/docker/image-size/zedensix/nuvio-web/latest)](https://hub.docker.com/r/zedensix/nuvio-web)
 [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
 
-<!-- Regenerate with `bun run screenshots`; do not edit by hand. -->
+<!-- Regenerate with `bun run graphics`; do not edit by hand. -->
 <!-- markdownlint-disable MD033 -->
 
-<a href="./docs/showcase.md">
-  <img alt="Nuvio Web: your Nuvio, in a browser" src="docs/images/feature-web.webp">
-</a>
+<img alt="CINEVO: watch anytime, anywhere" src="docs/images/feature-web.webp">
 
 <!-- markdownlint-enable MD033 -->
 
-[See every screen, light and dark](./docs/showcase.md)
-
 ## Disclaimer
 
-Nuvio Web hosts no media. All catalogs, metadata, streams and subtitles come
-from **addons** (the Stremio addon protocol) which **you install and are
-responsible for**. The app is a shell around whatever those addons return; it
+CINEVO hosts no media. All catalogs, metadata, streams and subtitles come from
+**addons** (the Stremio addon protocol) which **the server's admin installs and
+is responsible for**. The app is a shell around whatever those addons return; it
 does not endorse, index, or verify any addon or its content. Use only addons you
-have the right to use in your jurisdiction. Not affiliated with or endorsed by
-Nuvio.
-
-## Previews
-
-- The [stable release](https://nuvio.zedensix.com)
-- The [canary release](https://canary.nuvio.zedensix.com)
-
-All deployed using [Homerun](https://github.com/zedensix/homerun)
+have the right to use in your jurisdiction.
 
 ## Features
+
+### Accounts and access
+
+- **Built-in accounts** : viewers sign up and sign in on your server, with a
+  username or an email. No outside account service.
+- **Trial period** for new sign-ups, set by the admin.
+- **Access periods** : each account has days left, an end date, or no end at
+  all. The days left are shown in the account and settings pages.
+- **Vouchers** : the admin generates codes (`XXXX-XXXX-XXXX`) worth a number of
+  days; a viewer redeems one from their account to extend access.
+- **Expired, not locked out** : when access runs out the viewer can still sign
+  in, but everything to watch is replaced with a "your access has ended" screen
+  and a box to enter a voucher.
+
+### Admin dashboard
+
+- On **a port of its own** (`NUVIO_ADMIN_PORT`), with **its own sign-in and
+  session**, separate from the site's: signing in as admin never touches the
+  account you watch with.
+- **Users** : add, edit, suspend, delete, and set each account's access period.
+- **Vouchers** : generate in batches, copy, filter used / unused, delete unused.
+- **Addons** : the default addons every profile gets, in order.
+- **Dashboard** : who is active, sign-ins, new accounts, plays and the most
+  watched titles.
+- **Settings** : invite-only lock with an allowlist, and SMTP for password reset
+  and email confirmation mails.
 
 ### Browse
 
 - **Home** : a rotating hero spotlight, continue watching, your library, and a
-  row per catalog your addons expose.
-- **Discover** : the full catalog browser: any catalog from any installed addon,
-  filtered by genre, paginated.
+  row per catalog the addons expose.
+- **Discover** : every catalog from every addon, filtered by genre, paginated.
 - **Search** : fans out across every addon that serves a search catalog, and
   remembers your recent queries.
 - **Detail pages** : synopsis, cast, IMDb rating, trailer, season and episode
-  carousel, and a _where to watch_ row (JustWatch) listing the official
-  streaming, rent and buy options for your region.
+  carousel, and a _where to watch_ row listing the official streaming, rent and
+  buy options for your region.
 
 ### Watch
 
 - **Source picker** with quality, codec, size and release details parsed out of
-  each addon's stream label, and an auto-pick that honours your preferred
-  resolution.
-- **HLS and direct playback** : `hls.js` for `.m3u8`, the element's own `src`
-  for everything else, with audio-track switching on either.
-- **Subtitles** from addons : SRT converted to WebVTT in the browser, so a
-  subtitle file never touches the server : with size, colour, background plate
-  and an auto-selected preferred language.
-- **Skip intro / outro** via [TheIntroDB](https://theintrodb.org). The keyless
-  public tier works out of the box; add your own API key in Settings to raise
-  the limits.
+  each stream's label, and an auto-pick that honours your preferred resolution.
+- **HLS and direct playback**, with audio-track switching on either.
+- **Subtitles** from addons, converted in the browser, with size, colour,
+  background and an auto-selected preferred language.
+- **Skip intro / outro** via [TheIntroDB](https://theintrodb.org).
 - **Auto-play next episode**, with an end-of-episode panel.
-- **Cast to a TV** with no third-party SDK: the standard Remote Playback API
-  (Chromecast on Chrome/Edge), falling back to WebKit's AirPlay hooks in Safari.
-- **Play in an external player** : an Intent chooser on Android, VLC's
-  x-callback on iOS, the raw `magnet:` for a P2P source, and copy-to-clipboard
-  on desktop.
-- **Playback diagnostics** : the codec is probed before the stream is handed to
-  `<video>`, and playback that decodes no frames (unsupported HEVC/AV1) or no
-  audio (Dolby Digital / DTS / Atmos) raises a dismissible banner instead of a
-  black screen with no explanation.
+- **Cast to a TV** (Chromecast on Chrome/Edge, AirPlay in Safari).
+- **Play in an external player** : Android's chooser, VLC on iOS, or copy the
+  link on desktop.
+- **Playback diagnostics** : a stream the browser can't decode (HEVC/AV1 video,
+  Dolby/DTS audio) raises a clear banner instead of a black screen.
 - **Keyboard shortcuts** : see below.
 
-### Library and sync
+### Library and profiles
 
-- Library, continue watching and history, kept per profile.
+- **Profiles**, with avatars and an optional PIN.
+- Library, continue watching and history, kept per profile on the server and
+  kept in step across open tabs.
 - **Collections** : your own folders of titles, separate from the library.
-- **Local-first sync store** : an IndexedDB mirror with an optimistic write
-  queue and a background delta pull, so a bookmark or a progress save lands
-  instantly and reconciles later. Open tabs stay in step over
-  `BroadcastChannel`.
 - **Watch stats** and a full, editable history under Account.
-
-### Make it yours
-
-- **Profiles**, with avatars, as on mobile.
-- **Themes** : light / dark / system, a dim or AMOLED dark style, and seven
-  accent colours.
-- **Settings** for appearance, playback, sync, addons and integrations, stored
-  on your Nuvio account so they follow you between devices.
-- **Accessible by default** : every route is checked against WCAG 2 A/AA in CI
-  (axe), including skip links and focus management.
-
-## Documentation
-
-Full docs live in [`docs/`](docs/) and are published at
-<https://zedensix.com/nuvio-web> : install and configuration, every screen, the
-self-hosting admin surface, the architecture, and how to work on it.
+- **Themes** : light / dark / system, a dim or AMOLED dark style, and accent
+  colours.
+- **Accessible by default** : every route is checked against WCAG 2 A/AA (axe).
 
 ## Getting started
 
-You need a [Nuvio](https://nuvio.tv/) account (you can create one from the app's
-sign-up screen) and at least one addon. Addons installed on your account —
-mobile or web : show up everywhere.
+### Run from source
 
-The docker image is available
-[at Docker Hub](https://hub.docker.com/r/zedensix/nuvio-web), for `linux/amd64`
-and `linux/arm64`.
-
-### Docker run
+You need [Bun](https://bun.sh).
 
 ```bash
-docker run -p 3000:3000 \
+bun install
+cp .env.example .env    # then edit it, see Configuration
+bun run build
+bun run start           # the site on :3000, the admin dashboard on NUVIO_ADMIN_PORT
+```
+
+### Docker
+
+Build the image from this repository:
+
+```bash
+docker build -t cinevo .
+docker run -p 3000:3000 -p 3001:3001 \
   -v ./data:/app/data \
-  zedensix/nuvio-web:latest
+  -e NUVIO_DEFAULT_BACKEND=builtin \
+  -e NUVIO_SEED_ACCOUNT=admin:change-me \
+  -e NUVIO_ADMIN_EMAILS=admin@cinevo.local \
+  -e NUVIO_ADMIN_PORT=3001 \
+  cinevo
 ```
 
-### Docker Compose
+Open `http://localhost:3001/admin`, sign in as `admin` with the password from
+`NUVIO_SEED_ACCOUNT` (change it afterwards), add the default addons, set the
+trial length, and generate vouchers. Viewers use `http://localhost:3000`.
 
-```yaml
-services:
-  nuvio:
-    image: zedensix/nuvio-web:latest
-    restart: unless-stopped
-    ports:
-      - 3000:3000
-    volumes:
-      # Sessions, and your library / progress / history. Back it up.
-      - ./data:/app/data
-    environment:
-      # Behind a reverse proxy that terminates HTTPS : see Configuration below.
-      PROTOCOL_HEADER: x-forwarded-proto
-      HOST_HEADER: x-forwarded-host
-    healthcheck:
-      interval: 30s
-      retries: 3
-      start_period: 5s
-      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/health"]
-      timeout: 30s
-```
-
-Put it behind a reverse proxy that serves HTTPS, open that address, sign in,
-pick a profile, and add an addon from **Settings → Addons** if your account has
-none yet.
+`compose.yaml` builds the same image, with an optional Redis cache.
 
 ### Configuration
 
-Mount a volume on `/app/data`. It holds a small SQLite database: signed-in
-sessions (Nuvio tokens, encrypted) and each profile's library, watch progress
-and history. That database is the source of truth; it syncs both ways with your
-Nuvio account in the background, so the Nuvio apps stay in step (see
-[Sync](docs/sync.md)). Without the volume, a restart signs everyone out and
-drops any change not yet pushed to Nuvio. Run one container per data directory.
-Account, profiles, addons and settings still live on your Nuvio account. The
-container serves the app on port `3000`; `GET /api/health` answers 200 while it
-is up, for `HEALTHCHECK` and orchestrator probes.
+Everything is set through environment variables (`.env` when running from
+source). The ones CINEVO adds or relies on:
 
-It works on any URL as is, plain HTTP included: the server takes its origin from
-each request. Behind a reverse proxy that rewrites the scheme or host, name the
-headers that carry the public ones:
+| Variable                | What it does                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------- |
+| `NUVIO_DEFAULT_BACKEND` | `builtin`: use this server's own account backend.                                |
+| `NUVIO_SEED_ACCOUNT`    | `<username or email>:<password>`, created at boot if missing.                    |
+| `NUVIO_ADMIN_EMAILS`    | Admin accounts, comma separated. A username `admin` is `admin@cinevo.local`.     |
+| `NUVIO_ADMIN_PORT`      | Serves the admin dashboard on its own port. Unset: `/admin` on the site's port.  |
+| `NUVIO_PINNED_ADDONS`   | Addons every profile gets, always on. Keep URLs carrying a debrid key in `.env`. |
+| `NUVIO_PUBLIC_URL`      | The site's public address, for links in emails.                                  |
+| `NUVIO_DATA_DIR`        | Where the SQLite database lives. Default `data`; put it on a volume.             |
+| `PORT`                  | The site's port. Default `3000`.                                                 |
 
-| Variable          | Default           | When you need it                      |
-| ----------------- | ----------------- | ------------------------------------- |
-| `PROTOCOL_HEADER` | assumes `https`   | Behind a reverse proxy                |
-| `HOST_HEADER`     | the `Host` header | Behind a proxy that rewrites the host |
-| `PORT`            | `3000`            | To listen on another port             |
+The data directory holds every account, session, profile, library and voucher.
+Back it up, and run one server per data directory.
 
-The `ORIGIN` variable from earlier releases does nothing now. Details in
-[Configuration](docs/configuration.md).
+Behind a reverse proxy that terminates HTTPS, set `PROTOCOL_HEADER` (for example
+`x-forwarded-proto`) and `HOST_HEADER` (`x-forwarded-host`). Running it on the
+public internet is on you: put it behind HTTPS, and keep the admin port off the
+open internet (a VPN, or a proxy rule that only lets you in).
 
-Running it on the public internet is on you: put it behind HTTPS and whatever
-access control you would give any other self-hosted app.
+`.env.example` lists every variable with a comment.
 
 ## Keyboard shortcuts
 
@@ -194,46 +168,26 @@ In the player:
 | `E`                     | Episode list            |
 | `Esc`                   | Close the open panel    |
 
-## How it works
-
-- **SvelteKit 3 / Svelte 5** (runes, `experimental.async`), Tailwind 4 and
-  shadcn-svelte components.
-- **Streamed loads.** `+page.server.ts` returns promises rather than awaiting
-  them, so navigation completes on the page shell and each row fills in behind
-  its own skeleton. Everything a page needs for its URL is fetched by the load —
-  addon fan-out included : instead of costing an extra round trip after
-  hydration.
-- **Addon fan-out on the server**, pooled rather than `Promise.all`-ed (bounded
-  concurrency, a per-request timeout, and a failed addon degrading to an empty
-  row) so one slow addon can't hold a page hostage. Outbound addon fetches go
-  through an SSRF guard that refuses private and link-local address ranges.
-- **Remote functions** are reserved for client-initiated work : a button, a
-  right-click action, "load more".
-- **One binary in the image.** The built app, Bun runtime embedded, is compiled
-  by [`@sveltejs/adapter-bun`](https://svelte.dev/docs/kit/adapter-bun) into a
-  self-contained server binary, so the runtime layer is `debian:slim` plus that
-  binary : no Bun, no `node_modules`.
-- **Tested at three levels** : Vitest for the framework-agnostic logic
-  (reconcile, stream parsing, codec probes, external-player URLs), Playwright
-  for the flows, and axe for accessibility. Specs assert a clean console: an
-  uncaught exception fails the run.
-
 ## Development
 
-See [contributing.md](CONTRIBUTING.md).
-
 ```bash
-mise install         # Bun, then bun install
 bun run dev          # dev server on :5173
-bun run type-check        # svelte-check + tsc
+bun run type-check   # svelte-check + tsc
 bun run lint         # biome + tailwind class lint
 bun run test:unit    # vitest
-bun run test:e2e     # playwright (needs Docker and a test account, see .env.example)
+bun run graphics     # re-render the image at the top of this README
 ```
 
-## Roadmap
+Built with SvelteKit and Svelte 5, Tailwind 4 and shadcn-svelte, compiled by
+`@sveltejs/adapter-bun` into a single server binary with SQLite (`bun:sqlite`)
+for storage. The technical notes in [`docs/`](docs/) are inherited from upstream
+and still use its name.
 
-Tracked in [TODO.md](TODO.md)
+## Credits
+
+CINEVO is a fork of [nuvio-web](https://github.com/zedensix/nuvio-web) by
+Zedensix and contributors. Not affiliated with or endorsed by Nuvio or the
+nuvio-web authors.
 
 ## License
 

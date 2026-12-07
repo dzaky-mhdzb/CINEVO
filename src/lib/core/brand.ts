@@ -14,7 +14,7 @@ export const APP_SLUG = "cinevo";
  * Where this build's source lives. The AGPL requires offering it to everyone
  * who uses the app over a network, so point it at your fork.
  */
-export const SOURCE_URL = "https://github.com/zedensix/nuvio-web";
+export const SOURCE_URL = "https://github.com/dzaky-mhdzb/CINEVO";
 
 /**
  * Accounts are keyed by email, but a sign-in may give a bare username
