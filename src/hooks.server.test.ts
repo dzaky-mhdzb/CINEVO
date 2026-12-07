@@ -17,25 +17,27 @@ vi.mock("$app/env/private", () => ({
 
 // Declared inside `vi.hoisted` : a plain class would not exist yet when the
 // `vi.mock` factory below is hoisted above it.
-const { FakeApiError, admin, backends, session, store } = vi.hoisted(() => ({
-	FakeApiError: class extends Error {},
-	store: { deleteAllForUser: vi.fn() },
-	admin: { canSignIn: vi.fn(() => true), isLocked: vi.fn(() => false) },
-	backends: {
-		policy: {
-			customAllowed: false,
-			defaultBackend: null as null | { url: string; trusted: boolean },
+const { FakeApiError, admin, backends, maintenance, session, store } =
+	vi.hoisted(() => ({
+		FakeApiError: class extends Error {},
+		maintenance: { enabled: false, isAdmin: vi.fn(() => false) },
+		store: { deleteAllForUser: vi.fn() },
+		admin: { canSignIn: vi.fn(() => true), isLocked: vi.fn(() => false) },
+		backends: {
+			policy: {
+				customAllowed: false,
+				defaultBackend: null as null | { url: string; trusted: boolean },
+			},
+			banned: new Set<string>(),
+			allowCustomUnlessSet: vi.fn(),
 		},
-		banned: new Set<string>(),
-		allowCustomUnlessSet: vi.fn(),
-	},
-	session: {
-		stored: null as unknown,
-		read: vi.fn(),
-		clear: vi.fn(),
-		profileId: null as number | null,
-	},
-}));
+		session: {
+			stored: null as unknown,
+			read: vi.fn(),
+			clear: vi.fn(),
+			profileId: null as number | null,
+		},
+	}));
 
 vi.mock("#lib/nuvio/index.js", () => ({
 	NUVIO_BASE_URL: "https://api.nuvio.tv",
@@ -46,6 +48,10 @@ vi.mock("#lib/nuvio/index.js", () => ({
 vi.mock("#lib/admin/admin-data.js", () => ({
 	canSignIn: (...args: unknown[]) => admin.canSignIn(...(args as [])),
 	isLocked: () => admin.isLocked(),
+}));
+
+vi.mock("#lib/admin/maintenance-data.js", () => ({
+	maintenanceState: () => ({ enabled: maintenance.enabled, message: "" }),
 }));
 
 vi.mock("#lib/admin/backends-data.js", () => ({
@@ -64,7 +70,7 @@ vi.mock("#lib/admin/backends-data.js", () => ({
 }));
 
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
-import { DATABASE, LOGGER, SESSION } from "#lib/services/index.js";
+import { ADMIN, DATABASE, LOGGER, SESSION } from "#lib/services/index.js";
 import { serverServices } from "#lib/services/server.js";
 import { SESSION_STORE } from "#lib/services/session-store.service.js";
 import { appHandle as handle, handleError, init } from "./hooks.server.js";
@@ -88,6 +94,13 @@ serverServices
 	.register(DATABASE, () => database as never)
 	.register(SESSION_STORE, () => store as never)
 	.register(BUILT_IN_BACKEND, () => ({ owns: () => false }) as never)
+	.register(
+		ADMIN,
+		() =>
+			({
+				isAdmin: (...args: unknown[]) => maintenance.isAdmin(...(args as [])),
+			}) as never,
+	)
 	.register(
 		SESSION,
 		() =>
@@ -141,6 +154,8 @@ beforeEach(() => {
 	backends.banned.clear();
 	database.tryConnect.mockReturnValue(null);
 	env.allowCustom = false;
+	maintenance.enabled = false;
+	maintenance.isAdmin.mockReturnValue(false);
 });
 
 describe("handle", () => {
@@ -158,6 +173,30 @@ describe("handle", () => {
 		expect(response.headers.get("strict-transport-security")).toContain(
 			"max-age=31536000",
 		);
+	});
+
+	it("sends a visitor to the maintenance page while maintenance is on", async () => {
+		maintenance.enabled = true;
+		session.read.mockReturnValue(storedSession());
+
+		await expect(
+			handle({ event: fakeEvent(), resolve: ok } as never),
+		).rejects.toMatchObject({ status: 303, location: "maintenance" });
+		expect(ok).not.toHaveBeenCalled();
+	});
+
+	it("lets an admin and the health probe through maintenance", async () => {
+		maintenance.enabled = true;
+		session.read.mockReturnValue(storedSession());
+		maintenance.isAdmin.mockReturnValue(true);
+		await handle({ event: fakeEvent(), resolve: ok } as never);
+
+		maintenance.isAdmin.mockReturnValue(false);
+		const probe = fakeEvent();
+		probe.url = new URL("http://localhost/api/health");
+		await handle({ event: probe, resolve: ok } as never);
+
+		expect(ok).toHaveBeenCalledTimes(2);
 	});
 
 	it("keeps a policy the route set itself", async () => {

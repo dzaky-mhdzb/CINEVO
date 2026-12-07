@@ -94,6 +94,10 @@ point Playwright at it:
 `cinevo-admin.spec.ts` covers the admin port's own sign-in and vouchers. It also
 needs `E2E_ADMIN_ORIGIN`, the instance's admin port (`NUVIO_ADMIN_PORT`), with
 the test account in `NUVIO_ADMIN_EMAILS`; without it the spec is skipped.
+`cinevo-payments.spec.ts` (package prices and discounts, maintenance mode) needs
+the same. With BinderPay not set up yet it saves a dummy partner ID and a fresh
+key pair, so packages show; it never buys anything, so BinderPay itself is never
+called.
 
 Run it with `bun run playwright test …`, not `bunx`: the specs import `bun`. A
 separate instance with its own data directory keeps the tests away from real

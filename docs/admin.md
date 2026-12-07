@@ -39,12 +39,13 @@ its next request and sent back to the sign-in page.
 
 ## Tabs
 
-The page has seven tabs: **Dashboard** (the numbers), **Users**, **Vouchers**,
-**Addons**, **Backends**, **Notifications** and **Settings** (the lock, the
-allowlist and SMTP). The tab is in the URL as `?tab=users`, `?tab=settings` and
-so on, so a link (a notification email, a bookmark) opens the right one; the
-dashboard is bare `/admin`, and an unknown value falls back to it. Switching
-tabs does not reload the page's data. On a phone the tab row scrolls sideways.
+The page has eight tabs: **Dashboard** (maintenance mode and the numbers),
+**Users**, **Vouchers**, **Payments**, **Addons**, **Backends**,
+**Notifications** and **Settings** (the lock, the allowlist and SMTP). The tab
+is in the URL as `?tab=users`, `?tab=settings` and so on, so a link (a
+notification email, a bookmark) opens the right one; the dashboard is bare
+`/admin`, and an unknown value falls back to it. Switching tabs does not reload
+the page's data. On a phone the tab row scrolls sideways.
 
 ## Users
 
@@ -81,7 +82,8 @@ Only a **suspended** account is refused at sign-in. An account whose access
 period has run out still signs in, but its addons are emptied and the app shows
 "Your access has ended" with a voucher box instead of anything to watch; its
 Account and Settings pages still open. Each viewer's Account and Settings pages
-show how many days they have left.
+show how many days they have left, and the packages they can buy once
+[payments](#payments) are set up.
 
 ## Vouchers
 
@@ -96,6 +98,58 @@ screen. The new end date is counted from the later of now and the current end
 date, so a code redeemed early adds to the time left rather than replacing it.
 An account with no time limit doesn't need one and is told so. Redeeming is
 rate-limited to 10 tries per 15 minutes.
+
+## Payments
+
+Viewers can buy watch time themselves, through
+[BinderPay](https://binderpay.id)'s hosted checkout: they pick a package, pay
+with QRIS (any e-wallet or banking app) or a bank virtual account on BinderPay's
+page, and come back with the days added. Packages are only on offer to accounts
+with a time limit, never to admins, and only once BinderPay is set up.
+
+**Packages and prices.** Each package is a number of days, a price in rupiah and
+an optional discount price. With a discount, the viewer pays the discount price
+and sees the normal price crossed out next to it, with the saving in percent.
+The defaults are 1 day for Rp2.000, 7 days for Rp14.000 and 30 days for
+Rp45.000. Prices start at Rp1.000 (BinderPay's minimum), and two packages can't
+have the same number of days.
+
+**Setting up BinderPay**, in the sandbox first:
+
+1. In BinderPay's dashboard (`dashboard-sandbox.binderpay.id` for the sandbox),
+   copy your partner ID into **Partner ID**.
+2. Press **Generate key pair**. CINEVO keeps the private key, encrypted, and
+   never shows it again; it shows the **public key** to copy.
+3. In BinderPay's dashboard, register that public key, and set the **webhook /
+   callback URL** shown here (`https://<your site>/api/payments/binderpay`).
+4. Buy the 1-day package with a test account and check the order turns **Paid**
+   under **Recent orders**.
+
+Pasting your own RSA private key (PEM) instead of generating one works too.
+**Production (real money)** switches to `api.binderpay.id`; BinderPay gives
+production its own partner ID and keys, so set those up again when you switch.
+
+**How a payment counts.** Each checkout is an order with its own ID, valid for
+60 minutes. BinderPay's webhook only says which order to look at: CINEVO then
+asks BinderPay for that payment's status itself, with its signed key, and adds
+the days only when BinderPay says it is paid and the amount matches. A forged
+webhook can't add days. The viewer's page also checks the order when they come
+back from BinderPay, so a late webhook doesn't keep them waiting. Days count
+from the later of now and the current end date, like a voucher. Checkouts are
+rate-limited to 10 per 15 minutes per account.
+
+## Maintenance mode
+
+The **Maintenance mode** switch at the top of the dashboard closes the site to
+everyone but admins: every page sends viewers, signed in or not, to a
+maintenance page with your message (by default "Mohon maaf, kami sedang
+maintenance. Silakan tunggu beberapa saat."). It takes effect at once; change
+the message and press **Save message**. Turn it off and the site is open again.
+
+While it is on, admins can still use the site and the dashboard, the sign-in
+page stays open (so an admin can sign in to look around), and `/api/health` and
+BinderPay's webhook keep answering: the container stays healthy, and a payment
+made just before still counts.
 
 ## Addons
 

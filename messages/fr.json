@@ -1450,5 +1450,138 @@
 	"admin_login_description": "Connectez-vous avec un compte administrateur du serveur. Cette session est distincte de votre compte CINEVO sur le site.",
 	"admin_login_not_admin": "Ce compte n'est pas administrateur du serveur.",
 	"admin_sign_out": "Se déconnecter",
-	"admin_signed_in_as": "Connecté en tant que {name}"
+	"admin_signed_in_as": "Connecté en tant que {name}",
+	"payments_title": "Acheter du temps de visionnage",
+	"payments_days": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} jour",
+				"countPlural=other": "{count} jours"
+			}
+		}
+	],
+	"payments_buy": "Acheter",
+	"payments_buy_label": [
+		{
+			"declarations": [
+				"input count",
+				"input price",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Acheter {count} jour pour {price}",
+				"countPlural=other": "Acheter {count} jours pour {price}"
+			}
+		}
+	],
+	"payments_methods": "Payez par QRIS (toute app de portefeuille ou bancaire) ou par compte virtuel bancaire. Vos jours sont ajoutés dès que le paiement passe.",
+	"payments_order_title": [
+		{
+			"declarations": [
+				"input count",
+				"input app",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{app} · {count} jour",
+				"countPlural=other": "{app} · {count} jours"
+			}
+		}
+	],
+	"payments_unlimited": "Votre accès n'a pas de fin : il n'y a rien à prolonger.",
+	"payments_too_many": "Trop de paiements d'affilée. Réessayez dans quelques minutes.",
+	"payments_package_gone": "Cette offre n'est plus en vente. Rechargez la page pour voir les offres actuelles.",
+	"payments_unavailable": "Les paiements sont indisponibles pour le moment. Réessayez plus tard ou utilisez un bon.",
+	"payments_waiting": "En attente de votre paiement…",
+	"payments_paid": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Paiement reçu : {count} jour ajouté. Bon visionnage !",
+				"countPlural=other": "Paiement reçu : {count} jours ajoutés. Bon visionnage !"
+			}
+		}
+	],
+	"payments_not_paid": "Ce paiement n'a pas abouti. Rien n'a été débité.",
+	"payments_still_pending": "Votre paiement est encore en cours. Vos jours seront ajoutés dès qu'il passera.",
+	"maintenance_title": "Maintenance en cours",
+	"maintenance_retry": "Réessayer",
+	"admin_tab_payments": "Paiements",
+	"admin_payments_packages_title": "Offres et prix",
+	"admin_payments_packages_description": "Ce que les utilisateurs peuvent acheter. Un prix remisé, s'il est défini, est ce qu'ils paient ; le prix normal s'affiche barré à côté.",
+	"admin_payments_days": "Jours",
+	"admin_payments_price": "Prix (Rp)",
+	"admin_payments_discount_price": "Prix remisé (Rp)",
+	"admin_payments_discount_none": "Pas de remise",
+	"admin_payments_remove": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Supprimer l'offre de {count} jour",
+				"countPlural=other": "Supprimer l'offre de {count} jours"
+			}
+		}
+	],
+	"admin_payments_preview": [
+		{
+			"declarations": [
+				"input count",
+				"input price",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} jour pour {price}",
+				"countPlural=other": "{count} jours pour {price}"
+			}
+		}
+	],
+	"admin_payments_add": "Ajouter une offre",
+	"admin_payments_save": "Enregistrer",
+	"admin_payments_packages_saved": "Offres enregistrées.",
+	"admin_payments_problem_empty": "Gardez au moins une offre.",
+	"admin_payments_problem_too_many": "12 offres au maximum.",
+	"admin_payments_problem_days": "Les jours doivent être un nombre entier de 1 à 3650.",
+	"admin_payments_problem_price": "Les prix doivent être en roupies entières, au moins {min}.",
+	"admin_payments_problem_discount": "Un prix remisé doit être inférieur au prix normal.",
+	"admin_payments_problem_duplicate": "Deux offres ont le même nombre de jours.",
+	"admin_payments_gateway_description": "Les paiements passent par BinderPay. Saisissez votre partner ID, générez une paire de clés (ou collez votre clé privée), puis enregistrez la clé publique et l'URL de webhook ci-dessous dans le tableau de bord BinderPay.",
+	"admin_payments_gateway_ready": "Configuré",
+	"admin_payments_gateway_off": "Non configuré : aucune offre n'est affichée",
+	"admin_payments_mode_production": "Production (argent réel)",
+	"admin_payments_mode_sandbox": "Sandbox (test)",
+	"admin_payments_partner_id": "Partner ID (X-PARTNER-ID)",
+	"admin_payments_private_key": "Clé privée (PEM)",
+	"admin_payments_private_key_kept": "Une clé est enregistrée. Collez-en une nouvelle seulement pour la remplacer.",
+	"admin_payments_private_key_hint": "Stockée chiffrée sur ce serveur et plus jamais affichée.",
+	"admin_payments_generate_key": "Générer une paire de clés",
+	"admin_payments_key_generated": "Nouvelle paire de clés créée. Enregistrez la clé publique dans BinderPay.",
+	"admin_payments_gateway_saved": "Réglages BinderPay enregistrés.",
+	"admin_payments_key_invalid": "Ce n'est pas une clé privée RSA au format PEM.",
+	"admin_payments_public_key": "Clé publique (pour BinderPay)",
+	"admin_payments_webhook": "URL de webhook / callback",
+	"admin_payments_orders_title": "Commandes récentes",
+	"admin_payments_orders_empty": "Aucune commande pour l'instant.",
+	"admin_payments_col_date": "Date",
+	"admin_payments_col_account": "Compte",
+	"admin_payments_col_amount": "Montant",
+	"admin_payments_status_pending": "En attente",
+	"admin_payments_status_paid": "Payée",
+	"admin_payments_status_expired": "Expirée",
+	"admin_payments_status_cancelled": "Annulée",
+	"admin_maintenance_title": "Mode maintenance",
+	"admin_maintenance_off_description": "Le site est ouvert. Activez ce mode pour bloquer tout le monde sauf les admins pendant une intervention.",
+	"admin_maintenance_on_description": "Activé : tout le monde sauf les admins voit la page de maintenance. Les paiements en cours sont quand même pris en compte.",
+	"admin_maintenance_switch": "Mode maintenance",
+	"admin_maintenance_message": "Message de la page de maintenance",
+	"admin_maintenance_save_message": "Enregistrer le message",
+	"admin_maintenance_on_toast": "Le mode maintenance est activé.",
+	"admin_maintenance_off_toast": "Le mode maintenance est désactivé. Le site est de nouveau ouvert.",
+	"admin_payments_copy": "Copier"
 }

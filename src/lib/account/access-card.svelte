@@ -2,13 +2,21 @@
 	import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 	import InfinityIcon from "@lucide/svelte/icons/infinity";
 	import { getLocale, m } from "#lib/i18n/index.js";
+	import type { PricePackage } from "#lib/payments/packages.js";
+	import PackagePicker from "./package-picker.svelte";
 	import VoucherForm from "./voucher-form.svelte";
 
 	/** An account on the built-in backend: its access period, null for no end. */
 	let {
 		expiresAt,
 		neverActive = false,
-	}: { expiresAt: number | null; neverActive?: boolean } = $props();
+		packages = [],
+	}: {
+		expiresAt: number | null;
+		neverActive?: boolean;
+		/** Watch time on sale; empty when payments aren't set up. */
+		packages?: PricePackage[];
+	} = $props();
 
 	const DAY_MS = 86_400_000;
 	const daysLeft = $derived(
@@ -68,6 +76,9 @@
     </span>
   </div>
   {#if daysLeft !== null}
+    {#if packages.length > 0}
+      <PackagePicker {packages} />
+    {/if}
     <VoucherForm id="access-voucher" />
   {/if}
 </section>

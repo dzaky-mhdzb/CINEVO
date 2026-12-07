@@ -2,6 +2,7 @@ export const ADMIN_TABS = [
 	"dashboard",
 	"users",
 	"vouchers",
+	"payments",
 	"addons",
 	"backends",
 	"notifications",

@@ -1450,5 +1450,138 @@
 	"admin_login_description": "Inicia sesión con una cuenta de administrador del servidor. Es independiente de tu cuenta de CINEVO en el sitio.",
 	"admin_login_not_admin": "Esa cuenta no es administradora del servidor.",
 	"admin_sign_out": "Cerrar sesión",
-	"admin_signed_in_as": "Sesión iniciada como {name}"
+	"admin_signed_in_as": "Sesión iniciada como {name}",
+	"payments_title": "Comprar tiempo para ver",
+	"payments_days": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} día",
+				"countPlural=other": "{count} días"
+			}
+		}
+	],
+	"payments_buy": "Comprar",
+	"payments_buy_label": [
+		{
+			"declarations": [
+				"input count",
+				"input price",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Comprar {count} día por {price}",
+				"countPlural=other": "Comprar {count} días por {price}"
+			}
+		}
+	],
+	"payments_methods": "Paga con QRIS (cualquier app de billetera o de banco) o con una cuenta virtual bancaria. Tus días se añaden en cuanto se confirma el pago.",
+	"payments_order_title": [
+		{
+			"declarations": [
+				"input count",
+				"input app",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{app} · {count} día",
+				"countPlural=other": "{app} · {count} días"
+			}
+		}
+	],
+	"payments_unlimited": "Tu acceso no tiene fin, así que no hay nada que ampliar.",
+	"payments_too_many": "Demasiados pagos seguidos. Inténtalo de nuevo en unos minutos.",
+	"payments_package_gone": "Ese paquete ya no está a la venta. Recarga la página para ver los actuales.",
+	"payments_unavailable": "Los pagos no están disponibles ahora mismo. Inténtalo más tarde o usa un cupón.",
+	"payments_waiting": "Esperando tu pago…",
+	"payments_paid": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Pago recibido: {count} día añadido. ¡Disfruta!",
+				"countPlural=other": "Pago recibido: {count} días añadidos. ¡Disfruta!"
+			}
+		}
+	],
+	"payments_not_paid": "Ese pago no se completó. No se cobró nada.",
+	"payments_still_pending": "Tu pago aún se está procesando. Tus días se añaden en cuanto se confirme.",
+	"maintenance_title": "En mantenimiento",
+	"maintenance_retry": "Reintentar",
+	"admin_tab_payments": "Pagos",
+	"admin_payments_packages_title": "Paquetes y precios",
+	"admin_payments_packages_description": "Lo que pueden comprar los usuarios. Si hay precio con descuento, es lo que pagan; el precio normal aparece tachado al lado.",
+	"admin_payments_days": "Días",
+	"admin_payments_price": "Precio (Rp)",
+	"admin_payments_discount_price": "Precio con descuento (Rp)",
+	"admin_payments_discount_none": "Sin descuento",
+	"admin_payments_remove": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Quitar el paquete de {count} día",
+				"countPlural=other": "Quitar el paquete de {count} días"
+			}
+		}
+	],
+	"admin_payments_preview": [
+		{
+			"declarations": [
+				"input count",
+				"input price",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} día por {price}",
+				"countPlural=other": "{count} días por {price}"
+			}
+		}
+	],
+	"admin_payments_add": "Añadir paquete",
+	"admin_payments_save": "Guardar",
+	"admin_payments_packages_saved": "Paquetes guardados.",
+	"admin_payments_problem_empty": "Deja al menos un paquete.",
+	"admin_payments_problem_too_many": "Como máximo 12 paquetes.",
+	"admin_payments_problem_days": "Los días deben ser un número entero de 1 a 3650.",
+	"admin_payments_problem_price": "Los precios deben ser rupias enteras, como mínimo {min}.",
+	"admin_payments_problem_discount": "El precio con descuento debe ser menor que el normal.",
+	"admin_payments_problem_duplicate": "Dos paquetes tienen el mismo número de días.",
+	"admin_payments_gateway_description": "Los pagos pasan por BinderPay. Escribe tu partner ID, genera un par de claves (o pega tu clave privada) y registra la clave pública y la URL de webhook de abajo en el panel de BinderPay.",
+	"admin_payments_gateway_ready": "Configurado",
+	"admin_payments_gateway_off": "Sin configurar: los usuarios no ven paquetes",
+	"admin_payments_mode_production": "Producción (dinero real)",
+	"admin_payments_mode_sandbox": "Sandbox (pruebas)",
+	"admin_payments_partner_id": "Partner ID (X-PARTNER-ID)",
+	"admin_payments_private_key": "Clave privada (PEM)",
+	"admin_payments_private_key_kept": "Hay una clave guardada. Pega otra solo para reemplazarla.",
+	"admin_payments_private_key_hint": "Se guarda cifrada en este servidor y no se vuelve a mostrar.",
+	"admin_payments_generate_key": "Generar par de claves",
+	"admin_payments_key_generated": "Nuevo par de claves creado. Registra la clave pública en BinderPay.",
+	"admin_payments_gateway_saved": "Ajustes de BinderPay guardados.",
+	"admin_payments_key_invalid": "Eso no es una clave privada RSA en formato PEM.",
+	"admin_payments_public_key": "Clave pública (para BinderPay)",
+	"admin_payments_webhook": "URL de webhook / callback",
+	"admin_payments_orders_title": "Pedidos recientes",
+	"admin_payments_orders_empty": "Aún no hay pedidos.",
+	"admin_payments_col_date": "Fecha",
+	"admin_payments_col_account": "Cuenta",
+	"admin_payments_col_amount": "Importe",
+	"admin_payments_status_pending": "Pendiente",
+	"admin_payments_status_paid": "Pagado",
+	"admin_payments_status_expired": "Caducado",
+	"admin_payments_status_cancelled": "Cancelado",
+	"admin_maintenance_title": "Modo mantenimiento",
+	"admin_maintenance_off_description": "El sitio está abierto. Actívalo para dejar fuera a todos menos a los admins mientras arreglas algo.",
+	"admin_maintenance_on_description": "Activado: todos menos los admins ven la página de mantenimiento. Los pagos en curso siguen contando.",
+	"admin_maintenance_switch": "Modo mantenimiento",
+	"admin_maintenance_message": "Mensaje de la página de mantenimiento",
+	"admin_maintenance_save_message": "Guardar mensaje",
+	"admin_maintenance_on_toast": "El modo mantenimiento está activado.",
+	"admin_maintenance_off_toast": "El modo mantenimiento está desactivado. El sitio vuelve a estar abierto.",
+	"admin_payments_copy": "Copiar"
 }

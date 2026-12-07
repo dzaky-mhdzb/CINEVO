@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import process from "node:process";
-import type { RequestEvent } from "@sveltejs/kit";
+import { type RequestEvent, redirect } from "@sveltejs/kit";
 import {
 	type Handle,
 	type HandleServerError,
@@ -17,6 +17,8 @@ import {
 	policyOrDefault,
 	setDefaultBackend,
 } from "#lib/admin/backends-data.js";
+import { openDuringMaintenance } from "#lib/admin/maintenance.js";
+import { maintenanceState } from "#lib/admin/maintenance-data.js";
 import type { AccessStatus } from "#lib/backend/accounts.js";
 import { BUILT_IN_MOUNT } from "#lib/backend/handler.js";
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
@@ -51,6 +53,7 @@ import {
 	NUVIO_DEFAULT_BACKEND,
 	NUVIO_SEED_ACCOUNT,
 } from "$app/env/private";
+import { resolve as resolvePath } from "$app/paths";
 
 /**
  * Resolved per call rather than at module load: `handleError` can fire before
@@ -389,6 +392,35 @@ function adminPortRoute(event: RequestEvent): Response | null {
 	return routed;
 }
 
+/**
+ * Maintenance mode on the site: everyone but an admin is sent to the
+ * maintenance page. The admin port (the dashboard that turns it off) and the
+ * paths `openDuringMaintenance` names are never held.
+ */
+function holdForMaintenance(
+	event: RequestEvent,
+	db: Database | null,
+	stored: StoredSession | null,
+): void {
+	const path = event.url.pathname;
+	if (
+		(NUVIO_ADMIN_PORT !== null && event.locals.adminArea) ||
+		isAdminPath(path) ||
+		openDuringMaintenance(path, stored !== null) ||
+		!maintenanceState(db).enabled
+	) {
+		return;
+	}
+	const trusted = event.locals.session?.trusted ?? false;
+	if (
+		!event.locals.services
+			.get(ADMIN)
+			.isAdmin(stored?.user.email ?? null, trusted)
+	) {
+		redirect(303, resolvePath("maintenance"));
+	}
+}
+
 export const appHandle: Handle = async ({ event, resolve }) => {
 	const startedAt = performance.now();
 	const routed = adminPortRoute(event);
@@ -439,6 +471,7 @@ export const appHandle: Handle = async ({ event, resolve }) => {
 	);
 
 	try {
+		holdForMaintenance(event, db, stored);
 		const response = await resolve(event);
 		applySecurityHeaders(response.headers);
 		if (isBrowserCacheable(event, response.status)) {

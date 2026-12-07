@@ -1450,5 +1450,138 @@
 	"admin_login_description": "Melde dich mit einem Server-Admin-Konto an. Diese Sitzung ist von deinem CINEVO-Konto auf der Website getrennt.",
 	"admin_login_not_admin": "Dieses Konto ist kein Server-Admin.",
 	"admin_sign_out": "Abmelden",
-	"admin_signed_in_as": "Angemeldet als {name}"
+	"admin_signed_in_as": "Angemeldet als {name}",
+	"payments_title": "Sehzeit kaufen",
+	"payments_days": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} Tag",
+				"countPlural=other": "{count} Tage"
+			}
+		}
+	],
+	"payments_buy": "Kaufen",
+	"payments_buy_label": [
+		{
+			"declarations": [
+				"input count",
+				"input price",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} Tag für {price} kaufen",
+				"countPlural=other": "{count} Tage für {price} kaufen"
+			}
+		}
+	],
+	"payments_methods": "Bezahle mit QRIS (jede Wallet- oder Banking-App) oder per virtuellem Bankkonto. Deine Tage kommen dazu, sobald die Zahlung durch ist.",
+	"payments_order_title": [
+		{
+			"declarations": [
+				"input count",
+				"input app",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{app} · {count} Tag",
+				"countPlural=other": "{app} · {count} Tage"
+			}
+		}
+	],
+	"payments_unlimited": "Dein Zugang hat kein Ende, also gibt es nichts zu verlängern.",
+	"payments_too_many": "Zu viele Zahlungen hintereinander. Versuch es in ein paar Minuten erneut.",
+	"payments_package_gone": "Dieses Paket gibt es nicht mehr. Lade die Seite neu, um die aktuellen zu sehen.",
+	"payments_unavailable": "Zahlungen sind gerade nicht möglich. Versuch es später oder nutze einen Gutschein.",
+	"payments_waiting": "Warte auf deine Zahlung…",
+	"payments_paid": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Zahlung erhalten: {count} Tag hinzugefügt. Viel Spaß!",
+				"countPlural=other": "Zahlung erhalten: {count} Tage hinzugefügt. Viel Spaß!"
+			}
+		}
+	],
+	"payments_not_paid": "Diese Zahlung wurde nicht abgeschlossen. Es wurde nichts abgebucht.",
+	"payments_still_pending": "Deine Zahlung wird noch bearbeitet. Deine Tage kommen dazu, sobald sie durch ist.",
+	"maintenance_title": "Wartungsarbeiten",
+	"maintenance_retry": "Erneut versuchen",
+	"admin_tab_payments": "Zahlungen",
+	"admin_payments_packages_title": "Pakete und Preise",
+	"admin_payments_packages_description": "Was Nutzer kaufen können. Ein Rabattpreis, falls gesetzt, ist das, was sie zahlen; der normale Preis steht durchgestrichen daneben.",
+	"admin_payments_days": "Tage",
+	"admin_payments_price": "Preis (Rp)",
+	"admin_payments_discount_price": "Rabattpreis (Rp)",
+	"admin_payments_discount_none": "Kein Rabatt",
+	"admin_payments_remove": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Paket mit {count} Tag entfernen",
+				"countPlural=other": "Paket mit {count} Tagen entfernen"
+			}
+		}
+	],
+	"admin_payments_preview": [
+		{
+			"declarations": [
+				"input count",
+				"input price",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} Tag für {price}",
+				"countPlural=other": "{count} Tage für {price}"
+			}
+		}
+	],
+	"admin_payments_add": "Paket hinzufügen",
+	"admin_payments_save": "Speichern",
+	"admin_payments_packages_saved": "Pakete gespeichert.",
+	"admin_payments_problem_empty": "Behalte mindestens ein Paket.",
+	"admin_payments_problem_too_many": "Höchstens 12 Pakete.",
+	"admin_payments_problem_days": "Tage müssen eine ganze Zahl von 1 bis 3650 sein.",
+	"admin_payments_problem_price": "Preise müssen ganze Rupiah sein, mindestens {min}.",
+	"admin_payments_problem_discount": "Ein Rabattpreis muss unter dem normalen Preis liegen.",
+	"admin_payments_problem_duplicate": "Zwei Pakete haben dieselbe Anzahl Tage.",
+	"admin_payments_gateway_description": "Zahlungen laufen über BinderPay. Gib deine Partner-ID ein, erzeuge ein Schlüsselpaar (oder füge deinen eigenen privaten Schlüssel ein) und trage den öffentlichen Schlüssel und die Webhook-URL unten im BinderPay-Dashboard ein.",
+	"admin_payments_gateway_ready": "Eingerichtet",
+	"admin_payments_gateway_off": "Nicht eingerichtet: Nutzer sehen keine Pakete",
+	"admin_payments_mode_production": "Produktion (echtes Geld)",
+	"admin_payments_mode_sandbox": "Sandbox (Test)",
+	"admin_payments_partner_id": "Partner-ID (X-PARTNER-ID)",
+	"admin_payments_private_key": "Privater Schlüssel (PEM)",
+	"admin_payments_private_key_kept": "Ein Schlüssel ist gespeichert. Füge nur einen neuen ein, um ihn zu ersetzen.",
+	"admin_payments_private_key_hint": "Wird verschlüsselt auf diesem Server gespeichert und nie wieder angezeigt.",
+	"admin_payments_generate_key": "Schlüsselpaar erzeugen",
+	"admin_payments_key_generated": "Neues Schlüsselpaar erzeugt. Trage den öffentlichen Schlüssel bei BinderPay ein.",
+	"admin_payments_gateway_saved": "BinderPay-Einstellungen gespeichert.",
+	"admin_payments_key_invalid": "Das ist kein privater RSA-Schlüssel im PEM-Format.",
+	"admin_payments_public_key": "Öffentlicher Schlüssel (für BinderPay)",
+	"admin_payments_webhook": "Webhook-/Callback-URL",
+	"admin_payments_orders_title": "Letzte Bestellungen",
+	"admin_payments_orders_empty": "Noch keine Bestellungen.",
+	"admin_payments_col_date": "Datum",
+	"admin_payments_col_account": "Konto",
+	"admin_payments_col_amount": "Betrag",
+	"admin_payments_status_pending": "Offen",
+	"admin_payments_status_paid": "Bezahlt",
+	"admin_payments_status_expired": "Abgelaufen",
+	"admin_payments_status_cancelled": "Storniert",
+	"admin_maintenance_title": "Wartungsmodus",
+	"admin_maintenance_off_description": "Die Seite ist offen. Schalte das ein, um alle außer Admins auszusperren, während du etwas reparierst.",
+	"admin_maintenance_on_description": "An: Alle außer Admins sehen die Wartungsseite. Laufende Zahlungen zählen trotzdem.",
+	"admin_maintenance_switch": "Wartungsmodus",
+	"admin_maintenance_message": "Text auf der Wartungsseite",
+	"admin_maintenance_save_message": "Text speichern",
+	"admin_maintenance_on_toast": "Der Wartungsmodus ist an.",
+	"admin_maintenance_off_toast": "Der Wartungsmodus ist aus. Die Seite ist wieder offen.",
+	"admin_payments_copy": "Kopieren"
 }

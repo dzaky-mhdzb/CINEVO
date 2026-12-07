@@ -26,6 +26,7 @@ import {
 	restError,
 	safeEqual,
 } from "./http.ts";
+import { BackendPayments } from "./payments.ts";
 import { RPCS } from "./rpc.ts";
 import { BackendStore } from "./store.ts";
 import { BackendVouchers } from "./vouchers.ts";
@@ -112,6 +113,8 @@ export class BuiltInBackend implements LocalBackend {
 	readonly #store: BackendStore;
 	/** Codes that add days to an account's access period (the admin's Vouchers tab). */
 	readonly vouchers: BackendVouchers;
+	/** Orders for watch-time packages (the admin's Payments tab). */
+	readonly payments: BackendPayments;
 	#publishableKey: string | null = null;
 
 	constructor(
@@ -122,6 +125,7 @@ export class BuiltInBackend implements LocalBackend {
 	) {
 		this.#accounts = new BackendAccounts(database, secret, now);
 		this.vouchers = new BackendVouchers(database, now);
+		this.payments = new BackendPayments(database, now);
 		this.#store = new BackendStore(database, now);
 		this.#auth = new BackendAuth(
 			this.#accounts,

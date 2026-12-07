@@ -31,6 +31,7 @@ import { Container } from "./container.ts";
 import { DatabaseService } from "./database.service.ts";
 import { consoleSink, Logger } from "./logger.service.ts";
 import { MAILER_SERVICE, MailerService } from "./mailer.service.ts";
+import { PAYMENTS, PaymentsService } from "./payments.service.ts";
 import { RateLimiter } from "./rate-limit.service.ts";
 import { ADMIN_PORT_COOKIES, SessionService } from "./session.service.ts";
 import { loadSessionSecret } from "./session-secret.ts";
@@ -119,6 +120,16 @@ serverServices
 			),
 	)
 	.register(MAILER, (c) => c.get(MAILER_SERVICE))
+	.register(
+		PAYMENTS,
+		(c) =>
+			new PaymentsService({
+				database: c.get(DATABASE),
+				secret: c.get(SESSION_SECRET),
+				orders: () => c.get(BUILT_IN_BACKEND).payments,
+				logger: c.get(LOGGER).scoped("Payments"),
+			}),
+	)
 	.register(
 		ADMIN_NOTIFICATIONS,
 		(c) =>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
 	import BellIcon from "@lucide/svelte/icons/bell";
+	import CreditCardIcon from "@lucide/svelte/icons/credit-card";
 	import LayoutDashboardIcon from "@lucide/svelte/icons/layout-dashboard";
 	import LogOutIcon from "@lucide/svelte/icons/log-out";
 	import PuzzleIcon from "@lucide/svelte/icons/puzzle";
@@ -25,7 +26,9 @@
 	import AddonsTab from "./addons-tab.svelte";
 	import BackendsTab from "./backends-tab.svelte";
 	import DashboardTab from "./dashboard-tab.svelte";
+	import MaintenanceCard from "./maintenance-card.svelte";
 	import NotificationsTab from "./notifications-tab.svelte";
+	import PaymentsTab from "./payments-tab.svelte";
 	import SettingsTab from "./settings-tab.svelte";
 	import UsersTab from "./users-tab.svelte";
 	import VouchersTab from "./vouchers-tab.svelte";
@@ -41,6 +44,7 @@
 	const users = streamed(() => data.users, { users: [], trialDays: 0 });
 	const defaultAddons = streamed(() => data.defaultAddons, []);
 	const vouchers = streamed(() => data.vouchers, []);
+	const payments = streamed(() => data.payments, null);
 	const unread = $derived(
 		notifications.current.items.filter((item) => !item.read).length,
 	);
@@ -49,6 +53,7 @@
 		dashboard: m.admin_tab_dashboard,
 		users: m.admin_tab_users,
 		vouchers: m.admin_tab_vouchers,
+		payments: m.admin_tab_payments,
 		addons: m.admin_tab_addons,
 		backends: m.admin_tab_backends,
 		notifications: m.admin_tab_notifications,
@@ -59,6 +64,7 @@
 		dashboard: LayoutDashboardIcon,
 		users: UsersIcon,
 		vouchers: TicketIcon,
+		payments: CreditCardIcon,
 		addons: PuzzleIcon,
 		backends: ServerIcon,
 		notifications: BellIcon,
@@ -182,6 +188,7 @@
     </div>
 
     {#if tab === "dashboard"}
+      <MaintenanceCard current={data.maintenance} />
       <DashboardTab
         overview={data.overview}
         activeDays={data.activeDays}
@@ -199,6 +206,8 @@
       />
     {:else if tab === "vouchers"}
       <VouchersTab vouchers={vouchers.current} ready={vouchers.ready} />
+    {:else if tab === "payments"}
+      <PaymentsTab payments={payments.current} ready={payments.ready} />
     {:else if tab === "addons"}
       <AddonsTab addons={defaultAddons.current} ready={defaultAddons.ready} />
     {:else if tab === "backends"}

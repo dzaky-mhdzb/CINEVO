@@ -1,7 +1,9 @@
 <script lang="ts">
 	import HourglassIcon from "@lucide/svelte/icons/hourglass";
 	import { getLocale, m } from "#lib/i18n/index.js";
+	import type { PricePackage } from "#lib/payments/packages.js";
 	import { resolve } from "$app/paths";
+	import PackagePicker from "./package-picker.svelte";
 	import VoucherForm from "./voucher-form.svelte";
 
 	/**
@@ -11,7 +13,13 @@
 	let {
 		expiresAt,
 		neverActive = false,
-	}: { expiresAt: number | null; neverActive?: boolean } = $props();
+		packages = [],
+	}: {
+		expiresAt: number | null;
+		neverActive?: boolean;
+		/** Watch time on sale; empty when payments aren't set up. */
+		packages?: PricePackage[];
+	} = $props();
 
 	const ended = $derived(
 		expiresAt === null || neverActive
@@ -40,6 +48,11 @@
       <p class="text-xs text-muted-foreground">{m.access_expired_ended({ date: ended })}</p>
     {/if}
   </div>
+  {#if packages.length > 0}
+    <div class="w-full text-left">
+      <PackagePicker {packages} />
+    </div>
+  {/if}
   <div class="w-full text-left">
     <VoucherForm id="expired-voucher" />
   </div>

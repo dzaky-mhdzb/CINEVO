@@ -1,0 +1,327 @@
+import type { BackendPayments, PaymentOrder } from "#lib/backend/payments.js";
+import {
+	type BinderPayConfig,
+	BinderPayError,
+	createPaymentLink,
+	type Fetch,
+	generateMerchantKeys,
+	paymentLinkStatus,
+	publicKeyOf,
+} from "#lib/payments/binderpay.js";
+import {
+	checkPackages,
+	type PackageInput,
+	type PackageProblem,
+	type PricePackage,
+	parseStoredPackages,
+	payablePrice,
+} from "#lib/payments/packages.js";
+import { SecretBox } from "#lib/server/secret-box.js";
+import { serviceToken } from "./container.ts";
+import type { DatabaseService } from "./database.service.ts";
+import type { Logger } from "./logger.service.ts";
+
+export const PAYMENTS = serviceToken<PaymentsService>("PaymentsService");
+
+const PACKAGES_KEY = "payments.packages";
+const GATEWAY_KEY = "payments.binderpay";
+const KEY_CONTEXT = "binderpay.private_key";
+/** How long a checkout stays payable. */
+const LINK_EXPIRY_MINUTES = 60;
+
+interface StoredGateway {
+	partnerId: string;
+	production: boolean;
+	privateKeyEnc: string | null;
+}
+
+/** The gateway as the admin page shows it: never the private key. */
+export interface GatewayView {
+	partnerId: string;
+	production: boolean;
+	/** What to paste into BinderPay's dashboard; null until a key is set. */
+	publicKey: string | null;
+}
+
+export type CheckoutRefusal = "disabled" | "package" | "gateway";
+
+export type CheckoutOutcome =
+	| { ok: true; orderId: string; paymentUrl: string }
+	| { ok: false; reason: CheckoutRefusal };
+
+/**
+ * Watch-time packages sold through BinderPay. The admin sets the prices and the
+ * gateway's keys; a buyer gets a hosted checkout, and an order is only ever
+ * marked paid on BinderPay's own word, asked over a signed request : never on
+ * what a webhook body claims.
+ */
+export interface PaymentsDeps {
+	database: Pick<DatabaseService, "connect">;
+	/** The session secret: the private key is sealed under a key derived from it. */
+	secret: string;
+	/** The built-in backend's orders, resolved late (it opens the database). */
+	orders: () => BackendPayments;
+	logger: Pick<Logger, "warn" | "info">;
+	fetchFn?: Fetch;
+}
+
+export class PaymentsService {
+	readonly #box: SecretBox;
+
+	private readonly database: Pick<DatabaseService, "connect">;
+	private readonly orders: () => BackendPayments;
+	private readonly logger: Pick<Logger, "warn" | "info">;
+	private readonly fetchFn: Fetch;
+
+	constructor(deps: PaymentsDeps) {
+		this.database = deps.database;
+		this.orders = deps.orders;
+		this.logger = deps.logger;
+		this.fetchFn = deps.fetchFn ?? fetch;
+		this.#box = new SecretBox(deps.secret, "cinevo binderpay key v1");
+	}
+
+	#read(key: string): string | null {
+		return (
+			this.database
+				.connect()
+				.query<{ value: string }, [string]>(
+					"SELECT value FROM settings WHERE key = ?",
+				)
+				.get(key)?.value ?? null
+		);
+	}
+
+	#write(key: string, value: string): void {
+		this.database
+			.connect()
+			.query(
+				`INSERT INTO settings (key, value) VALUES ($key, $value)
+				 ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+			)
+			.run({ $key: key, $value: value });
+	}
+
+	packages(): PricePackage[] {
+		return parseStoredPackages(this.#read(PACKAGES_KEY));
+	}
+
+	savePackages(
+		input: readonly PackageInput[],
+	):
+		| { ok: true; packages: PricePackage[] }
+		| { ok: false; problem: PackageProblem } {
+		const checked = checkPackages(input);
+		if (checked.ok) {
+			this.#write(PACKAGES_KEY, JSON.stringify(checked.packages));
+		}
+		return checked;
+	}
+
+	#gateway(): StoredGateway | null {
+		const raw = this.#read(GATEWAY_KEY);
+		if (raw === null) {
+			return null;
+		}
+		try {
+			const value = JSON.parse(raw) as Partial<StoredGateway>;
+			return {
+				partnerId: typeof value.partnerId === "string" ? value.partnerId : "",
+				production: value.production === true,
+				privateKeyEnc:
+					typeof value.privateKeyEnc === "string" ? value.privateKeyEnc : null,
+			};
+		} catch {
+			return null;
+		}
+	}
+
+	#privateKey(stored: StoredGateway | null): string | null {
+		if (!stored?.privateKeyEnc) {
+			return null;
+		}
+		try {
+			return this.#box.open(KEY_CONTEXT, stored.privateKeyEnc);
+		} catch {
+			// The session secret changed: the key has to be set again.
+			return null;
+		}
+	}
+
+	#config(): BinderPayConfig | null {
+		const stored = this.#gateway();
+		const privateKey = this.#privateKey(stored);
+		return stored?.partnerId && privateKey
+			? {
+					partnerId: stored.partnerId,
+					privateKey,
+					production: stored.production,
+				}
+			: null;
+	}
+
+	gatewaySettings(): GatewayView {
+		const stored = this.#gateway();
+		const privateKey = this.#privateKey(stored);
+		return {
+			partnerId: stored?.partnerId ?? "",
+			production: stored?.production ?? false,
+			publicKey: privateKey ? publicKeyOf(privateKey) : null,
+		};
+	}
+
+	/**
+	 * Saves the partner id and mode. `privateKey`: a pasted PEM, "generate" for
+	 * a fresh pair made here, or null to keep the current one. False when the
+	 * pasted key isn't an RSA private key.
+	 */
+	saveGateway(settings: {
+		partnerId: string;
+		production: boolean;
+		privateKey: string | "generate" | null;
+	}): boolean {
+		const current = this.#gateway();
+		let privateKeyEnc = current?.privateKeyEnc ?? null;
+		if (settings.privateKey === "generate") {
+			privateKeyEnc = this.#box.seal(
+				KEY_CONTEXT,
+				generateMerchantKeys().privateKey,
+			);
+		} else if (settings.privateKey !== null) {
+			const pem = settings.privateKey.trim();
+			if (publicKeyOf(pem) === null) {
+				return false;
+			}
+			privateKeyEnc = this.#box.seal(KEY_CONTEXT, pem);
+		}
+		this.#write(
+			GATEWAY_KEY,
+			JSON.stringify({
+				partnerId: settings.partnerId.trim(),
+				production: settings.production,
+				privateKeyEnc,
+			} satisfies StoredGateway),
+		);
+		return true;
+	}
+
+	/** Whether a buyer can pay: the gateway is set up. */
+	enabled(): boolean {
+		return this.#config() !== null;
+	}
+
+	async checkout(
+		buyer: { userId: string; email: string },
+		packageId: string,
+		urls: { redirect: string; callback: string },
+		title: (days: number) => string,
+	): Promise<CheckoutOutcome> {
+		const config = this.#config();
+		if (config === null) {
+			return { ok: false, reason: "disabled" };
+		}
+		const pkg = this.packages().find((entry) => entry.id === packageId);
+		if (!pkg) {
+			return { ok: false, reason: "package" };
+		}
+		const orders = this.orders();
+		const order = orders.create({
+			userId: buyer.userId,
+			email: buyer.email,
+			packageId: pkg.id,
+			days: pkg.days,
+			amount: payablePrice(pkg),
+		});
+		try {
+			const link = await createPaymentLink(config, this.fetchFn, {
+				orderId: order.orderId,
+				title: title(pkg.days),
+				amount: order.amount,
+				email: buyer.email,
+				redirectUrl: `${urls.redirect}?order=${encodeURIComponent(order.orderId)}`,
+				callbackUrl: urls.callback,
+				expiryMinutes: LINK_EXPIRY_MINUTES,
+			});
+			orders.attachLink(order.orderId, link.linkId);
+			return { ok: true, orderId: order.orderId, paymentUrl: link.paymentUrl };
+		} catch (error) {
+			orders.close(order.orderId, "cancelled");
+			this.logger.warn("BinderPay refused the checkout", {
+				orderId: order.orderId,
+				status: error instanceof BinderPayError ? error.status : null,
+				code: error instanceof BinderPayError ? error.code : null,
+				error: error instanceof Error ? error.message : String(error),
+			});
+			return { ok: false, reason: "gateway" };
+		}
+	}
+
+	/**
+	 * Brings a pending order in line with BinderPay: paid adds the days,
+	 * expired or cancelled closes it. Returns the order as it stands.
+	 */
+	async sync(order: PaymentOrder): Promise<PaymentOrder> {
+		const config = this.#config();
+		if (order.status !== "pending" || !order.linkId || config === null) {
+			return order;
+		}
+		const orders = this.orders();
+		try {
+			const { status, amount } = await paymentLinkStatus(
+				config,
+				this.fetchFn,
+				order.linkId,
+			);
+			if (status === "paid") {
+				const settled = orders.markPaid(order.orderId, amount ?? order.amount);
+				if (!settled.ok && settled.reason === "amount") {
+					this.logger.warn("BinderPay paid less than the order", {
+						orderId: order.orderId,
+						amount,
+					});
+				} else if (settled.ok) {
+					this.logger.info("Payment received", {
+						orderId: order.orderId,
+						days: order.days,
+					});
+				}
+			} else if (status === "expired" || status === "cancelled") {
+				orders.close(order.orderId, status);
+			}
+		} catch (error) {
+			this.logger.warn("BinderPay status check failed", {
+				orderId: order.orderId,
+				error: error instanceof Error ? error.message : String(error),
+			});
+		}
+		return orders.get(order.orderId) ?? order;
+	}
+
+	/** A webhook named this link or order: check it with BinderPay. */
+	async notified(reference: {
+		linkId: string | null;
+		orderId: string | null;
+	}): Promise<PaymentOrder | null> {
+		const orders = this.orders();
+		const order =
+			(reference.linkId ? orders.byLink(reference.linkId) : null) ??
+			(reference.orderId ? orders.get(reference.orderId) : null);
+		return order ? await this.sync(order) : null;
+	}
+
+	/** One of the buyer's own orders, checked with BinderPay while pending. */
+	async orderFor(
+		orderId: string,
+		userId: string,
+	): Promise<PaymentOrder | null> {
+		const order = this.orders().get(orderId);
+		if (!order || order.userId !== userId) {
+			return null;
+		}
+		return await this.sync(order);
+	}
+
+	list(limit?: number): PaymentOrder[] {
+		return this.orders().list(limit);
+	}
+}

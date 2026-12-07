@@ -1450,5 +1450,138 @@
 	"admin_login_description": "Sign in with a server admin account. This is separate from your CINEVO account on the site.",
 	"admin_login_not_admin": "That account isn't a server admin.",
 	"admin_sign_out": "Sign out",
-	"admin_signed_in_as": "Signed in as {name}"
+	"admin_signed_in_as": "Signed in as {name}",
+	"payments_title": "Buy watch time",
+	"payments_days": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} day",
+				"countPlural=other": "{count} days"
+			}
+		}
+	],
+	"payments_buy": "Buy",
+	"payments_buy_label": [
+		{
+			"declarations": [
+				"input count",
+				"input price",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Buy {count} day for {price}",
+				"countPlural=other": "Buy {count} days for {price}"
+			}
+		}
+	],
+	"payments_methods": "Pay with QRIS (any e-wallet or banking app) or a bank virtual account. Your days are added as soon as the payment goes through.",
+	"payments_order_title": [
+		{
+			"declarations": [
+				"input count",
+				"input app",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{app} · {count} day",
+				"countPlural=other": "{app} · {count} days"
+			}
+		}
+	],
+	"payments_unlimited": "Your access has no end, so there's nothing to extend.",
+	"payments_too_many": "Too many checkouts in a row. Try again in a few minutes.",
+	"payments_package_gone": "That package is no longer on sale. Reload the page to see the current ones.",
+	"payments_unavailable": "Payments aren't available right now. Try again later or use a voucher.",
+	"payments_waiting": "Waiting for your payment…",
+	"payments_paid": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Payment received: {count} day added. Enjoy!",
+				"countPlural=other": "Payment received: {count} days added. Enjoy!"
+			}
+		}
+	],
+	"payments_not_paid": "That payment wasn't completed. Nothing was charged.",
+	"payments_still_pending": "Your payment is still being processed. Your days are added as soon as it goes through.",
+	"maintenance_title": "Under maintenance",
+	"maintenance_retry": "Try again",
+	"admin_tab_payments": "Payments",
+	"admin_payments_packages_title": "Packages and prices",
+	"admin_payments_packages_description": "What users can buy. A discount price, when set, is what they pay; the normal price shows crossed out next to it.",
+	"admin_payments_days": "Days",
+	"admin_payments_price": "Price (Rp)",
+	"admin_payments_discount_price": "Discount price (Rp)",
+	"admin_payments_discount_none": "No discount",
+	"admin_payments_remove": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Remove the {count}-day package",
+				"countPlural=other": "Remove the {count}-day package"
+			}
+		}
+	],
+	"admin_payments_preview": [
+		{
+			"declarations": [
+				"input count",
+				"input price",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} day for {price}",
+				"countPlural=other": "{count} days for {price}"
+			}
+		}
+	],
+	"admin_payments_add": "Add package",
+	"admin_payments_save": "Save",
+	"admin_payments_packages_saved": "Packages saved.",
+	"admin_payments_problem_empty": "Keep at least one package.",
+	"admin_payments_problem_too_many": "At most 12 packages.",
+	"admin_payments_problem_days": "Days must be a whole number from 1 to 3650.",
+	"admin_payments_problem_price": "Prices must be whole rupiah, at least {min}.",
+	"admin_payments_problem_discount": "A discount price must be lower than the normal price.",
+	"admin_payments_problem_duplicate": "Two packages have the same number of days.",
+	"admin_payments_gateway_description": "Payments go through BinderPay. Enter your partner ID, generate a key pair (or paste your own private key), and register the public key and the webhook URL below in BinderPay's dashboard.",
+	"admin_payments_gateway_ready": "Set up",
+	"admin_payments_gateway_off": "Not set up: users see no packages",
+	"admin_payments_mode_production": "Production (real money)",
+	"admin_payments_mode_sandbox": "Sandbox (test)",
+	"admin_payments_partner_id": "Partner ID (X-PARTNER-ID)",
+	"admin_payments_private_key": "Private key (PEM)",
+	"admin_payments_private_key_kept": "A key is saved. Paste a new one only to replace it.",
+	"admin_payments_private_key_hint": "Stored encrypted on this server and never shown again.",
+	"admin_payments_generate_key": "Generate key pair",
+	"admin_payments_key_generated": "New key pair made. Register the public key in BinderPay.",
+	"admin_payments_gateway_saved": "BinderPay settings saved.",
+	"admin_payments_key_invalid": "That isn't an RSA private key in PEM format.",
+	"admin_payments_public_key": "Public key (for BinderPay)",
+	"admin_payments_webhook": "Webhook / callback URL",
+	"admin_payments_orders_title": "Recent orders",
+	"admin_payments_orders_empty": "No orders yet.",
+	"admin_payments_col_date": "Date",
+	"admin_payments_col_account": "Account",
+	"admin_payments_col_amount": "Amount",
+	"admin_payments_status_pending": "Waiting",
+	"admin_payments_status_paid": "Paid",
+	"admin_payments_status_expired": "Expired",
+	"admin_payments_status_cancelled": "Cancelled",
+	"admin_maintenance_title": "Maintenance mode",
+	"admin_maintenance_off_description": "The site is open. Turn this on to keep everyone but admins out while you fix something.",
+	"admin_maintenance_on_description": "On: everyone but admins sees the maintenance page. Payments in progress still count.",
+	"admin_maintenance_switch": "Maintenance mode",
+	"admin_maintenance_message": "Message on the maintenance page",
+	"admin_maintenance_save_message": "Save message",
+	"admin_maintenance_on_toast": "Maintenance mode is on.",
+	"admin_maintenance_off_toast": "Maintenance mode is off. The site is open again.",
+	"admin_payments_copy": "Copy"
 }

@@ -90,7 +90,11 @@
     </div>
   </div>
   {#if data.access}
-    <AccessCard expiresAt={data.access.expiresAt} neverActive={data.access.neverActive} />
+    <AccessCard
+      expiresAt={data.access.expiresAt}
+      neverActive={data.access.neverActive}
+      packages={data.packages}
+    />
   {/if}
   <NavGroup rows={placeRows} />
   <NavGroup

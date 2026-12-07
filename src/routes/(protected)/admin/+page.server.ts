@@ -2,6 +2,7 @@ import { fetchManifest } from "#lib/addons/manifest.js";
 import { pinnedAddons } from "#lib/addons/pinned-config.js";
 import { isLocked, listAllowlist } from "#lib/admin/admin-data.js";
 import { pullBackendRequests } from "#lib/admin/backends-data.js";
+import { maintenanceState } from "#lib/admin/maintenance-data.js";
 import {
 	activePerDay,
 	newAccountsPerDay,
@@ -19,6 +20,7 @@ import { ADMIN_NOTIFICATIONS } from "#lib/services/admin-notifier.service.js";
 import { ADMIN, CACHE, DATABASE, LOGGER } from "#lib/services/index.js";
 import type { Logger } from "#lib/services/logger.service.js";
 import { MAILER_SERVICE } from "#lib/services/mailer.service.js";
+import { PAYMENTS } from "#lib/services/payments.service.js";
 import { dev } from "$app/env";
 import { NUVIO_ADMIN_PORT, NUVIO_PUBLIC_URL } from "$app/env/private";
 import { resolve } from "$app/paths";
@@ -76,12 +78,28 @@ export const load: PageServerLoad = () => {
 	const logger = services.get(LOGGER).scoped("Admin");
 	const builtIn = services.get(BUILT_IN_BACKEND);
 	const cache = services.get(CACHE);
+	const siteHref =
+		NUVIO_ADMIN_PORT === null
+			? resolve("/(protected)/(app)")
+			: siteUrl(event.url, sitePort(dev), NUVIO_PUBLIC_URL);
+	// Where BinderPay must post: the site's public address, not this port's.
+	const siteOrigin = NUVIO_PUBLIC_URL ?? new URL(siteHref, event.url).origin;
+	const payments = services.get(PAYMENTS);
 	return {
 		adminEmail: email,
-		siteHref:
-			NUVIO_ADMIN_PORT === null
-				? resolve("/(protected)/(app)")
-				: siteUrl(event.url, sitePort(dev), NUVIO_PUBLIC_URL),
+		siteHref,
+		maintenance: maintenanceState(db),
+		payments: deferred(
+			logger,
+			"payments",
+			() => ({
+				packages: payments.packages(),
+				gateway: payments.gatewaySettings(),
+				orders: payments.list(100),
+				webhookUrl: `${siteOrigin}/api/payments/binderpay`,
+			}),
+			null,
+		),
 		users: deferred(
 			logger,
 			"users",

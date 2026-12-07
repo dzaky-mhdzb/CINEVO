@@ -2,6 +2,16 @@
 
 ## Open
 
+- [ ] **Payments: try BinderPay's sandbox for real.** Packages, the checkout,
+      the webhook and the status check are unit-tested against a faked
+      BinderPay, and `cinevo-payments.spec.ts` covers prices, discounts and
+      maintenance mode, but nothing has talked to `api-sandbox.binderpay.id`
+      yet. With a real partner ID and the public key registered: a 1-day
+      checkout opens BinderPay's page, paying in the sandbox adds the day and
+      marks the order **Paid**, an expired link closes the order. Unknown until
+      then: which body BinderPay hashes when signing a GET (`binderpay.ts` tries
+      `""`, then `{}` on a 401), and whether its webhook carries `link_id` /
+      `external_id` as the docs show.
 - [ ] **Watch party: try it on real sources and devices.** `watch-party.spec.ts`
       runs a host and an account-less guest against the image with a local WebM:
       join, follow a pause and a seek, a guest's play undone, then let through

@@ -6,6 +6,7 @@ import { safeColor, toProfileView } from "#lib/nuvio/profile.js";
 import { pullAvatars, pullProfiles } from "#lib/nuvio/profiles-data.js";
 import { adminUrl } from "#lib/server/admin-port.js";
 import { ADMIN, CACHE, SESSION } from "#lib/services/index.js";
+import { PAYMENTS } from "#lib/services/payments.service.js";
 import { NUVIO_ADMIN_PORT, NUVIO_ADMIN_PUBLIC_URL } from "$app/env/private";
 import { resolve } from "$app/paths";
 import type { LayoutServerLoad } from "./$types";
@@ -95,6 +96,15 @@ export const load: LayoutServerLoad = async ({ locals, url, fetch }) => {
 						managed.expiresAt <= managed.createdAt,
 				}
 			: null,
+		// Packages to buy more watch time, when the gateway is set up and the
+		// account has an end to extend.
+		packages:
+			managed &&
+			!managed.isAdmin &&
+			managed.expiresAt !== null &&
+			locals.services.get(PAYMENTS).enabled()
+				? locals.services.get(PAYMENTS).packages()
+				: [],
 		profileId: locals.profileId,
 		profiles: profiles
 			.sort((a, b) => a.profile_index - b.profile_index)

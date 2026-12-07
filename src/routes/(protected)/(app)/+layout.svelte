@@ -13,6 +13,7 @@
 	import UsersIcon from "@lucide/svelte/icons/users";
 	import XIcon from "@lucide/svelte/icons/x";
 	import AccessExpired from "#lib/account/access-expired.svelte";
+	import PaymentReturn from "#lib/account/payment-return.svelte";
 	import { ACCOUNT_SECTIONS } from "#lib/account/sections.js";
 	import HealthBanner from "#lib/components/chrome/health-banner.svelte";
 	import InstallDialog from "#lib/components/chrome/install-dialog.svelte";
@@ -482,10 +483,12 @@
             {#if !immersive}
                 <HealthBanner />
             {/if}
+            <PaymentReturn />
             {#if lockedOut}
                 <AccessExpired
                   expiresAt={data.access?.expiresAt ?? null}
                   neverActive={data.access?.neverActive ?? false}
+                  packages={data.packages}
                 />
             {:else}
                 {@render children()}
