@@ -10,6 +10,7 @@ import {
 	publicKeyOf,
 	resetBinderPayClockShift,
 	signedHeaders,
+	snapJson,
 	stringToSign,
 	webhookReference,
 } from "./binderpay.ts";
@@ -71,6 +72,58 @@ describe("BinderPay signing", () => {
 		expect(publicKeyOf(keys.privateKey)).toBe(keys.publicKey);
 		expect(publicKeyOf(keys.publicKey)).toBeNull();
 		expect(publicKeyOf("hello")).toBeNull();
+	});
+});
+
+describe("request bodies", () => {
+	it("are written as PHP's json_encode with unescaped slashes writes them", () => {
+		expect(
+			snapJson({
+				title: "CINEVO · 1 day",
+				url: "https://cinevo.my.id/account?order=CNV-1",
+				amount: 2000,
+				note: "é😀",
+			}),
+		).toBe(
+			'{"title":"CINEVO \\u00b7 1 day","url":"https://cinevo.my.id/account?order=CNV-1","amount":2000,"note":"\\u00e9\\ud83d\\ude00"}',
+		);
+	});
+
+	it("are signed exactly as sent", async () => {
+		const fetchFn = vi.fn<Fetch>(async () =>
+			answer(200, {
+				data: { link_id: "PL-3", payment_url: "https://binderpay.id/pay/PL-3" },
+			}),
+		);
+		await createPaymentLink(config, fetchFn, {
+			orderId: "CNV-3",
+			title: "CINEVO · 1 day",
+			amount: 2000,
+			email: "a@b.c",
+			redirectUrl: "https://x/",
+			callbackUrl: "https://x/",
+			expiryMinutes: 60,
+		});
+		const init = fetchFn.mock.calls[0]?.[1] as RequestInit;
+		const headers = init.headers as Record<string, string>;
+		const sent = init.body as string;
+		expect(sent).toContain("CINEVO \\u00b7 1 day");
+		const verifier = createVerify("RSA-SHA256");
+		verifier.update(
+			stringToSign(
+				"POST",
+				"/v1.0/payment-links",
+				sent,
+				headers["x-timestamp"] as string,
+			),
+		);
+		expect(
+			verifier.verify(
+				keys.publicKey,
+				headers["x-signature"] as string,
+				"base64",
+			),
+		).toBe(true);
 	});
 });
 

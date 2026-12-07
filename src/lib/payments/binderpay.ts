@@ -99,6 +99,19 @@ interface SnapAnswer {
 	data?: Record<string, unknown>;
 }
 
+/**
+ * A body as BinderPay's own SDK writes it (PHP's `json_encode` with
+ * `JSON_UNESCAPED_SLASHES`): minified, slashes as they are, and every
+ * non-ASCII character as a `\uXXXX` escape. The gateway checks the signature
+ * against that form, so a raw `·` in a title fails as an invalid signature.
+ */
+export function snapJson(payload: unknown): string {
+	return JSON.stringify(payload).replace(
+		/[\u0080-￿]/g,
+		(char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+	);
+}
+
 interface ApiRequest {
 	method: "GET" | "POST";
 	path: string;
@@ -141,7 +154,7 @@ async function call(
 	fetchFn: Fetch,
 	{ method, path, payload, emptyBody = "" }: ApiRequest,
 ): Promise<Record<string, unknown>> {
-	const body = payload === null ? emptyBody : JSON.stringify(payload);
+	const body = payload === null ? emptyBody : snapJson(payload);
 	const send = async (shiftMs: number) => {
 		const response = await fetchFn(
 			`${config.production ? BINDERPAY_BASE.production : BINDERPAY_BASE.sandbox}${path}`,
