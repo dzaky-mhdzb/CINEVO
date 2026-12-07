@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	audioLanguageTargets,
+	audioTrackLabels,
 	audioTrackName,
 	languageKey,
 	preferredTrackIndex,
@@ -95,5 +96,38 @@ describe("audioTrackName", () => {
 		]) {
 			expect(audioTrackName(label, "en")).toBe(label);
 		}
+	});
+});
+
+describe("audioTrackLabels", () => {
+	it("names a track by its language when its title is a web address", () => {
+		expect(
+			audioTrackLabels(
+				[
+					{ label: "www.Bolly4u.org", language: "hin" },
+					{ label: "www.Bolly4u.org", language: "eng" },
+				],
+				"en",
+			),
+		).toEqual(["Hindi", "English"]);
+	});
+
+	it("numbers tracks that would read the same", () => {
+		expect(
+			audioTrackLabels(
+				[
+					{ label: "en", language: "en" },
+					{ label: "eng", language: "eng" },
+					{ label: "Commentary", language: "en" },
+				],
+				"en",
+			),
+		).toEqual(["English 1", "English 2", "Commentary"]);
+	});
+
+	it("keeps a web address when the track names no language", () => {
+		expect(audioTrackLabels([{ label: "site.com" }], "en")).toEqual([
+			"site.com",
+		]);
 	});
 });

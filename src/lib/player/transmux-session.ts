@@ -16,6 +16,7 @@ import {
 	StreamTarget,
 	UrlSource,
 } from "mediabunny";
+import { proxiedUrl } from "#lib/downloads/files.js";
 import { m } from "#lib/i18n/index.js";
 import { preferredTrackIndex } from "#lib/player/audio-language.js";
 import { downmixToStereo } from "#lib/player/downmix.js";
@@ -42,9 +43,11 @@ type EncodedCodec = keyof typeof ENCODED_CODEC_STRING;
 /**
  * Why the player asks : `probe` (every direct file, as playback starts : fix
  * when the browser can't decode its audio or switch its tracks), `silent` (it plays without
- * sound), or `container` (`<video>` refused the file outright).
+ * sound), `container` (`<video>` refused the file outright), or `subtitles`
+ * (the viewer picked one of the file's own subtitles, which `<video>` can't
+ * show from a Matroska file).
  */
-export type TransmuxReason = "probe" | "silent" | "container";
+export type TransmuxReason = "probe" | "silent" | "container" | "subtitles";
 
 /** The audio track to start on : an explicit index, else the first in a wanted language. */
 export interface AudioPreference {
@@ -134,12 +137,20 @@ export async function prepareTransmux(
 	if (typeof MediaSource === "undefined") {
 		return null;
 	}
+	const readable = await Promise.race([
+		readableSource(src),
+		sleep(PREPARE_TIMEOUT_MS).then(() => null),
+	]);
+	if (!readable) {
+		return null;
+	}
 	// A dead link fails at once while probing; a blip mid-film keeps retrying.
 	const retry: { live: boolean } = { live: false };
 	const subtitles = new MkvTextTracks();
 	const input = new Input({
-		source: new UrlSource(src, {
-			requestInit: { credentials: "omit" },
+		source: new UrlSource(readable.url, {
+			// The pass-through is signed-in only; the stream host gets no cookies.
+			requestInit: { credentials: readable.proxied ? "same-origin" : "omit" },
 			fetchFn: subtitles.fetch as typeof fetch,
 			getRetryDelay: (attempts) =>
 				retry.live ? Math.min(0.5 * 2 ** attempts, 8) : null,
@@ -156,6 +167,35 @@ export async function prepareTransmux(
 	}
 	retry.live = true;
 	return new TransmuxSession(input, opened, subtitles);
+}
+
+/**
+ * Where to read the file's bytes from. A `<video>` plays a file from another
+ * host whether or not that host allows this page in (CORS), but reading the
+ * bytes does need it, and most debrid hosts send no CORS headers. Those go
+ * through the server's same-origin pass-through, which then carries the film:
+ * only for a file this pipeline must take over (several audio tracks the
+ * browser can't switch, or audio it can't decode), since `open` gives up on
+ * any other before playback starts.
+ */
+async function readableSource(
+	src: string,
+): Promise<{ url: string; proxied: boolean }> {
+	const url = new URL(src, location.href);
+	if (url.origin === location.origin) {
+		return { url: src, proxied: false };
+	}
+	try {
+		const response = await fetch(url, {
+			headers: { Range: "bytes=0-0" },
+			credentials: "omit",
+		});
+		void response.body?.cancel();
+		return { url: src, proxied: false };
+	} catch {
+		// Refused by CORS (or unreachable, which the pass-through reports too).
+		return { url: proxiedUrl(src), proxied: true };
+	}
 }
 
 async function opensNatively(input: Input): Promise<boolean> {

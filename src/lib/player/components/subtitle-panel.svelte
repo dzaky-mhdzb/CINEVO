@@ -6,9 +6,13 @@
 	import LoaderIcon from "@lucide/svelte/icons/loader-circle";
 	import SearchIcon from "@lucide/svelte/icons/search";
 	import { Command, Popover } from "bits-ui";
+	import { untrack } from "svelte";
 	import { Button } from "#lib/components/ui/button/index.js";
 	import { getLocale, m } from "#lib/i18n/index.js";
-	import { groupSubtitles } from "#lib/player/subtitle-groups.js";
+	import {
+		groupSubtitles,
+		searchSubtitleGroups,
+	} from "#lib/player/subtitle-groups.js";
 	import { delayLabel } from "#lib/player/subtitles.js";
 	import type {
 		SubtitleAppearance,
@@ -91,6 +95,16 @@
 	// Languages first: one opens at a time, on a click, to show its tracks.
 	let expanded = $state<string | null>(null);
 	const searching = $derived(search.trim() !== "");
+	// Searched by language name, not fuzzily: a fuzzy match turned "eng" into
+	// Bulgarian and Hungarian, and split a language's header from its tracks.
+	const shown = $derived(searchSubtitleGroups(groups, search, getLocale()));
+	const showOff = $derived(
+		!searching ||
+			m
+				.player_off()
+				.toLocaleLowerCase(getLocale())
+				.startsWith(search.trim().toLocaleLowerCase(getLocale())),
+	);
 	// The highlighted row : the active track's language when the panel opens.
 	let highlighted = $state(OFF);
 
@@ -101,6 +115,33 @@
 			expanded = null;
 			highlighted = active ? groupValue(active.group) : OFF;
 		}
+	});
+
+	// Opened upward, the menu would shrink toward the bar as a search narrows
+	// the list, pulling the search box out from under the pointer: it keeps the
+	// height it had when the search began, measured on the keystroke itself,
+	// before the narrowed list renders.
+	let content = $state<HTMLElement | null>(null);
+	let searchHeight = $state<number | null>(null);
+	function holdHeight() {
+		if (searchHeight === null && content) {
+			searchHeight = content.offsetHeight;
+		}
+	}
+	$effect(() => {
+		if (!searching) {
+			searchHeight = null;
+		}
+	});
+
+	// A new query highlights its first result, so Enter picks what's on top.
+	$effect(() => {
+		if (search.trim() === "") {
+			return;
+		}
+		untrack(() => {
+			highlighted = shown[0] ? groupValue(shown[0].name) : OFF;
+		});
 	});
 
 	function toggle(name: string) {
@@ -175,6 +216,8 @@
       side="top"
       sideOffset={52}
       collisionPadding={12}
+      bind:ref={content}
+      style={searchHeight ? `min-height: ${searchHeight}px` : undefined}
       class="dark z-50 flex max-h-[min(32rem,var(--bits-popover-content-available-height))] w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-3 rounded-2xl bg-transparent bg-linear-to-b from-white/12 to-black/55 p-2.5 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.15),0_24px_60px_-12px_rgb(0_0_0/0.7)] ring-1 ring-white/10 backdrop-blur-2xl backdrop-saturate-150 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-open:slide-in-from-bottom-2 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
     >
         <div class="flex shrink-0 items-center gap-2">
@@ -211,6 +254,7 @@
           <Command.Root
             label={m.player_subtitles()}
             bind:value={highlighted}
+            shouldFilter={false}
             loop
             class="flex min-h-0 flex-1 flex-col gap-2"
           >
@@ -222,6 +266,7 @@
                 bind:value={search}
                 placeholder={m.player_subtitles_search()}
                 bind:ref={searchInput}
+                onbeforeinput={holdHeight}
                 class="h-11 w-full min-w-0 border-0 bg-transparent p-0 text-sm text-white shadow-none outline-none placeholder:text-white/40 focus:ring-0"
               />
             </div>
@@ -269,13 +314,15 @@
               class="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-thin"
             >
               <Command.Viewport>
-                <Command.Empty class="px-3 py-8 text-center text-sm text-white/50">
-                  {m.player_subtitles_empty()}
-                </Command.Empty>
+                {#if !showOff && shown.length === 0}
+                  <p class="px-3 py-8 text-center text-sm text-white/50">
+                    {m.player_subtitles_empty()}
+                  </p>
+                {/if}
 
+                {#if showOff}
                 <Command.Item
                   value={OFF}
-                  keywords={[m.player_off()]}
                   onSelect={() => choose(null)}
                   class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm data-selected:bg-white/10"
                 >
@@ -285,13 +332,13 @@
                     <span class="sr-only">{m.player_subtitle_current()}</span>
                   {/if}
                 </Command.Item>
+                {/if}
 
-                {#each groups as group (group.name)}
+                {#each shown as group (group.name)}
                   {@const open = searching || expanded === group.name}
                   {@const current = active?.group === group.name ? active : null}
                   <Command.Item
                     value={groupValue(group.name)}
-                    keywords={[group.name, group.options[0]?.lang ?? ""]}
                     onSelect={() => toggle(group.name)}
                     aria-expanded={open}
                     aria-label={current
@@ -326,11 +373,6 @@
                         {@const active = activeCaption === option.key}
                         <Command.Item
                           value={option.key}
-                          keywords={[
-                            group.name,
-                            option.lang,
-                            option.sdh ? "SDH" : "",
-                          ]}
                           onSelect={() => choose(option.key)}
                           class="ml-7 flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-3 py-1 text-sm data-selected:bg-white/10"
                         >

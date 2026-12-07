@@ -14,6 +14,8 @@ export interface SubtitleOption extends SubtitleTrack {
 	key: string;
 	name: string;
 	embedded?: boolean;
+	/** The file's own track, shown only once the player switches pipelines for it. */
+	onDemand?: boolean;
 }
 
 export interface SubtitleAppearance {

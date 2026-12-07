@@ -73,9 +73,12 @@ through the server. Two things trigger it:
 - **A container the browser refuses** (Matroska where `<video>` doesn't play
   it). Audio the browser decodes is copied as is.
 
-It needs a host that allows cross-origin range reads and a browser with
-`MediaSource`. When either is missing, or the audio is a format it doesn't
-decode (TrueHD), you get the banner or the error screen as before.
+It needs a browser with `MediaSource`. A host that doesn't allow cross-origin
+range reads (most debrid hosts send no CORS headers) is read through the
+server's same-origin pass-through instead, so for those files the film does go
+through the server. Only a file that needs the fix takes that path; any other
+keeps playing straight from the host. When the audio is a format the browser
+can't decode at all (TrueHD), you get the banner or the error screen as before.
 
 ## Audio track
 
@@ -104,10 +107,13 @@ timing.
 
 The stream's own tracks are listed alongside, marked **Embedded**: HLS subtitle
 renditions, the text tracks the browser exposes for a file it plays itself, and
-a Matroska file's text subtitles (SRT, ASS / SSA, WebVTT) when it goes through
-the in-browser fix. Those last ones are read from the bytes the fix downloads
-anyway, so they fill in as playback moves forward. Image subtitles (PGS, VobSub)
-are not shown.
+a Matroska file's text subtitles (SRT, ASS / SSA, WebVTT). A Matroska file the
+browser plays as is shows none of its own, so the player lists them from the
+file's header (a few small reads) and, when you pick one, switches to the
+in-browser fix at the same position. The fix reads them from the bytes it
+downloads anyway, so they fill in as playback moves forward. The preferred
+subtitle language never triggers that switch on its own. Image subtitles (PGS,
+VobSub) are not shown.
 
 Size, colour, a semi-opaque background plate and an outline are configurable,
 and a preferred language is auto-selected when a stream carries a matching

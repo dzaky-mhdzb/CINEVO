@@ -1,5 +1,6 @@
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { readMkvTracks } from "./chapters.ts";
 import {
 	blockText,
 	type MkvTextBlock,
@@ -229,5 +230,32 @@ describe("blockText", () => {
 				str("jour"),
 			),
 		).toBe("Bonjour");
+	});
+});
+
+describe("readMkvTracks", () => {
+	const reader =
+		(bytes: Uint8Array) => async (offset: number, length: number) =>
+			bytes.subarray(offset, offset + length);
+
+	it("finds a file's text subtitle tracks in its head", async () => {
+		const found = await readMkvTracks(reader(FILE));
+		expect(found).not.toBeNull();
+		expect(found).not.toBe("unreadable");
+		if (found && found !== "unreadable") {
+			expect(
+				parseMkvTextTracks(found.bytes, found.start, found.end).map(
+					(track) => track.number,
+				),
+			).toEqual([2, 3, 5]);
+		}
+	});
+
+	it("says so when the file can't be read at all", async () => {
+		expect(await readMkvTracks(async () => null)).toBe("unreadable");
+	});
+
+	it("finds nothing in a file that isn't Matroska", async () => {
+		expect(await readMkvTracks(reader(new Uint8Array(64)))).toBeNull();
 	});
 });

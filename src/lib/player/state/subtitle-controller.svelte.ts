@@ -1,4 +1,5 @@
 import { languageMatches } from "#lib/player/format.js";
+import type { MkvTextTrack } from "#lib/player/mkv-text.js";
 import type { SubtitleTrack } from "#lib/player/types.js";
 import { createSubtitleCatalog } from "./subtitle-catalog.svelte.ts";
 import { createSubtitleSelection } from "./subtitle-selection.svelte.ts";
@@ -14,6 +15,8 @@ import { createSubtitleShortcuts } from "./subtitle-shortcuts.svelte.ts";
 export function createSubtitleController(deps: {
 	tracks: () => SubtitleTrack[];
 	video: () => HTMLVideoElement | null;
+	fileTracks?: () => MkvTextTrack[];
+	openFileTracks?: () => Promise<boolean>;
 	preferredLanguage: () => string;
 	initialOffset: () => number;
 	onOffset: (offset: number) => void;
@@ -21,6 +24,8 @@ export function createSubtitleController(deps: {
 	const catalog = createSubtitleCatalog({
 		tracks: deps.tracks,
 		video: deps.video,
+		fileTracks: deps.fileTracks,
+		openFileTracks: deps.openFileTracks,
 	});
 	const selection = createSubtitleSelection({
 		catalog,

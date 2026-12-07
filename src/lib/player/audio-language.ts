@@ -132,3 +132,39 @@ export function audioTrackName(label: string, locale: string): string {
 	}
 	return label;
 }
+
+// A release site stamped on a track in place of a name (`www.Bolly4u.org`).
+const WEB_ADDRESS =
+	/https?:\/\/|\bwww\.|\b[a-z0-9-]+\.(?:com|org|net|in|to|me|cc|io|xyz|info|club|site|co|mx|lol|pro)\b/i;
+
+/**
+ * The audio menu's labels, one per track: `audioTrackName`, except that a
+ * label which is only a web address gives way to the track's language, and
+ * labels that would read the same get a number (`English 1`, `English 2`).
+ */
+export function audioTrackLabels(
+	tracks: ReadonlyArray<{ label: string; language?: string }>,
+	locale: string,
+): string[] {
+	const names = tracks.map((track) =>
+		audioTrackName(
+			WEB_ADDRESS.test(track.label) && track.language?.trim()
+				? track.language
+				: track.label,
+			locale,
+		),
+	);
+	const counts = new Map<string, number>();
+	for (const name of names) {
+		counts.set(name, (counts.get(name) ?? 0) + 1);
+	}
+	const seen = new Map<string, number>();
+	return names.map((name) => {
+		if ((counts.get(name) ?? 0) < 2) {
+			return name;
+		}
+		const number = (seen.get(name) ?? 0) + 1;
+		seen.set(name, number);
+		return `${name} ${number}`;
+	});
+}

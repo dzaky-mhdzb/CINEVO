@@ -24,8 +24,10 @@ export function createSubtitleShortcuts(deps: {
 		if (!(armed && preferredLanguage) || deps.selection.activeCaption) {
 			return;
 		}
-		const match = deps.catalog.options.find((entry) =>
-			deps.languageMatches(entry.lang, preferredLanguage),
+		// Never a track that would switch the player's pipeline on its own.
+		const match = deps.catalog.options.find(
+			(entry) =>
+				!entry.onDemand && deps.languageMatches(entry.lang, preferredLanguage),
 		);
 		if (match) {
 			armed = false;

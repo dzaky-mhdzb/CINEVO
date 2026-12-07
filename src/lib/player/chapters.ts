@@ -194,11 +194,12 @@ export function parseMkvChapters(
 	return [];
 }
 
-/** Where a `SeekHead` says `Chapters` lives : its positions count from `origin`. */
-function seekChapters(
+/** Where a `SeekHead` says element `target` lives : its positions count from `origin`. */
+function seekPosition(
 	bytes: Uint8Array,
 	seekHead: Element,
 	origin: number,
+	target: number,
 ): number | null {
 	for (const seek of inside(bytes, seekHead)) {
 		if (seek.id !== SEEK) {
@@ -213,7 +214,7 @@ function seekChapters(
 				position = uint(bytes, field);
 			}
 		}
-		if (id === CHAPTERS && position !== null) {
+		if (id === target && position !== null) {
 			return origin + position;
 		}
 	}
@@ -232,10 +233,14 @@ function segmentPayload(head: Uint8Array): number | null {
 
 /**
  * Walks the Segment's top-level elements inside `head`, up to the first
- * Cluster (media data : never read). Returns the chapters when the whole
- * element is already in `head`, else the absolute offset to fetch it from.
+ * Cluster (media data : never read), for element `target`. Returns its payload
+ * range when the whole element is already in `head`, else the absolute offset
+ * to fetch it from.
  */
-function locateMkvChapters(head: Uint8Array): Chapter[] | number | null {
+function locateMkvElement(
+	head: Uint8Array,
+	target: number,
+): { start: number; end: number } | number | null {
 	const origin = segmentPayload(head);
 	if (origin === null) {
 		return null;
@@ -249,37 +254,86 @@ function locateMkvChapters(head: Uint8Array): Chapter[] | number | null {
 			break;
 		}
 		const whole = child.data + child.size <= head.length;
-		if (child.id === CHAPTERS) {
-			return whole
-				? parseMkvChapters(head, child.data, child.data + child.size)
-				: pos;
+		if (child.id === target) {
+			return whole ? { start: child.data, end: child.data + child.size } : pos;
 		}
 		if (child.id === SEEK_HEAD && whole) {
-			found = seekChapters(head, child, origin) ?? found;
+			found = seekPosition(head, child, origin, target) ?? found;
 		}
 		pos = child.data + child.size;
 	}
 	return found;
 }
 
-async function readMkv(head: Uint8Array, read: ReadRange): Promise<Chapter[]> {
-	const located = locateMkvChapters(head);
-	if (located === null || Array.isArray(located)) {
-		return located ?? [];
+/** A top-level Matroska element's payload : from `head`, else read by offset. */
+async function readMkvPayload(
+	head: Uint8Array,
+	read: ReadRange,
+	target: number,
+): Promise<{ bytes: Uint8Array; start: number; end: number } | null> {
+	const located = locateMkvElement(head, target);
+	if (located === null) {
+		return null;
+	}
+	if (typeof located !== "number") {
+		return { bytes: head, ...located };
 	}
 	// 16 bytes covers any element header; then the payload, if it's small.
 	const top = await read(located, 16);
-	const chapters = top && element(top, 0);
+	const found = top && element(top, 0);
 	if (
-		!chapters ||
-		chapters.id !== CHAPTERS ||
-		chapters.size < 0 ||
-		chapters.size > MAX_ELEMENT_BYTES
+		!found ||
+		found.id !== target ||
+		found.size < 0 ||
+		found.size > MAX_ELEMENT_BYTES
 	) {
-		return [];
+		return null;
 	}
-	const payload = await read(located + chapters.data, chapters.size);
-	return payload ? parseMkvChapters(payload) : [];
+	const payload = await read(located + found.data, found.size);
+	return payload ? { bytes: payload, start: 0, end: payload.length } : null;
+}
+
+async function readMkv(head: Uint8Array, read: ReadRange): Promise<Chapter[]> {
+	const chapters = await readMkvPayload(head, read, CHAPTERS);
+	return chapters
+		? parseMkvChapters(chapters.bytes, chapters.start, chapters.end)
+		: [];
+}
+
+const TRACKS = 0x16_54_ae_6b;
+
+/**
+ * A Matroska file's `Tracks` payload, read the way chapters are (the head,
+ * then the element by offset; never the media). `"unreadable"` when the first
+ * read fails (no CORS, a dead link); null when the file isn't Matroska or has
+ * no `Tracks` where it can be found.
+ */
+export async function readMkvTracks(
+	read: ReadRange,
+): Promise<
+	{ bytes: Uint8Array; start: number; end: number } | null | "unreadable"
+> {
+	try {
+		const head = await read(0, HEAD_BYTES);
+		if (!head) {
+			return "unreadable";
+		}
+		if (head.length < 8) {
+			return null;
+		}
+		const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+		if (view.getUint32(0) !== EBML_MAGIC) {
+			return null;
+		}
+		let reads = 0;
+		const capped: ReadRange = async (offset, length) => {
+			reads += 1;
+			return reads > MAX_READS ? null : await read(offset, length);
+		};
+		return await readMkvPayload(head, capped, TRACKS);
+	} catch {
+		return null;
+	}
 }
 
 // -- MP4 -----------------------------------------------------------------------
@@ -575,7 +629,11 @@ export async function readChapters(read: ReadRange): Promise<Chapter[]> {
  * header (no preflight); a host that ignores it and answers 200 would start
  * sending the whole file, so that response is aborted unread.
  */
-export function rangeReader(url: string, signal: AbortSignal): ReadRange {
+export function rangeReader(
+	url: string,
+	signal: AbortSignal,
+	credentials: RequestCredentials = "omit",
+): ReadRange {
 	const rangeFetch = createRangeFetch();
 	return async (offset, length) => {
 		const controller = new AbortController();
@@ -584,7 +642,7 @@ export function rangeReader(url: string, signal: AbortSignal): ReadRange {
 		try {
 			const response = await rangeFetch(url, {
 				headers: { range: `bytes=${offset}-${offset + length - 1}` },
-				credentials: "omit",
+				credentials,
 				signal: controller.signal,
 			});
 			if (response.status !== 206) {

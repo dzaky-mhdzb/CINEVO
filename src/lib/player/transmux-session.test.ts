@@ -12,6 +12,8 @@ const source = vi.hoisted(() => ({
 	}[],
 	dispose: vi.fn(),
 	format: "mp4" as "mp4" | "matroska",
+	// Each UrlSource the pipeline reads through: its URL and request options.
+	read: [] as { url: string; init: RequestInit | undefined }[],
 }));
 const formats = vi.hoisted(() => ({
 	MATROSKA: { name: "Matroska" },
@@ -38,7 +40,11 @@ vi.mock("mediabunny", () => ({
 			source.format === "matroska" ? formats.MATROSKA : formats.MP4;
 		dispose = source.dispose;
 	},
-	UrlSource: class {},
+	UrlSource: class {
+		constructor(url: string, options?: { requestInit?: RequestInit }) {
+			source.read.push({ url, init: options?.requestInit });
+		}
+	},
 	EncodedPacketSink: class {},
 	Mp4OutputFormat: class {
 		getSupportedCodecs = () => ["aac"];
@@ -56,6 +62,16 @@ describe("direct-file audio selection", () => {
 		vi.useFakeTimers();
 		source.dispose.mockClear();
 		source.format = "mp4";
+		source.read = [];
+		vi.stubGlobal("location", {
+			href: "https://cinevo.test/player",
+			origin: "https://cinevo.test",
+		});
+		// The stream host lets the page read it (CORS).
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => ({ body: { cancel: async () => {} } })),
+		);
 		source.tracks = ["eng", "hin"].map((languageCode, id) => ({
 			id,
 			languageCode,
@@ -89,6 +105,43 @@ describe("direct-file audio selection", () => {
 		expect(session?.converting).toBe(false);
 		session?.dispose();
 		expect(source.dispose).toHaveBeenCalledOnce();
+	});
+
+	it("reads a host that allows it directly, without cookies", async () => {
+		const session = await prepareTransmux(
+			"https://example.test/multi.mp4",
+			"probe",
+			{ languages: [], track: null },
+		);
+		expect(source.read).toEqual([
+			{
+				url: "https://example.test/multi.mp4",
+				init: { credentials: "omit" },
+			},
+		]);
+		session?.dispose();
+	});
+
+	it("reads a host that refuses CORS through the server's pass-through", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => {
+				throw new TypeError("Failed to fetch");
+			}),
+		);
+		const session = await prepareTransmux(
+			"https://debrid.test/a b.mkv?token=x",
+			"probe",
+			{ languages: [], track: null },
+		);
+		expect(source.read).toEqual([
+			{
+				url: `/api/downloads/proxy?url=${encodeURIComponent("https://debrid.test/a b.mkv?token=x")}`,
+				init: { credentials: "same-origin" },
+			},
+		]);
+		expect(session?.audioTracks).toHaveLength(2);
+		session?.dispose();
 	});
 
 	it("keeps a playable single-track file on native playback", async () => {

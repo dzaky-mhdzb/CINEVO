@@ -10,7 +10,9 @@
 		readChapters,
 		segmentChapters,
 	} from "#lib/player/chapters.js";
+	import { fileTextTracks } from "#lib/player/file-subtitles.js";
 	import { handlePlayerKey } from "#lib/player/keymap.js";
+	import type { MkvTextTrack } from "#lib/player/mkv-text.js";
 	import { stepRate } from "#lib/player/rates.js";
 	import { createPlayerBroadcastSync } from "#lib/player/state/broadcast.svelte.js";
 	import { createPlayerController } from "#lib/player/state/controller.svelte.js";
@@ -228,6 +230,10 @@
 	const captions = createSubtitleController({
 		tracks: () => subtitles,
 		video: () => video,
+		fileTracks: () => fileSubtitleTracks,
+		// The file's own subtitles come through the in-browser fix only.
+		openFileTracks: async () =>
+			media.fixActive || (await fixSource("subtitles")),
 		preferredLanguage: () => preferredLanguage,
 		initialOffset: () => initialSubtitleOffset,
 		onOffset: (offset) => onPlaybackSettings?.({ subtitleOffset: offset }),
@@ -236,6 +242,25 @@
 	// Cast to a TV via whichever API the browser has (Remote Playback /
 	// AirPlay). The button hides itself when there's no device to cast to.
 	const remotePlayback = createRemotePlayback({ video: () => video });
+
+	// A Matroska file's own text subtitles, listed from its header while it
+	// plays as is (`<video>` shows none of them); picking one switches to the
+	// in-browser fix, which reads them.
+	let fileSubtitleTracks = $state.raw<MkvTextTrack[]>([]);
+	$effect(() => {
+		const current = src;
+		fileSubtitleTracks = [];
+		if (!current || current.toLowerCase().includes(".m3u8")) {
+			return;
+		}
+		const controller = new AbortController();
+		void fileTextTracks(current, controller.signal).then((found) => {
+			if (!controller.signal.aborted) {
+				fileSubtitleTracks = found;
+			}
+		});
+		return () => controller.abort();
+	});
 
 	// Chapter markers : the file's own, read from its container metadata in the
 	// browser (never through the server), else the intro / credits segments.

@@ -18,7 +18,7 @@
 	import type { Snippet } from "svelte";
 	import { Button } from "#lib/components/ui/button/index.js";
 	import { getLocale, m } from "#lib/i18n/index.js";
-	import { audioTrackName } from "#lib/player/audio-language.js";
+	import { audioTrackLabels } from "#lib/player/audio-language.js";
 	import { BOOST_LEVELS } from "#lib/player/boost.js";
 	import { PLAYBACK_RATES } from "#lib/player/rates.js";
 	import type { PlayerMenu } from "#lib/player/state/panel-toggles.svelte.js";
@@ -51,7 +51,7 @@
 			"togglePlay" | "toggleFullscreen" | "togglePip"
 		>;
 		media: {
-			audioTracks: Array<{ id: number; label: string }>;
+			audioTracks: Array<{ id: number; label: string; language?: string }>;
 			activeAudioTrack: number;
 			selectAudioTrack: (id: number) => void;
 		};
@@ -71,6 +71,10 @@
 		/** Offer picture-in-picture : not over mpv, which draws outside the page. */
 		pip?: boolean;
 	} = $props();
+
+	const audioLabels = $derived(
+		audioTrackLabels(media.audioTracks, getLocale()),
+	);
 </script>
 
 <div class="flex items-center gap-2 sm:gap-3">
@@ -201,9 +205,9 @@
         open={openMenu === "audio"}
         onOpenChange={(open) => onMenuOpenChange("audio", open)}
         label={m.player_audio()}
-        options={media.audioTracks.map((track) => ({
-          value: String(track.id),
-          label: audioTrackName(track.label, getLocale()),
+        options={audioLabels.map((label, index) => ({
+          value: String(media.audioTracks[index].id),
+          label,
         }))}
         value={String(media.activeAudioTrack)}
         onSelect={(value) => media.selectAudioTrack(Number(value))}

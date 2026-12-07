@@ -300,6 +300,10 @@ export function createPlayerMedia(deps: MediaDeps) {
 			return Boolean(sourceFix.active);
 		},
 		/** The fix is running and its audio is converted, not copied. */
+		/** Whether the in-browser fix is playing the current source. */
+		get fixActive() {
+			return sourceFix.active !== null;
+		},
 		get convertingAudio() {
 			return Boolean(sourceFix.active?.session.converting);
 		},

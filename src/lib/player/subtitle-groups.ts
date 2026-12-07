@@ -35,3 +35,30 @@ export function groupSubtitles(
 			a.name.localeCompare(b.name, locale),
 	);
 }
+
+/**
+ * The groups a search in the picker keeps: a language whose name has a word
+ * starting with the query (`eng` → English, `braz` → Portuguese (Brazil)), or
+ * whose tracks' code does (`ind`, `pt-br`). Whole groups, so a language keeps
+ * its tracks; an empty query keeps them all.
+ */
+export function searchSubtitleGroups(
+	groups: readonly SubtitleGroup[],
+	query: string,
+	locale = "en",
+): SubtitleGroup[] {
+	const wanted = query.trim().toLocaleLowerCase(locale);
+	if (wanted === "") {
+		return [...groups];
+	}
+	const words = (text: string) =>
+		text.toLocaleLowerCase(locale).split(/[\s()[\],/-]+/u);
+	return groups.filter(
+		(group) =>
+			group.name.toLocaleLowerCase(locale).startsWith(wanted) ||
+			words(group.name).some((word) => word.startsWith(wanted)) ||
+			group.options.some((option) =>
+				option.lang.toLowerCase().startsWith(wanted),
+			),
+	);
+}
