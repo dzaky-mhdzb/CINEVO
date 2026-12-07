@@ -14,7 +14,7 @@
   <h1 class="text-4xl font-bold tracking-tight">{m.nav_settings()}</h1>
 
   {#if data.access}
-    <AccessCard expiresAt={data.access.expiresAt} />
+    <AccessCard expiresAt={data.access.expiresAt} neverActive={data.access.neverActive} />
   {/if}
 
   <NavGroup

@@ -51,12 +51,15 @@ async function checkedAudio(page: Page) {
 // on the next episode any French track (the file's own or an addon's) is on.
 async function currentCaption(page: Page) {
 	await openMenu(page, "Subtitles");
-	// Wait for the file's own track, read from the container.
-	await expect(page.getByRole("option", { name: /Embedded/ })).toBeVisible();
-	const current = page.getByRole("option", { name: /current/ });
-	const name = (await current.textContent()) ?? "";
+	// Wait for the file's own track, read from the container: its language
+	// is listed, collapsed, until it is opened.
+	await expect(
+		page.getByRole("option", { name: /^French/ }).first(),
+	).toBeVisible();
+	const off =
+		(await page.getByRole("option", { name: /^Off/ }).textContent()) ?? "";
 	await page.keyboard.press("Escape");
-	return name.startsWith("Off") ? "off" : "on";
+	return off.includes("current") ? "off" : "on";
 }
 
 function showingTracks(page: Page) {
@@ -85,9 +88,15 @@ test("the next episode starts on the audio and captions picked on this one", asy
 	await other.click();
 	const caption = (await currentCaption(page)) === "off" ? "on" : "off";
 	await openMenu(page, "Subtitles");
-	await page
-		.getByRole("option", { name: caption === "off" ? /^Off/ : /Embedded/ })
-		.click();
+	if (caption === "off") {
+		await page.getByRole("option", { name: /^Off/ }).click();
+	} else {
+		await page
+			.getByRole("option", { name: /^French/ })
+			.first()
+			.click();
+		await page.getByRole("option", { name: /Embedded/ }).click();
+	}
 	await page.keyboard.press("Escape");
 	expect(await checkedAudio(page)).toBe(audio);
 	expect(await currentCaption(page)).toBe(caption);

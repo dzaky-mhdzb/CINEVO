@@ -91,7 +91,7 @@ test("the admin port has its own sign-in, and the site has no /admin", async ({
 	expect(errors).toEqual([]);
 });
 
-test("a voucher adds days once, and a viewer can't reach the dashboard", async ({
+test("a new account waits for a voucher, days add up, and a viewer can't reach the dashboard", async ({
 	browser,
 }) => {
 	test.setTimeout(120_000);
@@ -101,6 +101,10 @@ test("a voucher adds days once, and a viewer can't reach the dashboard", async (
 	const viewer = await browser.newContext();
 	const user = await signUp(viewer, email, password);
 	const userErrors = collectRuntimeErrors(user);
+	// No trial: a new account signs in and waits for a voucher.
+	await expect(
+		user.getByRole("heading", { name: "Activate your account" }),
+	).toBeVisible({ timeout: 15_000 });
 
 	const adminContext = await browser.newContext();
 	const admin = await adminContext.newPage();
@@ -125,6 +129,7 @@ test("a voucher adds days once, and a viewer can't reach the dashboard", async (
 	await expect(user.getByText("2 days added. Enjoy!")).toBeVisible({
 		timeout: 15_000,
 	});
+	await expect(user.getByText("2 days left")).toBeVisible();
 
 	// A code works once.
 	await user.getByLabel("Voucher code").fill(code);
@@ -140,6 +145,19 @@ test("a voucher adds days once, and a viewer can't reach the dashboard", async (
 			.filter({ hasText: code })
 			.getByText(/Used by/),
 	).toBeVisible({ timeout: 15_000 });
+
+	// Days for everyone with running access: the redeemed account included.
+	await admin.goto(`${ADMIN_ORIGIN}/admin?tab=users`);
+	await admin.locator("#bulk-days").fill("3");
+	await admin.getByRole("button", { name: "Add days" }).click();
+	const bulk = admin.getByRole("dialog");
+	await expect(bulk.getByText("Add days to everyone?")).toBeVisible();
+	await bulk.getByRole("button", { name: "Add days" }).click();
+	await expect(admin.getByText(/^Added to \d+ customers?$/)).toBeVisible({
+		timeout: 15_000,
+	});
+	await user.reload();
+	await expect(user.getByText("5 days left")).toBeVisible({ timeout: 15_000 });
 
 	// A viewer's account is turned away at the admin port's sign-in.
 	const denied = await viewer.newPage();

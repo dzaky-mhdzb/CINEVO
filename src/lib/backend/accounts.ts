@@ -58,8 +58,11 @@ const ADDED_COLUMNS = [
 
 const KEY_SETTING = "builtin_backend.publishable_key";
 const TRIAL_SETTING = "builtin_backend.trial_days";
-/** What a self sign-up gets until an admin says otherwise. */
-export const DEFAULT_TRIAL_DAYS = 3;
+/**
+ * What a self sign-up gets until an admin says otherwise: nothing. A new
+ * account waits for a voucher, so making accounts earns no free time.
+ */
+export const DEFAULT_TRIAL_DAYS = 0;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 const REFRESH_TOKEN_MS = 30 * 24 * 60 * 60 * 1000;
 // GoTrue's default: a client that lost the answer to its refresh may retry it.
@@ -230,7 +233,7 @@ export class BackendAccounts {
 		return inserted.changes === 1 ? this.userById(id) : null;
 	}
 
-	/** Days of access a self sign-up starts with; 0 for no limit. */
+	/** Days of access a self sign-up starts with; 0 for none (it needs a voucher). */
 	trialDays(): number {
 		const value = this.#db()
 			.query<{ value: string }, [string]>(
@@ -281,6 +284,19 @@ export class BackendAccounts {
 				"UPDATE backend_users SET expires_at = ?, updated_at = ? WHERE id = ?",
 			)
 			.run(expiresAt, this.now(), userId);
+	}
+
+	/** Moves each account's end date `ms` later, in one transaction. */
+	extendExpiry(userIds: readonly string[], ms: number): void {
+		const db = this.#db();
+		const update = db.query(
+			"UPDATE backend_users SET expires_at = expires_at + ?, updated_at = ? WHERE id = ? AND expires_at IS NOT NULL",
+		);
+		db.transaction(() => {
+			for (const id of userIds) {
+				update.run(ms, this.now(), id);
+			}
+		})();
 	}
 
 	/** Every session and token goes with the user (ON DELETE CASCADE). */

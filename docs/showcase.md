@@ -12,7 +12,7 @@ Commons.
 ![The sign-up screen](images/sign-up.webp)
 
 Sign in with a username or an email, or create an account. Accounts live on this
-server; a new one starts with a trial.
+server; a new one is activated with a voucher.
 
 ## Browsing
 

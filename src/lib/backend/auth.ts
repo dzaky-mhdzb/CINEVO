@@ -362,7 +362,9 @@ export class BackendAuth {
 			email,
 			await hashPassword(password),
 			!confirm,
-			trial > 0 ? this.now() + trial * DAY_MS : null,
+			// No trial: access that ends as it starts, so the account signs in
+			// and waits for a voucher.
+			this.now() + trial * DAY_MS,
 		);
 		if (!user) {
 			return authError(422, "user_already_exists", "User already registered");

@@ -31,10 +31,11 @@ See [Addons](addons).
 ## 3. Let viewers in
 
 Viewers open the site and **Sign up** with a username or an email. A new account
-starts with a trial, three days unless you change it in the **Users** tab. To
-give someone more time, either set their access period there (unlimited, a
-number of days, or until a date) or generate **Vouchers** and hand them a code:
-they redeem it from their account page.
+starts with no access (unless you set a trial in the **Users** tab): it signs in
+and asks for a voucher. Generate **Vouchers** and hand them a code (a short one
+to let someone try), or set their access period yourself in **Users**
+(unlimited, a number of days, or until a date). **Add days to everyone** in the
+same tab extends every running period at once.
 
 To keep sign-up closed, lock the instance in **Settings** and add the people you
 want to the allowlist, or create their accounts yourself in **Users**.

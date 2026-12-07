@@ -87,6 +87,12 @@ export const load: LayoutServerLoad = async ({ locals, url, fetch }) => {
 			? {
 					expiresAt: managed.isAdmin ? null : managed.expiresAt,
 					expired: managed.status === "expired",
+					// Signed up with no trial and no voucher yet: access that ended
+					// as it started.
+					neverActive:
+						!managed.isAdmin &&
+						managed.expiresAt !== null &&
+						managed.expiresAt <= managed.createdAt,
 				}
 			: null,
 		profileId: locals.profileId,

@@ -4,11 +4,17 @@
 	import { resolve } from "$app/paths";
 	import VoucherForm from "./voucher-form.svelte";
 
-	/** Shown in place of anything to watch once the access period has run out. */
-	let { expiresAt }: { expiresAt: number | null } = $props();
+	/**
+	 * Shown in place of anything to watch once the access period has run out,
+	 * or before it ever started (`neverActive`: signed up with no trial).
+	 */
+	let {
+		expiresAt,
+		neverActive = false,
+	}: { expiresAt: number | null; neverActive?: boolean } = $props();
 
 	const ended = $derived(
-		expiresAt === null
+		expiresAt === null || neverActive
 			? null
 			: new Intl.DateTimeFormat(getLocale(), { dateStyle: "long" }).format(
 					expiresAt,
@@ -25,9 +31,11 @@
   </span>
   <div class="flex flex-col gap-2">
     <h1 id="expired-title" class="text-2xl font-bold tracking-tight sm:text-3xl">
-      {m.access_expired_title()}
+      {neverActive ? m.access_new_title() : m.access_expired_title()}
     </h1>
-    <p class="text-muted-foreground">{m.access_expired_body()}</p>
+    <p class="text-muted-foreground">
+      {neverActive ? m.access_new_body() : m.access_expired_body()}
+    </p>
     {#if ended}
       <p class="text-xs text-muted-foreground">{m.access_expired_ended({ date: ended })}</p>
     {/if}

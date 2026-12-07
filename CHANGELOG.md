@@ -11,7 +11,9 @@ CINEVO's first version, forked from
 - CINEVO branding: name, logo, colours and tagline.
 - Built-in account backend: viewers sign up on the server, with a username or
   an email; no outside account needed.
-- Trial for new accounts, and an access period per account.
+- An access period per account. New sign-ups start with no access (no free
+  trial to farm) and are activated with a voucher; the admin can set a trial.
+- Add days to every running access period at once, from the Users tab.
 - Vouchers: admins generate codes worth a number of days, viewers redeem them
   from their account. An expired account can still sign in, and sees a
   "your access has ended" screen with a voucher box instead of anything to

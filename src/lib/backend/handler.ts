@@ -10,7 +10,12 @@ import type { DatabaseService } from "#lib/services/database.service.js";
 import type { Logger } from "#lib/services/logger.service.js";
 import type { MailerService } from "#lib/services/mailer.service.js";
 import type { RateLimiter } from "#lib/services/rate-limit.service.js";
-import { type AccessStatus, accessOf, BackendAccounts } from "./accounts.ts";
+import {
+	type AccessStatus,
+	accessOf,
+	BackendAccounts,
+	DAY_MS,
+} from "./accounts.ts";
 import { BackendAuth, type Caller, type MailLinks } from "./auth.ts";
 import { avatarSvg } from "./avatars.ts";
 import {
@@ -279,6 +284,25 @@ export class BuiltInBackend implements LocalBackend {
 	deleteUser(userId: string): void {
 		this.#store.deleteUserData(userId);
 		this.#accounts.deleteUser(userId);
+	}
+
+	/**
+	 * Adds `days` to every customer whose access is running, as compensation
+	 * or a gift: not to an expired account (it would hand an account that
+	 * never redeemed a voucher free time), a suspended one, one with no end,
+	 * or an admin's. Returns how many changed.
+	 */
+	addDaysToActive(days: number): number {
+		const ids = this.users()
+			.filter(
+				(user) =>
+					!(user.isAdmin || user.suspended) &&
+					user.status === "active" &&
+					user.expiresAt !== null,
+			)
+			.map((user) => user.id);
+		this.#accounts.extendExpiry(ids, days * DAY_MS);
+		return ids.length;
 	}
 
 	trialDays(): number {

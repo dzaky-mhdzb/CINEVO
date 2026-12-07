@@ -1,5 +1,6 @@
 <script lang="ts">
 	import BanIcon from "@lucide/svelte/icons/ban";
+	import CalendarPlusIcon from "@lucide/svelte/icons/calendar-plus";
 	import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
 	import HourglassIcon from "@lucide/svelte/icons/hourglass";
 	import PencilIcon from "@lucide/svelte/icons/pencil";
@@ -20,6 +21,7 @@
 	import { getLocale, m } from "#lib/i18n/index.js";
 	import { refreshAll } from "$app/navigation";
 	import {
+		addDaysToAll,
 		createManagedUser,
 		deleteManagedUser,
 		setTrialDays,
@@ -100,7 +102,7 @@
 		editing = null;
 		login = "";
 		password = "";
-		mode = trialDays > 0 ? "days" : "unlimited";
+		mode = "days";
 		days = trialDays > 0 ? trialDays : 30;
 		until = dayValue(Date.now() + 30 * DAY_MS);
 		formError = null;
@@ -238,6 +240,51 @@
 		}
 	}
 
+	// Who "add days to everyone" reaches: the server applies the same rule.
+	const running = $derived(
+		users.filter(
+			(user) =>
+				!(user.isAdmin || user.suspended) &&
+				user.status === "active" &&
+				user.expiresAt !== null,
+		).length,
+	);
+	let bulkDays = $state(7);
+	let bulkOpen = $state(false);
+	let bulkSaving = $state(false);
+
+	function openBulk(event: SubmitEvent) {
+		event.preventDefault();
+		if (running === 0) {
+			toast.info(m.admin_users_bulk_none());
+			return;
+		}
+		bulkOpen = true;
+	}
+
+	async function confirmBulk() {
+		bulkSaving = true;
+		try {
+			const { count } = await addDaysToAll({ days: bulkDays });
+			bulkOpen = false;
+			await refreshAll();
+			toast.success(m.admin_users_bulk_done({ count }));
+		} catch (cause) {
+			toast.error(failure(cause));
+		} finally {
+			bulkSaving = false;
+		}
+	}
+
+	/** Signed up with no trial and hasn't redeemed a voucher yet. */
+	function neverActive(user: ManagedUser): boolean {
+		return (
+			!user.isAdmin &&
+			user.expiresAt !== null &&
+			user.expiresAt <= user.createdAt
+		);
+	}
+
 	const statusLabels = {
 		active: m.admin_users_status_active,
 		suspended: m.admin_users_status_suspended,
@@ -302,7 +349,9 @@
                   </td>
                   <td class="py-3 pr-4">
                     <Badge
-                      variant={user.status === "active" ? "outline" : "destructive"}
+                      variant={user.status === "active" || (user.status === "expired" && neverActive(user))
+                        ? "outline"
+                        : "destructive"}
                     >
                       {#if user.status === "active"}
                         <CircleCheckIcon class="text-emerald-500" aria-hidden="true" />
@@ -311,7 +360,9 @@
                       {:else}
                         <HourglassIcon aria-hidden="true" />
                       {/if}
-                      {statusLabels[user.status]()}
+                      {user.status === "expired" && neverActive(user)
+                        ? m.admin_users_status_new()
+                        : statusLabels[user.status]()}
                     </Badge>
                   </td>
                   <td class="py-3 pr-4">
@@ -324,6 +375,8 @@
                           {m.admin_users_until({ date: date.format(user.expiresAt) })}
                         </span>
                       </span>
+                    {:else if neverActive(user)}
+                      <span class="text-muted-foreground">{m.admin_users_awaiting_voucher()}</span>
                     {:else}
                       <span class="text-destructive">
                         {m.admin_users_ended({ date: date.format(user.expiresAt) })}
@@ -400,7 +453,41 @@
       </form>
     </Card.Content>
   </Card.Root>
+
+  <Card.Root class="border border-foreground/10">
+    <Card.Header>
+      <Card.Title class="flex items-center gap-3"><IconChip icon={CalendarPlusIcon} />{m.admin_users_bulk_title()}</Card.Title>
+      <Card.Description>{m.admin_users_bulk_hint()}</Card.Description>
+    </Card.Header>
+    <Card.Content>
+      <form onsubmit={openBulk} class="flex max-w-xs items-end gap-2">
+        <Field.Field>
+          <Field.FieldLabel for="bulk-days">{m.admin_users_days()}</Field.FieldLabel>
+          <Input id="bulk-days" type="number" min={1} max={3650} step={1} bind:value={bulkDays} required />
+        </Field.Field>
+        <Button type="submit" variant="outline">{m.admin_users_bulk_add()}</Button>
+      </form>
+    </Card.Content>
+  </Card.Root>
 </div>
+
+<Dialog.Root bind:open={bulkOpen}>
+  <Dialog.Content class="sm:max-w-md">
+    <Dialog.Header>
+      <Dialog.Title>{m.admin_users_bulk_confirm()}</Dialog.Title>
+      <Dialog.Description>
+        {m.admin_users_bulk_body({
+          count: running,
+          duration: m.admin_vouchers_day_count({ count: bulkDays }),
+        })}
+      </Dialog.Description>
+    </Dialog.Header>
+    <Dialog.Footer class="mt-4">
+      <Button variant="outline" onclick={() => (bulkOpen = false)}>{m.common_cancel()}</Button>
+      <Button onclick={confirmBulk} disabled={bulkSaving}>{m.admin_users_bulk_add()}</Button>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>
 
 <Dialog.Root bind:open={dialogOpen}>
   <Dialog.Content class="sm:max-w-md">

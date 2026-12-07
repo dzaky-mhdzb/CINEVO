@@ -819,9 +819,10 @@
 	"player_subtitle_delay": "Retraso de subtítulos: {delay}",
 	"player_subtitle_embedded": "Integrado",
 	"player_subtitle_track": "Pista {number}",
+	"player_subtitle_sub": "{language} {number}",
 	"player_subtitle_tracks": "Pistas",
 	"player_subtitles_empty": "Ningún subtítulo coincide",
-	"player_subtitles_search": "Buscar idiomas o addons",
+	"player_subtitles_search": "Buscar idiomas",
 	"player_volume_boost": "Amplificar volumen",
 	"player_boost_off": "Desactivado",
 	"player_boost_unavailable": "El servidor de esta fuente no permite amplificar el volumen.",
@@ -1264,6 +1265,8 @@
 	"admin_users_status_active": "Activo",
 	"admin_users_status_suspended": "Suspendido",
 	"admin_users_status_expired": "Caducado",
+	"admin_users_status_new": "Nuevo",
+	"admin_users_awaiting_voucher": "Esperando un vale",
 	"admin_users_admin": "Admin",
 	"admin_users_admin_hint": "Los administradores siempre tienen acceso.",
 	"admin_users_no_limit": "Sin límite",
@@ -1303,8 +1306,37 @@
 	"admin_users_unsuspended_toast": "{name} puede volver a iniciar sesión",
 	"admin_users_deleted_toast": "{name} eliminado",
 	"admin_users_trial": "Prueba para los nuevos registros",
-	"admin_users_trial_hint": "Días de acceso con los que empieza una cuenta creada en la página de registro. 0 para sin límite.",
+	"admin_users_trial_hint": "Días de acceso con los que empieza una cuenta creada en la página de registro. 0 para ninguno: puede iniciar sesión y ve contenido al canjear un vale.",
 	"admin_users_trial_saved": "Duración de la prueba guardada",
+	"admin_users_bulk_title": "Añadir días a todos",
+	"admin_users_bulk_hint": "Añade días a cada cliente con acceso en curso, desde su fecha de fin. Las cuentas caducadas, suspendidas o ilimitadas no cambian.",
+	"admin_users_bulk_add": "Añadir días",
+	"admin_users_bulk_confirm": "¿Añadir días a todos?",
+	"admin_users_bulk_body": [
+		{
+			"declarations": [
+				"input count",
+				"input duration",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} cliente con acceso en curso recibe {duration} más.",
+				"countPlural=other": "{count} clientes con acceso en curso reciben {duration} más."
+			}
+		}
+	],
+	"admin_users_bulk_done": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Añadido a {count} cliente",
+				"countPlural=other": "Añadido a {count} clientes"
+			}
+		}
+	],
+	"admin_users_bulk_none": "Nadie tiene acceso en curso al que añadir días.",
 	"admin_users_taken": "Otra cuenta ya usa ese usuario o correo.",
 	"admin_users_not_found": "Ese usuario ya no existe.",
 	"admin_users_admin_locked": "Una cuenta de administrador no se puede suspender, renombrar, eliminar ni limitar en el tiempo.",
@@ -1400,6 +1432,9 @@
 	"access_expired_body": "Se acabó tu tiempo. Canjea un vale para seguir viendo.",
 	"access_expired_ended": "Terminó el {date}",
 	"access_expired_help": "¿No tienes un vale? Pídeselo al administrador.",
+	"access_new_title": "Activa tu cuenta",
+	"access_new_body": "Tu cuenta está lista. Introduce un vale para empezar a ver.",
+	"access_new_status": "Aún no activa",
 	"access_expired_account": "Ir a mi cuenta",
 	"admin_login_title": "Inicio de sesión de administrador",
 	"admin_login_description": "Inicia sesión con una cuenta de administrador del servidor. Es independiente de tu cuenta de CINEVO en el sitio.",

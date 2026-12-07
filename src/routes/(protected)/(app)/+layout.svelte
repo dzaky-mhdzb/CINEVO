@@ -484,7 +484,10 @@
                 <HealthBanner />
             {/if}
             {#if lockedOut}
-                <AccessExpired expiresAt={data.access?.expiresAt ?? null} />
+                <AccessExpired
+                  expiresAt={data.access?.expiresAt ?? null}
+                  neverActive={data.access?.neverActive ?? false}
+                />
             {:else}
                 {@render children()}
             {/if}

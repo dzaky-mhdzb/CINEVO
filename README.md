@@ -5,8 +5,8 @@ player that streams right in the browser tab.
 
 CINEVO runs its own account backend, so viewers sign up on your server : no
 third-party account needed. You decide who gets in and for how long: new
-accounts get a trial, and access is extended with voucher codes you generate
-from the admin dashboard.
+accounts start with no access, and access is granted and extended with voucher
+codes you generate from the admin dashboard.
 
 [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
 
@@ -31,7 +31,9 @@ have the right to use in your jurisdiction.
 
 - **Built-in accounts** : viewers sign up and sign in on your server, with a
   username or an email. No outside account service.
-- **Trial period** for new sign-ups, set by the admin.
+- **No free trial by default**: a new account waits for a voucher, so nobody
+  farms free time with new accounts. The admin can set a trial instead.
+- **Add days to everyone** with an active access period, in one action.
 - **Access periods** : each account has days left, an end date, or no end at
   all. The days left are shown in the account and settings pages.
 - **Vouchers** : the admin generates codes (`XXXX-XXXX-XXXX`) worth a number of
@@ -120,8 +122,8 @@ docker run -p 3000:3000 -p 3001:3001 \
 ```
 
 Open `http://localhost:3001/admin`, sign in as `admin` with the password from
-`NUVIO_SEED_ACCOUNT` (change it afterwards), add the default addons, set the
-trial length, and generate vouchers. Viewers use `http://localhost:3000`.
+`NUVIO_SEED_ACCOUNT` (change it afterwards), add the default addons, and
+generate vouchers. Viewers use `http://localhost:3000`.
 
 `compose.yaml` builds the same image, with an optional Redis cache.
 

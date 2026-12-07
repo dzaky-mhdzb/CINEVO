@@ -95,6 +95,19 @@ export const deleteManagedUser = command(v.object({ id: userId }), ({ id }) => {
 	builtIn.deleteUser(id);
 });
 
+/** Days onto every running access period at once; see `addDaysToActive`. */
+export const addDaysToAll = command(
+	v.object({
+		days: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(3650)),
+	}),
+	({ days }): { count: number } => {
+		const { event } = requireAdmin();
+		return {
+			count: event.locals.services.get(BUILT_IN_BACKEND).addDaysToActive(days),
+		};
+	},
+);
+
 export const setTrialDays = command(
 	v.object({
 		days: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3650)),

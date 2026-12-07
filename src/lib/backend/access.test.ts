@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DatabaseService } from "#lib/services/database.service.js";
 import { accessOf, DAY_MS, DEFAULT_TRIAL_DAYS } from "./accounts.ts";
-import { testBackend } from "./test-backend.ts";
+import { ADMIN_EMAIL, testBackend } from "./test-backend.ts";
 import { normalizeVoucherCode } from "./vouchers.ts";
 
 let setup: ReturnType<typeof testBackend>;
@@ -69,17 +69,19 @@ describe("accessOf", () => {
 });
 
 describe("trial", () => {
-	it("starts a self sign-up on the trial", async () => {
-		const { id } = await signUp("trial@example.com");
-		expect(setup.backend.user(id)?.expiresAt).toBe(
-			setup.clock.at + DEFAULT_TRIAL_DAYS * DAY_MS,
-		);
+	it("starts a self sign-up with no access, waiting for a voucher", async () => {
+		expect(DEFAULT_TRIAL_DAYS).toBe(0);
+		const { id } = await signUp("fresh@example.com");
+		expect(setup.backend.user(id)?.expiresAt).toBe(setup.clock.at);
+		expect(setup.backend.accessOf(id)).toBe("expired");
+		expect((await passwordGrant("fresh@example.com")).status).toBe(200);
 	});
 
-	it("gives no end at all with a trial of 0", async () => {
-		setup.backend.setTrialDays(0);
-		const { id } = await signUp("forever@example.com");
-		expect(setup.backend.user(id)?.expiresAt).toBeNull();
+	it("starts a self sign-up on the trial the admin set", async () => {
+		setup.backend.setTrialDays(3);
+		const { id } = await signUp("trial@example.com");
+		expect(setup.backend.user(id)?.expiresAt).toBe(setup.clock.at + 3 * DAY_MS);
+		expect(setup.backend.accessOf(id)).toBe("active");
 	});
 });
 
@@ -202,8 +204,8 @@ describe("vouchers", () => {
 	});
 
 	it("leaves an account with no end, and its code, alone", async () => {
-		setup.backend.setTrialDays(0);
 		const { id } = await signUp("forever@example.com");
+		await setup.backend.updateUser(id, { expiresAt: null });
 		const [code] = setup.backend.vouchers.generate(1, 30, "admin", null);
 		expect(setup.backend.vouchers.redeem(id, code as string)).toEqual({
 			ok: false,
@@ -222,5 +224,35 @@ describe("vouchers", () => {
 		expect(setup.backend.vouchers.generate(3, 1, "admin", null)).toHaveLength(
 			3,
 		);
+	});
+});
+
+describe("adding days to everyone", () => {
+	it("moves every running period, and only those", async () => {
+		setup.backend.setTrialDays(5);
+		const running = (await signUp("running@example.com")).id;
+		const held = (await signUp("held-days@example.com")).id;
+		await setup.backend.updateUser(held, { suspended: true });
+		const forever = (await signUp("no-end@example.com")).id;
+		await setup.backend.updateUser(forever, { expiresAt: null });
+		setup.backend.setTrialDays(0);
+		const fresh = (await signUp("never@example.com")).id;
+		await setup.backend.createAccount(
+			ADMIN_EMAIL,
+			PASSWORD,
+			setup.clock.at + DAY_MS,
+		);
+		const endOf = (id: string) => setup.backend.user(id)?.expiresAt;
+		const runningEnd = endOf(running) as number;
+		const heldEnd = endOf(held);
+		const freshEnd = endOf(fresh);
+
+		expect(setup.backend.addDaysToActive(7)).toBe(1);
+
+		expect(endOf(running)).toBe(runningEnd + 7 * DAY_MS);
+		expect(endOf(held)).toBe(heldEnd);
+		expect(endOf(forever)).toBeNull();
+		expect(endOf(fresh)).toBe(freshEnd);
+		expect(setup.backend.accessOf(fresh)).toBe("expired");
 	});
 });

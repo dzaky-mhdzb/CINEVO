@@ -819,9 +819,10 @@
 	"player_subtitle_delay": "Décalage des sous-titres : {delay}",
 	"player_subtitle_embedded": "Intégré",
 	"player_subtitle_track": "Piste {number}",
+	"player_subtitle_sub": "{language} {number}",
 	"player_subtitle_tracks": "Pistes",
 	"player_subtitles_empty": "Aucun sous-titre ne correspond",
-	"player_subtitles_search": "Rechercher une langue ou un addon",
+	"player_subtitles_search": "Rechercher une langue",
 	"player_volume_boost": "Amplification du volume",
 	"player_boost_off": "Désactivée",
 	"player_boost_unavailable": "L'hébergeur de cette source n'autorise pas l'amplification du volume.",
@@ -1264,6 +1265,8 @@
 	"admin_users_status_active": "Actif",
 	"admin_users_status_suspended": "Suspendu",
 	"admin_users_status_expired": "Expiré",
+	"admin_users_status_new": "Nouveau",
+	"admin_users_awaiting_voucher": "En attente d'un bon",
 	"admin_users_admin": "Admin",
 	"admin_users_admin_hint": "Les administrateurs ont toujours accès.",
 	"admin_users_no_limit": "Sans limite",
@@ -1303,8 +1306,37 @@
 	"admin_users_unsuspended_toast": "{name} peut de nouveau se connecter",
 	"admin_users_deleted_toast": "{name} supprimé",
 	"admin_users_trial": "Essai pour les nouvelles inscriptions",
-	"admin_users_trial_hint": "Jours d'accès d'un compte créé depuis la page d'inscription. 0 pour aucune limite.",
+	"admin_users_trial_hint": "Jours d'accès d'un compte créé depuis la page d'inscription. 0 pour aucun : il peut se connecter, et regarde une fois un bon utilisé.",
 	"admin_users_trial_saved": "Durée de l'essai enregistrée",
+	"admin_users_bulk_title": "Ajouter des jours à tout le monde",
+	"admin_users_bulk_hint": "Ajoute des jours à chaque client dont l'accès est en cours, à partir de sa date de fin. Les comptes expirés, suspendus ou illimités ne changent pas.",
+	"admin_users_bulk_add": "Ajouter des jours",
+	"admin_users_bulk_confirm": "Ajouter des jours à tout le monde ?",
+	"admin_users_bulk_body": [
+		{
+			"declarations": [
+				"input count",
+				"input duration",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} client avec un accès en cours reçoit {duration} de plus.",
+				"countPlural=other": "{count} clients avec un accès en cours reçoivent {duration} de plus."
+			}
+		}
+	],
+	"admin_users_bulk_done": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Ajouté à {count} client",
+				"countPlural=other": "Ajouté à {count} clients"
+			}
+		}
+	],
+	"admin_users_bulk_none": "Personne n'a d'accès en cours auquel ajouter des jours.",
 	"admin_users_taken": "Un autre compte utilise déjà ce nom d'utilisateur ou cet e-mail.",
 	"admin_users_not_found": "Cet utilisateur n'existe plus.",
 	"admin_users_admin_locked": "Un compte administrateur ne peut être ni suspendu, ni renommé, ni supprimé, ni limité dans le temps.",
@@ -1400,6 +1432,9 @@
 	"access_expired_body": "Votre temps de visionnage est écoulé. Saisissez un bon pour continuer à regarder.",
 	"access_expired_ended": "Terminé le {date}",
 	"access_expired_help": "Pas de bon ? Demandez-en un à l'administrateur.",
+	"access_new_title": "Activez votre compte",
+	"access_new_body": "Votre compte est prêt. Saisissez un bon pour commencer à regarder.",
+	"access_new_status": "Pas encore actif",
 	"access_expired_account": "Aller à mon compte",
 	"admin_login_title": "Connexion administrateur",
 	"admin_login_description": "Connectez-vous avec un compte administrateur du serveur. Cette session est distincte de votre compte CINEVO sur le site.",

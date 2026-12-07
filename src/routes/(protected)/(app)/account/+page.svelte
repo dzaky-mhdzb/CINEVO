@@ -79,7 +79,7 @@
     </div>
   </div>
   {#if data.access}
-    <AccessCard expiresAt={data.access.expiresAt} />
+    <AccessCard expiresAt={data.access.expiresAt} neverActive={data.access.neverActive} />
   {/if}
   <NavGroup rows={placeRows} />
   <NavGroup

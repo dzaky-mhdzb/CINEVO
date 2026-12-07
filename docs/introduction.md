@@ -25,11 +25,12 @@ Install only addons you have the right to use where you live.
 ## What you get
 
 **Accounts and access.** Viewers sign up with a username or an email. A new
-account gets a trial (three days unless the admin changes it); after that,
-access runs on **vouchers**: codes the admin generates, worth a number of days,
-that a viewer redeems from their account. An account whose access ran out can
-still sign in, but sees a "your access has ended" screen with a voucher box
-instead of anything to watch. See [The admin page](admin).
+account starts with no access, so making accounts earns no free time (the admin
+can set a trial instead); access runs on **vouchers**: codes the admin
+generates, worth a number of days, that a viewer redeems from their account. An
+account whose access ran out can still sign in, but sees a "your access has
+ended" screen with a voucher box instead of anything to watch. See
+[The admin page](admin).
 
 **Addons the admin picks.** Default addons are pinned for every profile: always
 on, listed first, impossible to remove. Viewers don't have to find or configure

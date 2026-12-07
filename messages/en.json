@@ -819,9 +819,10 @@
 	"player_subtitle_delay": "Subtitle delay: {delay}",
 	"player_subtitle_embedded": "Embedded",
 	"player_subtitle_track": "Track {number}",
+	"player_subtitle_sub": "{language} {number}",
 	"player_subtitle_tracks": "Tracks",
 	"player_subtitles_empty": "No subtitles match",
-	"player_subtitles_search": "Search languages or addons",
+	"player_subtitles_search": "Search languages",
 	"player_volume_boost": "Volume boost",
 	"player_boost_off": "Off",
 	"player_boost_unavailable": "This source's host doesn't allow volume boost.",
@@ -1264,6 +1265,8 @@
 	"admin_users_status_active": "Active",
 	"admin_users_status_suspended": "Suspended",
 	"admin_users_status_expired": "Expired",
+	"admin_users_status_new": "New",
+	"admin_users_awaiting_voucher": "Waiting for a voucher",
 	"admin_users_admin": "Admin",
 	"admin_users_admin_hint": "Admins always have access.",
 	"admin_users_no_limit": "No limit",
@@ -1303,8 +1306,37 @@
 	"admin_users_unsuspended_toast": "{name} can sign in again",
 	"admin_users_deleted_toast": "{name} deleted",
 	"admin_users_trial": "Trial for new sign-ups",
-	"admin_users_trial_hint": "Days of access an account made on the sign-up page starts with. 0 for no limit.",
+	"admin_users_trial_hint": "Days of access an account made on the sign-up page starts with. 0 for none: it can sign in, and watches once it redeems a voucher.",
 	"admin_users_trial_saved": "Trial length saved",
+	"admin_users_bulk_title": "Add days to everyone",
+	"admin_users_bulk_hint": "Adds days to every customer whose access is running, from their current end date. Expired, suspended and unlimited accounts stay as they are.",
+	"admin_users_bulk_add": "Add days",
+	"admin_users_bulk_confirm": "Add days to everyone?",
+	"admin_users_bulk_body": [
+		{
+			"declarations": [
+				"input count",
+				"input duration",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} customer with running access gets {duration} more.",
+				"countPlural=other": "{count} customers with running access get {duration} more."
+			}
+		}
+	],
+	"admin_users_bulk_done": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Added to {count} customer",
+				"countPlural=other": "Added to {count} customers"
+			}
+		}
+	],
+	"admin_users_bulk_none": "Nobody has running access to add days to.",
 	"admin_users_taken": "Another account already uses that username or email.",
 	"admin_users_not_found": "That user doesn't exist anymore.",
 	"admin_users_admin_locked": "An admin account can't be suspended, renamed, deleted or given an access period.",
@@ -1400,6 +1432,9 @@
 	"access_expired_body": "Your watch time is up. Enter a voucher to keep watching.",
 	"access_expired_ended": "Ended {date}",
 	"access_expired_help": "No voucher? Ask the admin for one.",
+	"access_new_title": "Activate your account",
+	"access_new_body": "Your account is ready. Enter a voucher to start watching.",
+	"access_new_status": "Not active yet",
 	"access_expired_account": "Go to your account",
 	"admin_login_title": "Admin sign in",
 	"admin_login_description": "Sign in with a server admin account. This is separate from your CINEVO account on the site.",

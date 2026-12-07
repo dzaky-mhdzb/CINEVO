@@ -5,7 +5,10 @@
 	import VoucherForm from "./voucher-form.svelte";
 
 	/** An account on the built-in backend: its access period, null for no end. */
-	let { expiresAt }: { expiresAt: number | null } = $props();
+	let {
+		expiresAt,
+		neverActive = false,
+	}: { expiresAt: number | null; neverActive?: boolean } = $props();
 
 	const DAY_MS = 86_400_000;
 	const daysLeft = $derived(
@@ -49,6 +52,9 @@
       {#if daysLeft === null}
         <span class="text-lg font-semibold">{m.settings_access_unlimited()}</span>
         <span class="text-sm text-muted-foreground">{m.settings_access_unlimited_hint()}</span>
+      {:else if neverActive}
+        <span class="text-lg font-semibold">{m.access_new_status()}</span>
+        <span class="text-sm text-muted-foreground">{m.access_new_body()}</span>
       {:else}
         <span class="text-lg font-semibold tabular-nums">
           {m.settings_access_days_left({ count: daysLeft })}

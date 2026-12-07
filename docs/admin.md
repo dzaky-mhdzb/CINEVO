@@ -63,8 +63,17 @@ An admin account always has access: it can't be suspended, renamed, deleted or
 given an access period.
 
 **Trial for new sign-ups** is the access an account made on the sign-up page
-starts with: 3 days unless you change it, `0` for no limit. Accounts you add
+starts with: none (`0`) unless you change it. With no trial, making accounts
+earns nobody free time: a new account signs in, sees "Activate your account"
+with a voucher box, and watches once it redeems one. To let someone try first,
+generate a short voucher (a day, say) and hand it to them. Accounts you add
 yourself get the period you set.
+
+**Add days to everyone** moves every running access period the same number of
+days later, from each account's own end date: compensation for downtime, or a
+gift. It leaves expired, suspended and unlimited accounts alone, and admins: an
+expired account (one that never redeemed a voucher included) gets nothing it
+didn't pay for. The confirmation says how many accounts it reaches.
 
 ### Access
 

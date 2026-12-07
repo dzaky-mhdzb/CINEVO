@@ -819,9 +819,10 @@
 	"player_subtitle_delay": "Untertitelverzögerung: {delay}",
 	"player_subtitle_embedded": "Eingebettet",
 	"player_subtitle_track": "Spur {number}",
+	"player_subtitle_sub": "{language} {number}",
 	"player_subtitle_tracks": "Spuren",
 	"player_subtitles_empty": "Keine passenden Untertitel",
-	"player_subtitles_search": "Sprachen oder Addons suchen",
+	"player_subtitles_search": "Sprachen suchen",
 	"player_volume_boost": "Lautstärke-Boost",
 	"player_boost_off": "Aus",
 	"player_boost_unavailable": "Der Host dieser Quelle erlaubt keinen Lautstärke-Boost.",
@@ -1264,6 +1265,8 @@
 	"admin_users_status_active": "Aktiv",
 	"admin_users_status_suspended": "Gesperrt",
 	"admin_users_status_expired": "Abgelaufen",
+	"admin_users_status_new": "Neu",
+	"admin_users_awaiting_voucher": "Wartet auf einen Gutschein",
 	"admin_users_admin": "Admin",
 	"admin_users_admin_hint": "Admins haben immer Zugriff.",
 	"admin_users_no_limit": "Unbegrenzt",
@@ -1303,8 +1306,37 @@
 	"admin_users_unsuspended_toast": "{name} kann sich wieder anmelden",
 	"admin_users_deleted_toast": "{name} gelöscht",
 	"admin_users_trial": "Testzeitraum für neue Registrierungen",
-	"admin_users_trial_hint": "Tage Zugriff, mit denen ein über die Registrierungsseite angelegtes Konto startet. 0 für unbegrenzt.",
+	"admin_users_trial_hint": "Tage Zugriff, mit denen ein über die Registrierungsseite angelegtes Konto startet. 0 für keine: Es kann sich anmelden und schaut, sobald es einen Gutschein einlöst.",
 	"admin_users_trial_saved": "Testzeitraum gespeichert",
+	"admin_users_bulk_title": "Allen Tage hinzufügen",
+	"admin_users_bulk_hint": "Fügt jedem Kunden mit laufendem Zugriff Tage hinzu, ab seinem aktuellen Enddatum. Abgelaufene, gesperrte und unbegrenzte Konten bleiben, wie sie sind.",
+	"admin_users_bulk_add": "Tage hinzufügen",
+	"admin_users_bulk_confirm": "Allen Tage hinzufügen?",
+	"admin_users_bulk_body": [
+		{
+			"declarations": [
+				"input count",
+				"input duration",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} Kunde mit laufendem Zugriff bekommt {duration} mehr.",
+				"countPlural=other": "{count} Kunden mit laufendem Zugriff bekommen {duration} mehr."
+			}
+		}
+	],
+	"admin_users_bulk_done": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Bei {count} Kunden hinzugefügt",
+				"countPlural=other": "Bei {count} Kunden hinzugefügt"
+			}
+		}
+	],
+	"admin_users_bulk_none": "Niemand hat laufenden Zugriff, dem Tage hinzugefügt werden könnten.",
 	"admin_users_taken": "Ein anderes Konto nutzt diesen Nutzernamen oder diese E-Mail bereits.",
 	"admin_users_not_found": "Diesen Nutzer gibt es nicht mehr.",
 	"admin_users_admin_locked": "Ein Admin-Konto kann nicht gesperrt, umbenannt, gelöscht oder zeitlich begrenzt werden.",
@@ -1400,6 +1432,9 @@
 	"access_expired_body": "Deine Zeit ist um. Löse einen Gutschein ein, um weiterzuschauen.",
 	"access_expired_ended": "Endete am {date}",
 	"access_expired_help": "Kein Gutschein? Frag den Admin danach.",
+	"access_new_title": "Aktiviere dein Konto",
+	"access_new_body": "Dein Konto ist bereit. Gib einen Gutschein ein, um loszulegen.",
+	"access_new_status": "Noch nicht aktiv",
 	"access_expired_account": "Zu meinem Konto",
 	"admin_login_title": "Admin-Anmeldung",
 	"admin_login_description": "Melde dich mit einem Server-Admin-Konto an. Diese Sitzung ist von deinem CINEVO-Konto auf der Website getrennt.",

@@ -2,6 +2,7 @@
 	import CaptionsIcon from "@lucide/svelte/icons/captions";
 	import CaptionsOffIcon from "@lucide/svelte/icons/captions-off";
 	import CheckIcon from "@lucide/svelte/icons/check";
+	import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
 	import LoaderIcon from "@lucide/svelte/icons/loader-circle";
 	import SearchIcon from "@lucide/svelte/icons/search";
 	import { Command, Popover } from "bits-ui";
@@ -67,22 +68,45 @@
 	const groups = $derived(
 		groupSubtitles(options, preferredLanguage, getLocale()),
 	);
+	/** The group holding the active track, and the track's number in it. */
+	const active = $derived.by(() => {
+		for (const group of groups) {
+			const index = group.options.findIndex(
+				(option) => option.key === activeCaption,
+			);
+			if (index !== -1) {
+				return { group: group.name, number: index + 1 };
+			}
+		}
+		return null;
+	});
 	const activeName = $derived(
-		options.find((option) => option.key === activeCaption)?.name ??
-			activeCaption,
+		active
+			? m.player_subtitle_sub({ language: active.group, number: active.number })
+			: activeCaption,
 	);
+	const groupValue = (name: string) => `group:${name}`;
 	let view = $state<"tracks" | "style">("tracks");
 	let search = $state("");
-	// The highlighted row : the active track when the panel opens.
+	// Languages first: one opens at a time, on a click, to show its tracks.
+	let expanded = $state<string | null>(null);
+	const searching = $derived(search.trim() !== "");
+	// The highlighted row : the active track's language when the panel opens.
 	let highlighted = $state(OFF);
 
 	$effect(() => {
 		if (open) {
 			view = "tracks";
 			search = "";
-			highlighted = activeCaption ?? OFF;
+			expanded = null;
+			highlighted = active ? groupValue(active.group) : OFF;
 		}
 	});
+
+	function toggle(name: string) {
+		expanded = expanded === name ? null : name;
+		highlighted = groupValue(name);
+	}
 
 	// Focus the search box with a mouse or keyboard; on a touch screen that
 	// would throw the keyboard up over the list before anyone asked to type.
@@ -263,32 +287,60 @@
                 </Command.Item>
 
                 {#each groups as group (group.name)}
-                  <Command.Group value={group.name} class="mt-2">
-                    <Command.GroupHeading
-                      class="sticky top-0 z-10 flex items-center justify-between rounded-lg bg-black/50 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-white/50 uppercase backdrop-blur"
-                    >
-                      {group.name}
-                      <span class="tabular-nums">{group.options.length}</span>
-                    </Command.GroupHeading>
-                    <Command.GroupItems>
-                      {#each group.options as option, index (option.key)}
+                  {@const open = searching || expanded === group.name}
+                  {@const current = active?.group === group.name ? active : null}
+                  <Command.Item
+                    value={groupValue(group.name)}
+                    keywords={[group.name, group.options[0]?.lang ?? ""]}
+                    onSelect={() => toggle(group.name)}
+                    aria-expanded={open}
+                    aria-label={current
+                      ? `${group.name}, ${m.player_subtitle_sub({ language: group.name, number: current.number })}`
+                      : group.name}
+                    class="mt-1 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm data-selected:bg-white/10"
+                  >
+                    <ChevronRightIcon
+                      class={cn(
+                        "size-4 shrink-0 text-white/50 transition-transform",
+                        open && "rotate-90",
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span class="flex min-w-0 flex-1 flex-col">
+                      <span class="truncate font-medium">{group.name}</span>
+                      {#if current}
+                        <span class="text-xs text-primary">
+                          {m.player_subtitle_sub({
+                            language: group.name,
+                            number: current.number,
+                          })}
+                        </span>
+                      {/if}
+                    </span>
+                    <span class="text-xs tabular-nums text-white/40">
+                      {group.options.length}
+                    </span>
+                  </Command.Item>
+                  {#if open}
+                    {#each group.options as option, index (option.key)}
                         {@const active = activeCaption === option.key}
                         <Command.Item
                           value={option.key}
                           keywords={[
                             group.name,
                             option.lang,
-                            option.addonName ?? "",
                             option.sdh ? "SDH" : "",
                           ]}
                           onSelect={() => choose(option.key)}
-                          class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-1.5 text-sm data-selected:bg-white/10"
+                          class="ml-7 flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-3 py-1 text-sm data-selected:bg-white/10"
                         >
                           <span class="flex min-w-0 flex-1 flex-col">
                             <span class="flex items-center gap-1.5">
                               <span class="truncate">
-                                {option.addonName ??
-                                  m.player_subtitle_track({ number: index + 1 })}
+                                {m.player_subtitle_sub({
+                                  language: group.name,
+                                  number: index + 1,
+                                })}
                               </span>
                               {#if option.embedded}
                                 <span
@@ -315,20 +367,14 @@
                                 />
                               {/if}
                             </span>
-                            {#if option.addonName && group.options.length > 1}
-                              <span class="text-xs text-white/40">
-                                {m.player_subtitle_track({ number: index + 1 })}
-                              </span>
-                            {/if}
                           </span>
                           {#if active}
                             <CheckIcon class="size-4 shrink-0 text-primary" />
                             <span class="sr-only">{m.player_subtitle_current()}</span>
                           {/if}
                         </Command.Item>
-                      {/each}
-                    </Command.GroupItems>
-                  </Command.Group>
+                    {/each}
+                  {/if}
                 {/each}
               </Command.Viewport>
             </Command.List>
