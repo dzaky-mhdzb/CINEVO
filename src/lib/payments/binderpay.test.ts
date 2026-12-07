@@ -1,12 +1,14 @@
 import { createHash, createVerify } from "node:crypto";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	binderPayClockShift,
 	createPaymentLink,
 	type Fetch,
 	generateMerchantKeys,
 	jakartaTimestamp,
 	paymentLinkStatus,
 	publicKeyOf,
+	resetBinderPayClockShift,
 	signedHeaders,
 	stringToSign,
 	webhookReference,
@@ -18,6 +20,10 @@ const config = {
 	privateKey: keys.privateKey,
 	production: false,
 };
+
+beforeEach(() => {
+	resetBinderPayClockShift();
+});
 
 function answer(status: number, body: unknown): Response {
 	return new Response(JSON.stringify(body), { status });
@@ -97,6 +103,74 @@ describe("payment links", () => {
 			customer: { email: "buyer@example.com" },
 			callback_url: "https://cinevo.my.id/api/payments/binderpay",
 		});
+	});
+
+	it("finds and keeps the shift a slow gateway clock needs", async () => {
+		// The sandbox's clock ran six minutes slow, with a five-minute window.
+		const gatewayNow = () => Date.now() - 6 * 60_000;
+		const stamps: string[] = [];
+		const fetchFn = vi.fn<Fetch>(async (_url, init) => {
+			const stamp = (init.headers as Record<string, string>)[
+				"x-timestamp"
+			] as string;
+			stamps.push(stamp);
+			if (Math.abs(new Date(stamp).getTime() - gatewayNow()) > 5 * 60_000) {
+				return answer(401, {
+					responseCode: "4016000",
+					responseMessage: "Timestamp expired",
+				});
+			}
+			return answer(200, {
+				responseCode: "2006000",
+				data: { link_id: "PL-7", payment_url: "https://binderpay.id/pay/PL-7" },
+			});
+		});
+		const input = {
+			orderId: "CNV-7",
+			title: "x",
+			amount: 2000,
+			email: "a@b.c",
+			redirectUrl: "https://x/",
+			callbackUrl: "https://x/",
+			expiryMinutes: 60,
+		};
+
+		await expect(createPaymentLink(config, fetchFn, input)).resolves.toEqual({
+			linkId: "PL-7",
+			paymentUrl: "https://binderpay.id/pay/PL-7",
+		});
+		expect(fetchFn).toHaveBeenCalledTimes(2);
+		expect(binderPayClockShift()).toBe(-4 * 60_000);
+		// Every try is still Jakarta time to the second.
+		for (const stamp of stamps) {
+			expect(stamp).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+07:00$/);
+		}
+
+		// The next call goes straight to the shift that worked.
+		await createPaymentLink(config, fetchFn, input);
+		expect(fetchFn).toHaveBeenCalledTimes(3);
+	});
+
+	it("gives up on a timestamp no shift fixes", async () => {
+		const fetchFn = vi.fn<Fetch>(async () =>
+			answer(401, {
+				responseCode: "4016000",
+				responseMessage: "Timestamp expired",
+			}),
+		);
+		await expect(
+			createPaymentLink(config, fetchFn, {
+				orderId: "CNV-8",
+				title: "x",
+				amount: 2000,
+				email: "a@b.c",
+				redirectUrl: "https://x/",
+				callbackUrl: "https://x/",
+				expiryMinutes: 60,
+			}),
+		).rejects.toMatchObject({ status: 401, code: "4016000" });
+		expect(fetchFn).toHaveBeenCalledTimes(7);
+		expect(binderPayClockShift()).toBe(0);
 	});
 
 	it("throws on a refusal, with the gateway's code", async () => {

@@ -138,6 +138,12 @@ back from BinderPay, so a late webhook doesn't keep them waiting. Days count
 from the later of now and the current end date, like a voucher. Checkouts are
 rate-limited to 10 per 15 minutes per account.
 
+BinderPay only accepts a request stamped within about five minutes of its own
+clock, and that clock can be off (the sandbox's ran six minutes slow, which
+showed up as "Timestamp expired"). CINEVO then retries with the timestamp
+shifted a few minutes either way and keeps the shift that worked, so a payment
+still goes through.
+
 ## Maintenance mode
 
 The **Maintenance mode** switch at the top of the dashboard closes the site to

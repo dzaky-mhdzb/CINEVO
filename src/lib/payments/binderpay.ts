@@ -108,22 +108,77 @@ interface ApiRequest {
 	emptyBody?: string;
 }
 
+/**
+ * BinderPay accepts an `X-TIMESTAMP` within about five minutes of its own
+ * clock, and that clock can be off (the sandbox's ran six minutes slow): a
+ * correct "now" then reads as its future and is refused as expired. Such a
+ * refusal is retried with the timestamp shifted by these steps (four minutes
+ * apart, so one lands inside a ten-minute window), and the shift that works
+ * is kept for the process.
+ */
+const CLOCK_SHIFTS_MS = [0, -4, -8, -12, 4, 8, 12].map((m) => m * 60_000);
+let clockShiftMs = 0;
+
+/** The clock shift BinderPay's last accepted request needed, in ms (0 when its clock agrees). */
+export function binderPayClockShift(): number {
+	return clockShiftMs;
+}
+
+/** Test hook: forget the learned shift. */
+export function resetBinderPayClockShift(): void {
+	clockShiftMs = 0;
+}
+
+function timestampRefused(status: number, answer: SnapAnswer): boolean {
+	const message = answer.responseMessage ?? "";
+	return (
+		status === 401 && /timestamp/i.test(message) && /expired/i.test(message)
+	);
+}
+
 async function call(
 	config: BinderPayConfig,
 	fetchFn: Fetch,
 	{ method, path, payload, emptyBody = "" }: ApiRequest,
 ): Promise<Record<string, unknown>> {
 	const body = payload === null ? emptyBody : JSON.stringify(payload);
-	const response = await fetchFn(
-		`${config.production ? BINDERPAY_BASE.production : BINDERPAY_BASE.sandbox}${path}`,
-		{
-			method,
-			headers: signedHeaders(config, { method, path, body }),
-			body: payload === null ? undefined : body,
-			signal: AbortSignal.timeout(15_000),
-		},
-	);
-	const answer = (await response.json().catch(() => ({}))) as SnapAnswer;
+	const send = async (shiftMs: number) => {
+		const response = await fetchFn(
+			`${config.production ? BINDERPAY_BASE.production : BINDERPAY_BASE.sandbox}${path}`,
+			{
+				method,
+				headers: signedHeaders(
+					config,
+					{ method, path, body },
+					new Date(Date.now() + shiftMs),
+				),
+				body: payload === null ? undefined : body,
+				signal: AbortSignal.timeout(15_000),
+			},
+		);
+		const answer = (await response.json().catch(() => ({}))) as SnapAnswer;
+		return { response, answer };
+	};
+
+	// The learned shift first, then the others: a refused timestamp created
+	// nothing on BinderPay's side, so trying again is safe.
+	const shifts = [
+		clockShiftMs,
+		...CLOCK_SHIFTS_MS.filter((shift) => shift !== clockShiftMs),
+	];
+	let result = await send(shifts[0] ?? 0);
+	for (const shift of shifts.slice(1)) {
+		if (!timestampRefused(result.response.status, result.answer)) {
+			break;
+		}
+		// biome-ignore lint/performance/noAwaitInLoops: each try depends on the last answer
+		result = await send(shift);
+		if (!timestampRefused(result.response.status, result.answer)) {
+			clockShiftMs = shift;
+		}
+	}
+
+	const { response, answer } = result;
 	if (!(response.ok && answer.data && typeof answer.data === "object")) {
 		throw new BinderPayError(
 			answer.responseMessage ?? `HTTP ${response.status}`,
