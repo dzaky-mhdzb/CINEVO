@@ -1,7 +1,59 @@
+diff --git a/src/assets.js b/src/assets.js
+index e9a118841e841b763e28f534306220643f4e702e..a71b081eec292dabf57262b6766084c834b0bd81 100644
+--- a/src/assets.js
++++ b/src/assets.js	
+@@ -96,10 +96,11 @@ function negotiate(accept, br, gz) {
+  * (Bun copies them into each response).
+  * @param {string} file
+  * @param {AssetMeta} meta
+- * @param {boolean} [immutable]
++ * @param {string} [cache_control]
+  * @returns {{ serve: Serve, native?: Response }}
+  */
+-function file_entry(file, meta, immutable = false) {
++function file_entry(file, meta, cache_control) {
++	const immutable = cache_control === IMMUTABLE;
+ 	const source = Bun.file(file);
+ 	const compressed = Boolean(meta.br || meta.gz);
+ 
+@@ -108,7 +109,7 @@ function file_entry(file, meta, immutable = false) {
+ 		'content-type': source.type,
+ 		'last-modified': new Date(meta.mtime).toUTCString()
+ 	};
+-	if (immutable) base_headers['cache-control'] = 'public,max-age=31536000,immutable';
++	if (cache_control) base_headers['cache-control'] = cache_control;
+ 	if (compressed) base_headers['vary'] = 'accept-encoding';
+ 
+ 	/** @param {'br' | 'gz'} [encoding] */
+@@ -186,6 +187,13 @@ function redirect_to_canonical(request) {
+ 	return new Response(null, { status: 308, headers: { location: location + search } });
+ }
+ 
++const IMMUTABLE = 'public,max-age=31536000,immutable';
++
++// Files that name the current build: a CDN or browser keeping an old copy (with no
++// cache-control, Cloudflare keeps a script for hours) holds the old service worker
++// in place, and with it the old precache, long after a deploy.
++const always_revalidate = new Set(['service-worker.js', `${app_dir}/version.json`]);
++
+ for (const [kind, url, filename, meta] of assets) {
+ 	if (kind === 'prerendered_page') {
+ 		// url already contains base, with reserved characters kept percent-encoded
+@@ -208,6 +216,10 @@ for (const [kind, url, filename, meta] of assets) {
+ 		resolve_file('client', filename),
+ 		meta,
+ 		url.startsWith(`${app_dir}/immutable/`)
++			? IMMUTABLE
++			: always_revalidate.has(url)
++				? 'no-cache'
++				: undefined
+ 	);
+ 	add(pathname, entry);
+ 
 diff --git a/src/handler.js b/src/handler.js
-index 2814a73848b589cb0922b84d8d5ebd4240e050c9..4d6788db196557c2ec775a0bee40178118cf397e 100644
+index 2814a73848b589cb0922b84d8d5ebd4240e050c9..185dc5cdafcc37148e2584e41ab9101418ff7094 100644
 --- a/src/handler.js
-+++ b/src/handler.js
++++ b/src/handler.js	
 @@ -78,16 +78,6 @@ function normalize_request(request, url) {
   * @returns {string}
   */
