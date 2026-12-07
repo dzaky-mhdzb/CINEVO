@@ -1,0 +1,44 @@
+<script lang="ts">
+	import HourglassIcon from "@lucide/svelte/icons/hourglass";
+	import { getLocale, m } from "#lib/i18n/index.js";
+	import { resolve } from "$app/paths";
+	import VoucherForm from "./voucher-form.svelte";
+
+	/** Shown in place of anything to watch once the access period has run out. */
+	let { expiresAt }: { expiresAt: number | null } = $props();
+
+	const ended = $derived(
+		expiresAt === null
+			? null
+			: new Intl.DateTimeFormat(getLocale(), { dateStyle: "long" }).format(
+					expiresAt,
+				),
+	);
+</script>
+
+<section
+  aria-labelledby="expired-title"
+  class="mx-auto my-8 flex w-full max-w-lg flex-col items-center gap-6 rounded-3xl border border-foreground/10 bg-card/70 p-6 text-center shadow-xl backdrop-blur sm:my-16 sm:p-10"
+>
+  <span class="grid size-16 place-items-center rounded-2xl bg-primary/15 text-primary">
+    <HourglassIcon class="size-8" aria-hidden="true" />
+  </span>
+  <div class="flex flex-col gap-2">
+    <h1 id="expired-title" class="text-2xl font-bold tracking-tight sm:text-3xl">
+      {m.access_expired_title()}
+    </h1>
+    <p class="text-muted-foreground">{m.access_expired_body()}</p>
+    {#if ended}
+      <p class="text-xs text-muted-foreground">{m.access_expired_ended({ date: ended })}</p>
+    {/if}
+  </div>
+  <div class="w-full text-left">
+    <VoucherForm id="expired-voucher" />
+  </div>
+  <div class="flex flex-col items-center gap-2 text-sm text-muted-foreground">
+    <span>{m.access_expired_help()}</span>
+    <a href={resolve("account")} class="font-medium text-primary underline-offset-4 hover:underline">
+      {m.access_expired_account()}
+    </a>
+  </div>
+</section>

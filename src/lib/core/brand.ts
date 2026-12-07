@@ -1,0 +1,34 @@
+/**
+ * The instance's own brand: what the app calls itself everywhere a person
+ * reads it. Code that talks to the backend still says "nuvio" (the protocol
+ * it speaks); nothing user-visible does.
+ */
+
+/** Shown in the browser tab, the footer and the install prompt. */
+export const APP_NAME = "CINEVO";
+
+/** Lowercase identifier for user agents and similar machine-read places. */
+export const APP_SLUG = "cinevo";
+
+/**
+ * Where this build's source lives. The AGPL requires offering it to everyone
+ * who uses the app over a network, so point it at your fork.
+ */
+export const SOURCE_URL = "https://github.com/zedensix/nuvio-web";
+
+/**
+ * Accounts are keyed by email, but a sign-in may give a bare username
+ * (`admin`): it stands for `<username>@<LOCAL_EMAIL_DOMAIN>`. `.local` is
+ * reserved for local networks, so no real mailbox can collide with it.
+ */
+export const LOCAL_EMAIL_DOMAIN = `${APP_SLUG}.local`;
+
+const USERNAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+
+/** A username becomes its local email; anything else (an email, junk) is returned trimmed, for the email check to judge. */
+export function toLoginEmail(identifier: string): string {
+	const trimmed = identifier.trim();
+	return USERNAME.test(trimmed)
+		? `${trimmed.toLowerCase()}@${LOCAL_EMAIL_DOMAIN}`
+		: trimmed;
+}

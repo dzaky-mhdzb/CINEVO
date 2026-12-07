@@ -1,0 +1,4 @@
+# Nuvio's publishable key: public by design (every browser receives it), not a secret.
+e2e/auth.ts:generic-api-key:5
+src/lib/nuvio/client.ts:generic-api-key:48
+src/lib/nuvio/nuvio-public-api.snapshot.md:generic-api-key:94
