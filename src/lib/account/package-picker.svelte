@@ -42,7 +42,7 @@
 	}
 </script>
 
-<section aria-labelledby="packages-title" class="flex flex-col gap-3">
+<section id="packages" aria-labelledby="packages-title" class="flex scroll-mt-24 flex-col gap-3">
   <h2 id="packages-title" class="text-sm font-medium">{m.payments_title()}</h2>
   <ul class="grid gap-3 sm:grid-cols-3">
     {#each packages as pkg (pkg.id)}

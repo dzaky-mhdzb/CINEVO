@@ -2,6 +2,7 @@
 	import BookmarkIcon from "@lucide/svelte/icons/bookmark";
 	import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 	import CircleUserIcon from "@lucide/svelte/icons/circle-user";
+	import CreditCardIcon from "@lucide/svelte/icons/credit-card";
 	import DownloadIcon from "@lucide/svelte/icons/download";
 	import HouseIcon from "@lucide/svelte/icons/house";
 	import LayersIcon from "@lucide/svelte/icons/layers";
@@ -24,9 +25,6 @@
 	import PullToRefresh from "#lib/components/chrome/pull-to-refresh.svelte";
 	import AuroraBackground from "#lib/components/layout/aurora-background.svelte";
 	import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
-	import { Separator } from "#lib/components/ui/separator/index.js";
-	import { APP_NAME, SOURCE_URL } from "#lib/core/brand.js";
-	import { getVersion } from "#lib/core/version.js";
 	import { downloads } from "#lib/downloads/manager.svelte.js";
 	import { m } from "#lib/i18n/index.js";
 	import { insideDesktopApp } from "#lib/player/desktop-mpv.js";
@@ -426,6 +424,15 @@
                                     >
                                 {/snippet}
                             </DropdownMenu.Item>
+                            {#if data.packages.length > 0}
+                                <DropdownMenu.Item>
+                                    {#snippet child({ props })}
+                                        <a href="{resolve('account')}#packages" {...props}
+                                            ><CreditCardIcon />{m.payments_title()}</a
+                                        >
+                                    {/snippet}
+                                </DropdownMenu.Item>
+                            {/if}
                             <DropdownMenu.Item>
                                 {#snippet child({ props })}
                                     <a href={resolve("downloads")} {...props}
@@ -495,31 +502,6 @@
             {/if}
         </div>
 
-        <footer
-            class={cn(
-                "mt-16 hidden flex-col items-center gap-2 pt-6 text-center text-xs text-muted-foreground md:flex",
-                immersive && "md:hidden",
-            )}
-        >
-            <Separator class="mb-4 bg-border/60" />
-            <span class="font-medium text-foreground/70"
-                >{APP_NAME} <span class="font-normal tabular-nums">v{getVersion()}</span></span
-            >
-            <span>{m.shell_footer_tagline()}</span>
-            <div class="flex items-center gap-4">
-                <a
-                    href={SOURCE_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="transition hover:text-foreground">{m.shell_source_code()}</a
-                >
-
-                <a
-                    href={resolve("settings/appearance")}
-                    class="transition hover:text-foreground">{m.shell_appearance()}</a
-                >
-            </div>
-        </footer>
     </main>
 
     {#if !immersive}
