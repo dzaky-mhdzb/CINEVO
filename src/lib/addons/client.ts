@@ -35,6 +35,73 @@ function cacheTtl(response: Response, fallbackMs: number): number {
 		: Math.min(Number(maxAge) * 1000, MAX_CACHE_TTL_MS);
 }
 
+/**
+ * An aggregator such as AIOStreams answers a failure with a 200 and an entry
+ * standing in for it (`[❌] AIOStreams - Error`, "Rate Limit Exceeded")
+ * instead of an error status. Those stand-ins share this id prefix.
+ */
+const ERROR_ENTRY_PREFIX = "aiostreamserror.";
+/** Tries of one request the addon turned away for its rate limit. */
+const RATE_LIMIT_TRIES = 3;
+/** The wait before trying again, when the addon names none; and the cap. */
+const RATE_LIMIT_WAIT_MS = 2000;
+const MAX_RATE_LIMIT_WAIT_MS = 5000;
+
+const isErrorEntry = (entry: unknown): boolean =>
+	typeof (entry as { id?: unknown } | null)?.id === "string" &&
+	(entry as { id: string }).id.startsWith(ERROR_ENTRY_PREFIX);
+
+/**
+ * `data` without the error entries an aggregator mixes into a catalog, and
+ * what the addon said went wrong when that was all it answered (a catalog of
+ * nothing but error entries, or an error entry for a meta). Nothing it answers
+ * that way is a title to show or an answer to keep.
+ */
+export function withoutErrorEntries(
+	resource: AddonResourceName,
+	data: unknown,
+): { data: unknown; error: string | null } {
+	const describe = (entry: unknown) => {
+		const { description, name } = entry as {
+			description?: unknown;
+			name?: unknown;
+		};
+		return String(description ?? name ?? "error");
+	};
+	if (resource === "meta") {
+		const meta = (data as { meta?: unknown } | null)?.meta;
+		return isErrorEntry(meta)
+			? { data, error: describe(meta) }
+			: { data, error: null };
+	}
+	const metas = (data as { metas?: unknown } | null)?.metas;
+	if (resource !== "catalog" || !Array.isArray(metas)) {
+		return { data, error: null };
+	}
+	const kept = metas.filter((entry) => !isErrorEntry(entry));
+	if (kept.length === metas.length) {
+		return { data, error: null };
+	}
+	if (kept.length === 0) {
+		return { data, error: describe(metas[0]) };
+	}
+	return { data: { ...(data as object), metas: kept }, error: null };
+}
+
+/** How long the addon asked to be left alone, within reason. */
+function rateLimitWait(response: Response): number {
+	const header =
+		response.headers.get("ratelimit-reset") ??
+		response.headers.get("retry-after");
+	const seconds = Number(header);
+	return header !== null && Number.isFinite(seconds) && seconds >= 0
+		? Math.min(Math.max(seconds * 1000, 250), MAX_RATE_LIMIT_WAIT_MS)
+		: RATE_LIMIT_WAIT_MS;
+}
+
+const sleep = (ms: number) =>
+	new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 import {
 	type AddonRegistry,
 	type CatalogRef,
@@ -316,21 +383,30 @@ export interface AddonClientOptions {
 	logger?: Pick<Logger, "warn">;
 	/** Where addon answers are kept between requests; none, nothing is. */
 	cache?: Cache;
+	/** Waits out an addon's rate limit; tests pass one that doesn't. */
+	wait?: (ms: number) => Promise<void>;
 }
 
 export class AddonClient {
 	private readonly timeoutMs: number;
 	private readonly logger?: Pick<Logger, "warn">;
 	private readonly cache?: Cache;
+	private readonly wait: (ms: number) => Promise<void>;
 
 	constructor(
 		private readonly registry: AddonRegistry,
 		private readonly fetchImpl: typeof fetch,
-		{ timeoutMs = 15_000, logger, cache }: AddonClientOptions = {},
+		{
+			timeoutMs = 15_000,
+			logger,
+			cache,
+			wait = sleep,
+		}: AddonClientOptions = {},
 	) {
 		this.timeoutMs = timeoutMs;
 		this.logger = logger;
 		this.cache = cache;
+		this.wait = wait;
 	}
 
 	async getCatalog(
@@ -547,8 +623,28 @@ export class AddonClient {
 			headers["cache-control"] = "no-cache";
 			headers.pragma = "no-cache";
 		}
+		const { response, data } = await this.fetchAnswer(url.href, ref, headers);
+		const keepFor = cache ? cacheTtl(response, ttl ?? 0) : 0;
+		if (cache && keepFor > 0) {
+			await cache.set(key, data, keepFor);
+		}
+		return data;
+	}
+
+	/**
+	 * One addon answer, with an aggregator's error entries taken out. A burst
+	 * of rows over the addon's per-IP rate limit is asked again once the next
+	 * window opens; any other error entry fails the request, so it is never
+	 * cached and a later visit asks again.
+	 */
+	private async fetchAnswer(
+		href: string,
+		ref: ResourceRef,
+		headers: Record<string, string>,
+		attempt = 1,
+	): Promise<{ response: Response; data: unknown }> {
 		const response = await safeFetch(
-			url.href,
+			href,
 			this.fetchImpl,
 			{
 				headers,
@@ -559,11 +655,17 @@ export class AddonClient {
 		if (!response.ok) {
 			throw new Error(`${ref.resource} request failed with ${response.status}`);
 		}
-		const data = await readJsonCapped(response, MAX_RESPONSE_BYTES);
-		const keepFor = cache ? cacheTtl(response, ttl ?? 0) : 0;
-		if (cache && keepFor > 0) {
-			await cache.set(key, data, keepFor);
+		const { data, error } = withoutErrorEntries(
+			ref.resource,
+			await readJsonCapped(response, MAX_RESPONSE_BYTES),
+		);
+		if (error === null) {
+			return { response, data };
 		}
-		return data;
+		if (/rate limit/i.test(error) && attempt < RATE_LIMIT_TRIES) {
+			await this.wait(rateLimitWait(response));
+			return this.fetchAnswer(href, ref, headers, attempt + 1);
+		}
+		throw new Error(`${ref.resource} request answered "${error}"`);
 	}
 }

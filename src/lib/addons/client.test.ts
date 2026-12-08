@@ -810,3 +810,98 @@ describe("caching", () => {
 		}
 	});
 });
+
+describe("an aggregator's error entries", () => {
+	const errorEntry = (description: string) => ({
+		id: `aiostreamserror.${encodeURIComponent("{}")}`,
+		type: "movie",
+		name: "[❌] AIOStreams - Error",
+		description,
+	});
+
+	function aggregator(
+		answers: unknown[],
+		cache = new MemoryCache(),
+	): {
+		addons: AddonClient;
+		fetchImpl: ReturnType<typeof vi.fn>;
+		waits: number[];
+	} {
+		const waits: number[] = [];
+		let call = 0;
+		const fetchImpl = vi.fn(async () => {
+			const body = answers[Math.min(call++, answers.length - 1)];
+			return new Response(JSON.stringify(body), {
+				headers: { "ratelimit-reset": "3" },
+			});
+		});
+		const addons = new AddonClient(
+			new AddonRegistry([installed()]),
+			fetchImpl as unknown as typeof fetch,
+			{
+				cache,
+				wait: async (ms) => {
+					waits.push(ms);
+				},
+			},
+		);
+		return { addons, fetchImpl, waits };
+	}
+
+	it("tries a rate-limited catalog again once the window resets", async () => {
+		const { addons, fetchImpl, waits } = aggregator([
+			{ metas: [errorEntry("Rate Limit Exceeded")] },
+			{ metas: [{ id: "tt1", type: "movie", name: "One" }] },
+		]);
+		const result = await addons.getCatalog({ type: "movie", id: "top" });
+		expect(result?.metas.map((meta) => meta.name)).toEqual(["One"]);
+		expect(fetchImpl).toHaveBeenCalledTimes(2);
+		expect(waits).toEqual([3000]);
+	});
+
+	it("fails a catalog that stays rate-limited, and keeps none of it", async () => {
+		const cache = new MemoryCache();
+		const { addons, fetchImpl } = aggregator(
+			[{ metas: [errorEntry("Rate Limit Exceeded")] }],
+			cache,
+		);
+		await expect(
+			addons.getCatalog({ type: "movie", id: "top" }),
+		).rejects.toThrow("Rate Limit Exceeded");
+		expect(fetchImpl).toHaveBeenCalledTimes(3);
+		await expect(
+			addons.getCatalog({ type: "movie", id: "top" }),
+		).rejects.toThrow();
+		expect(fetchImpl).toHaveBeenCalledTimes(6);
+	});
+
+	it("fails at once on an error that waiting won't fix", async () => {
+		const { addons, fetchImpl } = aggregator([
+			{ metas: [errorEntry("Invalid config")] },
+		]);
+		await expect(
+			addons.getCatalog({ type: "movie", id: "top" }),
+		).rejects.toThrow("Invalid config");
+		expect(fetchImpl).toHaveBeenCalledTimes(1);
+	});
+
+	it("drops error entries mixed into a real catalog", async () => {
+		const { addons } = aggregator([
+			{
+				metas: [
+					{ id: "tt1", type: "movie", name: "One" },
+					errorEntry("Some addon failed"),
+				],
+			},
+		]);
+		const result = await addons.getCatalog({ type: "movie", id: "top" });
+		expect(result?.metas.map((meta) => meta.id)).toEqual(["tt1"]);
+	});
+
+	it("passes over a meta answered with an error entry", async () => {
+		const { addons } = aggregator([
+			{ meta: errorEntry("Rate Limit Exceeded") },
+		]);
+		expect(await addons.getMeta("movie", "tt1")).toBeNull();
+	});
+});
