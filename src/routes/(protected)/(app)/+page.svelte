@@ -10,7 +10,6 @@
 	import PlayIcon from "@lucide/svelte/icons/play";
 	import SparklesIcon from "@lucide/svelte/icons/sparkles";
 	import { cubicOut } from "svelte/easing";
-	import { fade } from "svelte/transition";
 	import { toast } from "svelte-sonner";
 	import type { HomeRow } from "#lib/addons/catalog-queries.js";
 	import type { MetaPreview } from "#lib/addons/index.js";
@@ -24,7 +23,7 @@
 	import MediaRow from "#lib/components/media/row.svelte";
 	import { Button } from "#lib/components/ui/button/index.js";
 	import { backdropSrcset } from "#lib/core/images.js";
-	import { reduced } from "#lib/core/motion.js";
+	import { prefersReducedMotion } from "#lib/core/motion.js";
 	import { streamed } from "#lib/core/stream.svelte.js";
 	import {
 		type CachedHome,
@@ -318,36 +317,100 @@
 	let heroPaused = $state(false);
 	const HERO_DWELL = 8000;
 	const HERO_FADE = 700;
+	const HERO_PAGE = 420;
+
+	// How the next step moves. A swipe or an arrow pages sideways, the slides
+	// side by side like a pager, starting from wherever the finger let go
+	// (`from`, px). The playhead and the dots crossfade in place.
+	interface HeroPage {
+		dir: 1 | -1;
+		from: number;
+	}
+	let heroPage = $state<HeroPage | null>(null);
 
 	function goToHero(index: number) {
 		const count = spotlights.length;
 		if (count === 0) {
 			return;
 		}
+		heroPage = null;
 		heroIndex = ((index % count) + count) % count;
 	}
 
-	// The outgoing slide stays as it is under the incoming one while that fades
-	// in, so the crossfade never lets the page show through.
-	function hold(_node: Element, params: { duration: number }) {
-		return params;
+	function stepHero(direction: 1 | -1, page: HeroPage | null = null) {
+		const count = spotlights.length;
+		heroPage = page;
+		heroIndex = (heroIndex + direction + count) % count;
 	}
 
-	// Fetch the next backdrop ahead of time (same srcset as the hero's `<img>`),
-	// or the crossfade lands on a blank frame while it downloads.
+	function heroIn(_node: Element, { page }: { page: HeroPage | null }) {
+		if (prefersReducedMotion()) {
+			return { duration: 0 };
+		}
+		if (page) {
+			// Enters from the side the finger pulled it in from, already as far in
+			// as the drag had got.
+			const start = page.dir * window.innerWidth + page.from;
+			return {
+				duration: HERO_PAGE,
+				easing: cubicOut,
+				css: (t: number) =>
+					`transform: translate3d(${start * (1 - t)}px, 0, 0)`,
+			};
+		}
+		return {
+			duration: HERO_FADE,
+			easing: cubicOut,
+			css: (t: number) => `opacity: ${t}`,
+		};
+	}
+
+	// On a crossfade the outgoing slide's backdrop stays as it is under the
+	// incoming one, so the page never shows through, but its copy and dots go
+	// at once (`data-leaving`, see `media/hero.svelte`): two titles and two
+	// descriptions half-faded over each other read as a glitch. On a page it
+	// slides off whole. `inert` keeps taps and screen readers off it either way.
+	function heroOut(node: Element, { page }: { page: HeroPage | null }) {
+		if (node instanceof HTMLElement) {
+			node.inert = true;
+		}
+		if (prefersReducedMotion()) {
+			return { duration: 0 };
+		}
+		if (page) {
+			const end = -page.dir * window.innerWidth;
+			return {
+				duration: HERO_PAGE,
+				easing: cubicOut,
+				css: (_t: number, u: number) =>
+					`transform: translate3d(${page.from + (end - page.from) * u}px, 0, 0)`,
+			};
+		}
+		node.setAttribute("data-leaving", "");
+		return { duration: HERO_FADE };
+	}
+
+	// Fetch the backdrops on either side ahead of time (same srcset as the
+	// hero's `<img>`): a swipe goes back as often as forward, and a slide whose
+	// backdrop is still downloading fades in over a black frame.
 	$effect(() => {
 		const count = spotlights.length;
-		const next = spotlights[(heroIndex + 1) % count]?.background;
-		if (!browser || count < 2 || !next) {
+		if (!browser || count < 2) {
 			return;
 		}
-		const img = new Image();
-		const bd = backdropSrcset(next);
-		if (bd) {
-			img.sizes = bd.sizes;
-			img.srcset = bd.srcset;
+		for (const step of [1, -1]) {
+			const url = spotlights[(heroIndex + step + count) % count]?.background;
+			if (!url) {
+				continue;
+			}
+			const img = new Image();
+			const bd = backdropSrcset(url);
+			if (bd) {
+				img.sizes = bd.sizes;
+				img.srcset = bd.srcset;
+			}
+			img.src = url;
 		}
-		img.src = next;
 	});
 
 	$effect(() => {
@@ -355,11 +418,6 @@
 			heroIndex = 0;
 		}
 	});
-
-	function stepHero(direction: 1 | -1) {
-		const count = spotlights.length;
-		heroIndex = (heroIndex + direction + count) % count;
-	}
 
 	// Only a real hover or keyboard focus pauses. A tap on a phone also fires
 	// `mouseenter` and focuses the button it lands on, and neither is undone
@@ -386,36 +444,72 @@
 	}
 
 	// Touch swipe : the arrow buttons are desktop-only (`hidden sm:flex`), so a
-	// touch viewer's only way to step the carousel is otherwise the dots.
+	// touch viewer's only way to step the carousel is otherwise the dots. The
+	// slide follows the finger once the drag is plainly sideways (the first
+	// 8px decide; `touch-pan-y` leaves vertical drags to the page scroll), and
+	// either pages on from there or springs back.
 	let swipeStartX = 0;
 	let swipeStartY = 0;
-	let swiping = false;
+	let tracking = false;
+	let swipeAxis: "x" | "y" | null = null;
+	let dragX = $state(0);
+	let dragging = $state(false);
 	const SWIPE_THRESHOLD = 40;
 
 	function onHeroPointerDown(event: PointerEvent) {
-		if (event.pointerType !== "touch") {
+		if (event.pointerType !== "touch" || spotlights.length < 2) {
 			return;
 		}
-		swiping = true;
+		tracking = true;
+		swipeAxis = null;
 		swipeStartX = event.clientX;
 		swipeStartY = event.clientY;
 	}
 
-	function onHeroPointerUp(event: PointerEvent) {
-		if (!swiping) {
+	function onHeroPointerMove(event: PointerEvent) {
+		if (!tracking) {
 			return;
 		}
-		swiping = false;
 		const dx = event.clientX - swipeStartX;
 		const dy = event.clientY - swipeStartY;
-		// Mostly-vertical drags (scrolling the page) don't count as a swipe.
-		if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) < Math.abs(dy) * 1.5) {
+		if (swipeAxis === null) {
+			if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+				return;
+			}
+			swipeAxis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+		}
+		if (swipeAxis !== "x") {
+			tracking = false;
 			return;
 		}
-		if (spotlights.length < 2) {
-			return;
+		dragging = true;
+		dragX = dx;
+	}
+
+	// The slide the drag is pulling in, peeking beside the dragged one: its
+	// backdrop under the hero's scrims, exactly where `heroIn` will start it.
+	const heroPeek = $derived.by(() => {
+		const count = spotlights.length;
+		if (!dragging || dragX === 0 || count < 2) {
+			return null;
 		}
-		stepHero(dx < 0 ? 1 : -1);
+		const dir = dragX < 0 ? 1 : -1;
+		const background =
+			spotlights[(heroIndex + dir + count) % count]?.background;
+		return background
+			? { background, x: dragX + dir * window.innerWidth }
+			: null;
+	});
+
+	function endHeroSwipe(commit: boolean) {
+		const dx = dragX;
+		tracking = false;
+		dragging = false;
+		dragX = 0;
+		if (commit && Math.abs(dx) >= SWIPE_THRESHOLD) {
+			const dir = dx < 0 ? 1 : -1;
+			stepHero(dir, { dir, from: dx });
+		}
 	}
 
 	const spotlight = $derived(spotlights[heroIndex] ?? null);
@@ -494,14 +588,41 @@
       onfocusin={onHeroFocusIn}
       onfocusout={() => (heroPaused = false)}
       onpointerdown={onHeroPointerDown}
-      onpointerup={onHeroPointerUp}
-      onpointercancel={() => (swiping = false)}
+      onpointermove={onHeroPointerMove}
+      onpointerup={() => endHeroSwipe(true)}
+      onpointercancel={() => endHeroSwipe(false)}
       class="grid touch-pan-y *:col-start-1 *:row-start-1"
     >
+      {#if heroPeek}
+        {@const bd = backdropSrcset(heroPeek.background)}
+        <div
+          aria-hidden="true"
+          class="dark pointer-events-none relative mx-[calc(50%-50vw)] -mt-(--shell-top) overflow-hidden bg-background"
+          style:transform={`translate3d(${heroPeek.x}px, 0, 0)`}
+        >
+          <img
+            src={heroPeek.background}
+            srcset={bd?.srcset}
+            sizes={bd?.sizes}
+            alt=""
+            class="absolute inset-0 size-full object-cover object-top"
+          />
+          <div
+            class="absolute inset-0 bg-linear-to-t from-background from-15% via-background/45 via-55% to-transparent to-90%"
+          ></div>
+          <div
+            class="absolute inset-0 bg-linear-to-r from-background/90 via-background/40 to-transparent"
+          ></div>
+        </div>
+      {/if}
       {#key spotlight.id}
         <div
-          in:fade={reduced({ duration: HERO_FADE, easing: cubicOut })}
-          out:hold={reduced({ duration: HERO_FADE })}
+          in:heroIn={{ page: heroPage }}
+          out:heroOut={{ page: heroPage }}
+          style:transform={dragX ? `translate3d(${dragX}px, 0, 0)` : undefined}
+          style:transition={dragging
+            ? "none"
+            : "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)"}
         >
           <MediaHero
             title={spotlight.name}
@@ -556,7 +677,9 @@
 
             {#snippet overlay()}
               {#if spotlights.length > 1}
-                <div class="absolute right-6 bottom-6 flex items-center gap-3">
+                <div
+                  class="absolute right-6 bottom-6 flex items-center gap-3 transition-opacity duration-150 in-data-leaving:opacity-0"
+                >
                   <div class="flex gap-1.5">
                     {#each spotlights as item, index (item.id)}
                       <button
@@ -578,7 +701,9 @@
                           <span
                             class="animate-playhead absolute inset-0 rounded-full bg-primary"
                             style:--playhead-duration={`${HERO_DWELL}ms`}
-                            style:animation-play-state={heroPaused ? "paused" : "running"}
+                            style:animation-play-state={heroPaused || dragging
+                              ? "paused"
+                              : "running"}
                             onanimationend={() => {
                               if (index === heroIndex) {
                                 stepHero(1);
@@ -593,7 +718,7 @@
                     <button
                       type="button"
                       aria-label={m.home_previous_featured()}
-                      onclick={() => stepHero(-1)}
+                      onclick={() => stepHero(-1, { dir: -1, from: 0 })}
                       class="flex size-8 items-center justify-center rounded-full glass transition hover:bg-background"
                     >
                       <ChevronLeftIcon class="size-4" />
@@ -601,7 +726,7 @@
                     <button
                       type="button"
                       aria-label={m.home_next_featured()}
-                      onclick={() => stepHero(1)}
+                      onclick={() => stepHero(1, { dir: 1, from: 0 })}
                       class="flex size-8 items-center justify-center rounded-full glass transition hover:bg-background"
                     >
                       <ChevronRightIcon class="size-4" />

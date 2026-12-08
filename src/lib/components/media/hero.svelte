@@ -211,7 +211,11 @@
         </div>
       {/if}
 
-      <div class="flex max-w-2xl flex-col gap-4">
+      <!-- Fades out at once when this hero is the carousel slide on its way
+           out (`data-leaving` on its wrapper), so only the backdrops cross. -->
+      <div
+        class="flex max-w-2xl flex-col gap-4 transition-opacity duration-150 in-data-leaving:opacity-0"
+      >
         {#if eyebrow}
           <span
             class="animate-hero-rise text-sm font-medium text-white/70"
