@@ -1,7 +1,10 @@
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import type { BrowserContext } from "@playwright/test";
 
-const STATIC_DIR = new URL("../static", import.meta.url).pathname;
+// Not `.pathname`: on Windows that is `/C:/…` with its spaces still `%20`, a
+// path no file is at, and every fixture answered 404.
+const STATIC_DIR = fileURLToPath(new URL("../static", import.meta.url));
 
 const TYPES: Record<string, string> = {
 	webm: "video/webm",

@@ -36,6 +36,36 @@ export function transmuxMime(videoCodec: string, audioCodec: string): string {
 	return `video/mp4; codecs="${videoCodec}, ${audioCodec}"`;
 }
 
+/** `count` bits of `bytes` from bit `offset`, high bit first; null past the end. */
+function bitsAt(
+	bytes: Uint8Array,
+	offset: number,
+	count: number,
+): number | null {
+	if (offset + count > bytes.length * 8) {
+		return null;
+	}
+	let value = 0;
+	for (let position = offset; position < offset + count; position++) {
+		value = value * 2 + ((bytes[position >> 3] >> (7 - (position % 8))) & 1);
+	}
+	return value;
+}
+
+/**
+ * The channel configuration an AAC AudioSpecificConfig declares, or null when
+ * the bytes end first. 0 means the speaker layout is spelled out in a
+ * program_config_element instead, as many 7.1 encodes do; Chrome's MSE refuses
+ * that, though its decoder plays it.
+ */
+export function aacChannelConfiguration(config: Uint8Array): number | null {
+	// audioObjectType: 5 bits, where 31 escapes to 6 more.
+	let offset = bitsAt(config, 0, 5) === 31 ? 11 : 5;
+	// samplingFrequencyIndex: 4 bits, where 15 escapes to a 24-bit frequency.
+	offset += bitsAt(config, offset, 4) === 15 ? 28 : 4;
+	return bitsAt(config, offset, 4);
+}
+
 /** A track's own name, else its language, else `fallback`. */
 export function audioTrackLabel(
 	track: { name: string | null; languageCode: string },

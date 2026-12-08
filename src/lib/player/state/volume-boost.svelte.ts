@@ -1,6 +1,6 @@
 import { boostSilences, needsCorsReload } from "#lib/player/boost.js";
-import { rangeReader } from "#lib/player/chapters.js";
 import downmixWorklet from "#lib/player/downmix-worklet.js?worker&url";
+import { readableHere } from "#lib/player/read-probe.js";
 
 interface BoostGraph {
 	context: AudioContext;
@@ -45,9 +45,7 @@ async function corsReload(
 	video: HTMLVideoElement,
 	src: string,
 ): Promise<boolean> {
-	const probe = new AbortController();
-	const readable = await rangeReader(src, probe.signal)(0, 1);
-	if (!readable) {
+	if (!(await readableHere(src, location.href))) {
 		return false;
 	}
 	const time = video.currentTime;
@@ -141,7 +139,7 @@ async function attach(
  * once), and "off" is a gain of 1.
  *
  * A cross-origin direct file has to be CORS-loaded first, or Web Audio hears
- * silence. A 1-byte range probe checks the host allows it, then the element
+ * silence. The shared read probe checks the host allows it, then the element
  * reloads with `crossorigin="anonymous"` at the same position. A host that
  * refuses keeps playing untouched and `set` resolves false, as does an MSE
  * source in WebKit (see `boostSilences`).

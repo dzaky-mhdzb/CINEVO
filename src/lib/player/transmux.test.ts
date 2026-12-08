@@ -1,5 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { audioTrackLabel, bufferedAhead, transmuxMime } from "./transmux.ts";
+import {
+	aacChannelConfiguration,
+	audioTrackLabel,
+	bufferedAhead,
+	transmuxMime,
+} from "./transmux.ts";
+
+const bytes = (...values: number[]) => new Uint8Array(values);
+
+describe("aacChannelConfiguration", () => {
+	it("reads the configuration of a plain AAC track", () => {
+		// AAC LC, 44.1 kHz, stereo.
+		expect(aacChannelConfiguration(bytes(0x12, 0x10))).toBe(2);
+		// AAC LC, 48 kHz, 5.1.
+		expect(aacChannelConfiguration(bytes(0x11, 0xb0))).toBe(6);
+	});
+
+	it("is 0 for a 7.1 track whose layout is in a program_config_element", () => {
+		// A 2160p release's own config: AAC LC, 48 kHz, then the PCE
+		// (C, L/R, two back pairs, LFE). Chrome's MSE refused it.
+		expect(
+			aacChannelConfiguration(
+				bytes(0x11, 0x80, 0x04, 0xc8, 0x09, 0x00, 0x01, 0x08, 0xc8, 0, 0, 0),
+			),
+		).toBe(0);
+	});
+
+	it("skips an escaped object type and an explicit frequency", () => {
+		// HE-AAC signalled explicitly (type 5): the configuration still
+		// follows the first frequency index.
+		expect(aacChannelConfiguration(bytes(0x2b, 0x11, 0x88, 0x00))).toBe(2);
+		// 11111 001010 (object type 31, escaped to 42), 1111 (index 15) and a
+		// 24-bit 48000, then 0001: configuration 1.
+		expect(
+			aacChannelConfiguration(bytes(0xf9, 0x5e, 0x01, 0x77, 0x00, 0x20)),
+		).toBe(1);
+	});
+
+	it("is null when the config ends early", () => {
+		expect(aacChannelConfiguration(bytes())).toBeNull();
+		expect(aacChannelConfiguration(bytes(0x11))).toBeNull();
+	});
+});
 
 describe("bufferedAhead", () => {
 	it("measures the range holding the playhead", () => {

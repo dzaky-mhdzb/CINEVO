@@ -22,7 +22,9 @@ import { preferredTrackIndex } from "#lib/player/audio-language.js";
 import { downmixToStereo, StereoLimiter } from "#lib/player/downmix.js";
 import type { AudioTrackOption } from "#lib/player/media.js";
 import { MkvTextTracks } from "#lib/player/mkv-text-tracks.js";
+import { readableHere } from "#lib/player/read-probe.js";
 import {
+	aacChannelConfiguration,
 	audioTrackLabel,
 	bufferedAhead,
 	type TimeRange,
@@ -195,21 +197,11 @@ export async function prepareTransmux(
 async function readableSource(
 	src: string,
 ): Promise<{ url: string; proxied: boolean }> {
-	const url = new URL(src, location.href);
-	if (url.origin === location.origin) {
-		return { url: src, proxied: false };
-	}
-	try {
-		const response = await fetch(url, {
-			headers: { Range: "bytes=0-0" },
-			credentials: "omit",
-		});
-		void response.body?.cancel();
-		return { url: src, proxied: false };
-	} catch {
-		// Refused by CORS (or unreachable, which the pass-through reports too).
-		return { url: proxiedUrl(src), proxied: true };
-	}
+	// Not readable here (CORS, or unreachable, which the pass-through reports
+	// too): through the pass-through.
+	return (await readableHere(src, location.href))
+		? { url: src, proxied: false }
+		: { url: proxiedUrl(src), proxied: true };
 }
 
 async function opensNatively(input: Input): Promise<boolean> {
@@ -240,6 +232,34 @@ function decodesNatively(codecString: string | null): boolean {
 	);
 }
 
+function bytesOf(source: AllowSharedBufferSource): Uint8Array {
+	return ArrayBuffer.isView(source)
+		? new Uint8Array(source.buffer, source.byteOffset, source.byteLength)
+		: new Uint8Array(source);
+}
+
+/**
+ * AAC whose speaker layout sits in a program_config_element (channel
+ * configuration 0, as in many 7.1 encodes): `isTypeSupported` says yes, but
+ * Chrome's MSE fails the first append and the film never starts. Its decoder
+ * plays it, so such a track is re-encoded whenever it can be; copied only
+ * where nothing else could play it, as other browsers may take it.
+ */
+async function copyRefused(
+	track: InputAudioTrack,
+	encoded: EncodedCodec | null,
+): Promise<boolean> {
+	if (track.codec !== "aac" || encoded === null) {
+		return false;
+	}
+	const description = (await track.getDecoderConfig())?.description;
+	return (
+		description !== undefined &&
+		aacChannelConfiguration(bytesOf(description)) === 0 &&
+		(await track.canDecode())
+	);
+}
+
 async function planAudio(
 	track: InputAudioTrack,
 	context: {
@@ -259,7 +279,8 @@ async function planAudio(
 		track.codec &&
 		context.copyable.includes(track.codec) &&
 		copyMime &&
-		MediaSource.isTypeSupported(copyMime)
+		MediaSource.isTypeSupported(copyMime) &&
+		!(await copyRefused(track, context.encoded))
 	) {
 		return { track, mime: copyMime, copy: true, native: true };
 	}

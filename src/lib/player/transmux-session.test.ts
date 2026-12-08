@@ -8,13 +8,24 @@ const source = vi.hoisted(() => ({
 		name: string;
 		codec: string;
 		disposition: { original: boolean };
+		/** The track's AudioSpecificConfig. */
+		config: Uint8Array;
 		getCodecParameterString: () => Promise<string>;
+		getDecoderConfig: () => Promise<{ description: Uint8Array }>;
+		canDecode: () => Promise<boolean>;
 	}[],
+	/** What this browser can encode audio to, if anything. */
+	encodable: "aac" as "aac" | null,
 	dispose: vi.fn(),
 	format: "mp4" as "mp4" | "matroska",
 	// Each UrlSource the pipeline reads through: its URL and request options.
 	read: [] as { url: string; init: RequestInit | undefined }[],
 }));
+/** A 2160p release's AAC 7.1 config: AAC LC, 48 kHz, layout in a PCE. */
+const PCE_7_1 = new Uint8Array([
+	0x11, 0x80, 0x04, 0xc8, 0x09, 0x00, 0x01, 0x08, 0xc8, 0x00, 0x00, 0x00,
+]);
+
 const formats = vi.hoisted(() => ({
 	MATROSKA: { name: "Matroska" },
 	MP4: { name: "MP4" },
@@ -49,7 +60,7 @@ vi.mock("mediabunny", () => ({
 	Mp4OutputFormat: class {
 		getSupportedCodecs = () => ["aac"];
 	},
-	getFirstEncodableAudioCodec: async () => "aac",
+	getFirstEncodableAudioCodec: async () => source.encodable,
 	Conversion: class {},
 	Output: class {},
 	StreamTarget: class {},
@@ -72,14 +83,22 @@ describe("direct-file audio selection", () => {
 			"fetch",
 			vi.fn(async () => ({ body: { cancel: async () => {} } })),
 		);
-		source.tracks = ["eng", "hin"].map((languageCode, id) => ({
-			id,
-			languageCode,
-			name: languageCode,
-			codec: "aac",
-			disposition: { original: false },
-			getCodecParameterString: async () => "mp4a.40.2",
-		}));
+		source.encodable = "aac";
+		source.tracks = ["eng", "hin"].map((languageCode, id) => {
+			const track: (typeof source.tracks)[number] = {
+				id,
+				languageCode,
+				name: languageCode,
+				codec: "aac",
+				disposition: { original: false },
+				// AAC LC, 48 kHz, stereo.
+				config: new Uint8Array([0x11, 0x90]),
+				getCodecParameterString: async () => "mp4a.40.2",
+				getDecoderConfig: async () => ({ description: track.config }),
+				canDecode: async () => true,
+			};
+			return track;
+		});
 		vi.stubGlobal("MediaSource", { isTypeSupported: () => true });
 		vi.stubGlobal("document", {
 			createElement: () => ({ canPlayType: () => "probably" }),
@@ -194,6 +213,32 @@ describe("direct-file audio selection", () => {
 				track: null,
 			}),
 		).toBeNull();
+	});
+
+	it("re-encodes AAC whose layout is in a program config element", async () => {
+		// 7.1 with channel configuration 0: Chrome's MSE fails the append.
+		source.tracks[0].config = PCE_7_1;
+		const session = await prepareTransmux(
+			"https://example.test/multi.mkv",
+			"probe",
+			{ languages: [], track: null },
+		);
+		expect(session?.audioTracks).toHaveLength(2);
+		expect(session?.converting).toBe(true);
+		session?.dispose();
+	});
+
+	it("still copies that AAC where nothing could re-encode it", async () => {
+		source.tracks[0].config = PCE_7_1;
+		source.encodable = null;
+		const session = await prepareTransmux(
+			"https://example.test/multi.mkv",
+			"probe",
+			{ languages: [], track: null },
+		);
+		expect(session?.audioTracks).toHaveLength(2);
+		expect(session?.converting).toBe(false);
+		session?.dispose();
 	});
 
 	it("starts the fallback on the preferred language", async () => {

@@ -1,6 +1,7 @@
 import { proxiedUrl } from "#lib/downloads/files.js";
 import { rangeReader, readMkvTracks } from "./chapters.ts";
 import { type MkvTextTrack, parseMkvTextTracks } from "./mkv-text.ts";
+import { readableHere } from "./read-probe.ts";
 
 /**
  * A direct Matroska file's own text subtitle tracks, read from its header: a
@@ -13,7 +14,11 @@ export async function fileTextTracks(
 	src: string,
 	signal: AbortSignal,
 ): Promise<MkvTextTrack[]> {
-	let found = await readMkvTracks(rangeReader(src, signal));
+	// A host the shared probe already found closed is read through the
+	// pass-through at once, without a refused read of its own first.
+	let found = (await readableHere(src, location.href))
+		? await readMkvTracks(rangeReader(src, signal))
+		: ("unreadable" as const);
 	if (
 		found === "unreadable" &&
 		!signal.aborted &&
