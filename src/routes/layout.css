@@ -333,6 +333,19 @@
 	contain-intrinsic-size: auto 340px;
 }
 
+/* The same skip for a poster in a horizontal row (`media/row.svelte`), with
+   the guess set to the real tile: a 2:3 poster, a 10px gap, a 20px title and
+   a 16px year line, at the row's w-40 / sm:w-44. A row is as tall as its
+   tallest tile, and the off-screen ones are only ever the guess, so the
+   generic 340px left a band of empty space under every row. */
+@utility content-auto-poster {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 160px auto 286px;
+	@media (width >= 40rem) {
+		contain-intrinsic-size: auto 176px auto 310px;
+	}
+}
+
 /* Shimmering loading placeholder : replaces bare animate-pulse. */
 @utility skeleton {
 	position: relative;

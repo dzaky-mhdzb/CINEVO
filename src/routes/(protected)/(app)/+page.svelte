@@ -606,7 +606,7 @@
     </h2>
   {/if}
 
-  <div class="relative flex flex-col gap-12">
+  <div class="relative flex flex-col gap-10 sm:gap-12">
 
     {#if resume.length > 0}
       <section class="flex flex-col gap-3">
