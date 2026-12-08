@@ -43,6 +43,7 @@ import {
 	LOGGER,
 	SESSION,
 } from "#lib/services/index.js";
+import { PAYMENTS } from "#lib/services/payments.service.js";
 import { createRequestScope, serverServices } from "#lib/services/server.js";
 import type { StoredSession } from "#lib/services/session.service.js";
 import { SESSION_STORE } from "#lib/services/session-store.service.js";
@@ -68,11 +69,14 @@ function hooksLogger() {
 // integration (no svelte.config.js in this setup). Everything else is locked
 // down. In dev, Vite's HMR websocket and eval need extra room.
 // `'wasm-unsafe-eval'` is for the player's in-browser audio decoders.
+// Cloudflare Web Analytics injects its beacon from `static.cloudflareinsights.com`
+// (it reports to `cloudflareinsights.com`, which `connect-src https:` covers).
+const CLOUDFLARE_BEACON = "https://static.cloudflareinsights.com";
 const CONTENT_SECURITY_POLICY = [
 	"default-src 'self'",
 	dev
-		? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-		: "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+		? `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${CLOUDFLARE_BEACON}`
+		: `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${CLOUDFLARE_BEACON}`,
 	"style-src 'self' 'unsafe-inline'",
 	"img-src 'self' https: http: data: blob:",
 	"media-src 'self' https: blob:",
@@ -509,6 +513,11 @@ export const init: ServerInit = async () => {
 	}
 	if (db) {
 		await seedBuiltInAccount();
+		// Orders left unsettled across a restart (its webhook may have been
+		// lost) are asked about now, then every few minutes.
+		const payments = serverServices.get(PAYMENTS);
+		payments.watch();
+		void payments.recheck();
 	}
 };
 

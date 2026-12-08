@@ -144,6 +144,21 @@ export class BackendPayments {
 		return row ? fromRow(row) : null;
 	}
 
+	/**
+	 * Orders still waiting on the gateway, with a checkout link, opened at or
+	 * after `since`: oldest first, for the background recheck.
+	 */
+	pending(since: number, limit = 50): PaymentOrder[] {
+		return this.#db()
+			.query<OrderRow, [number, number]>(
+				`SELECT * FROM backend_payments
+				 WHERE status = 'pending' AND link_id IS NOT NULL AND created_at >= ?
+				 ORDER BY created_at, order_id LIMIT ?`,
+			)
+			.all(since, limit)
+			.map(fromRow);
+	}
+
 	/** Newest first, for the admin. */
 	list(limit = 100): PaymentOrder[] {
 		return this.#db()

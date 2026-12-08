@@ -40,6 +40,7 @@ beforeEach(() => {
 		orders: () => setup.backend.payments,
 		logger: { warn: () => undefined, info: () => undefined },
 		fetchFn,
+		now: () => setup.clock.at,
 	});
 });
 
@@ -172,6 +173,87 @@ describe("PaymentsService", () => {
 			await payments.notified({ linkId: "PL-404", orderId: "CNV-404" }),
 		).toBeNull();
 		expect(await payments.notified({ linkId: null, orderId: null })).toBeNull();
+	});
+
+	it("settles a paid order no webhook and no return visit told it about", async () => {
+		payments.saveGateway({
+			partnerId: "BP1",
+			production: false,
+			privateKey: "generate",
+		});
+		const { id, end } = await buyer();
+		const outcome = await payments.checkout(
+			{ userId: id, email: "buyer@example.com" },
+			"7d",
+			urls,
+			title,
+		);
+		const orderId = outcome.ok ? outcome.orderId : "";
+		// Still unpaid: the recheck asks, and changes nothing.
+		await payments.recheck();
+		expect(setup.backend.payments.get(orderId)?.status).toBe("pending");
+		expect(setup.backend.user(id)?.expiresAt).toBe(end);
+
+		linkStatus = "paid";
+		await payments.recheck();
+		expect(setup.backend.payments.get(orderId)?.status).toBe("paid");
+		expect(setup.backend.user(id)?.expiresAt).toBe(end + 7 * DAY_MS);
+		// Settled orders aren't asked about again.
+		const asked = fetchFn.mock.calls.length;
+		await payments.recheck();
+		expect(fetchFn.mock.calls.length).toBe(asked);
+		payments.dispose();
+	});
+
+	it("stops asking about an order two days after its checkout", async () => {
+		const later = new PaymentsService({
+			database: { connect: () => setup.db },
+			secret: "x".repeat(32),
+			orders: () => setup.backend.payments,
+			logger: { warn: () => undefined, info: () => undefined },
+			fetchFn,
+			now: () => setup.clock.at + 3 * DAY_MS,
+		});
+		later.saveGateway({
+			partnerId: "BP1",
+			production: false,
+			privateKey: "generate",
+		});
+		const { id } = await buyer();
+		await later.checkout(
+			{ userId: id, email: "buyer@example.com" },
+			"7d",
+			urls,
+			title,
+		);
+		const asked = fetchFn.mock.calls.length;
+		await later.recheck();
+		expect(fetchFn.mock.calls.length).toBe(asked);
+		await later.settle();
+	});
+
+	it("rechecks on its own once watching, and stops when disposed", async () => {
+		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+		try {
+			const watched = new PaymentsService({
+				database: { connect: () => setup.db },
+				secret: "x".repeat(32),
+				orders: () => setup.backend.payments,
+				logger: { warn: () => undefined, info: () => undefined },
+				fetchFn,
+				recheckEveryMs: 1000,
+			});
+			const recheck = vi.spyOn(watched, "recheck");
+			watched.watch();
+			watched.watch();
+			await vi.advanceTimersByTimeAsync(3000);
+			expect(recheck).toHaveBeenCalledTimes(3);
+			watched.dispose();
+			await vi.advanceTimersByTimeAsync(3000);
+			expect(recheck).toHaveBeenCalledTimes(3);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("refuses a package that isn't on sale", async () => {

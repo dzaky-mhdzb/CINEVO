@@ -1,4 +1,5 @@
 import type { BackendPayments, PaymentOrder } from "#lib/backend/payments.js";
+import { pooledMap } from "#lib/core/pool.js";
 import {
 	type BinderPayConfig,
 	BinderPayError,
@@ -17,7 +18,7 @@ import {
 	payablePrice,
 } from "#lib/payments/packages.js";
 import { SecretBox } from "#lib/server/secret-box.js";
-import { serviceToken } from "./container.ts";
+import { type DisposableService, serviceToken } from "./container.ts";
 import type { DatabaseService } from "./database.service.ts";
 import type { Logger } from "./logger.service.ts";
 
@@ -28,6 +29,10 @@ const GATEWAY_KEY = "payments.binderpay";
 const KEY_CONTEXT = "binderpay.private_key";
 /** How long a checkout stays payable. */
 const LINK_EXPIRY_MINUTES = 60;
+/** How often unsettled orders are asked about, for a webhook that never came. */
+const RECHECK_EVERY_MS = 2 * 60_000;
+/** How long after checkout an unsettled order is still asked about. */
+const RECHECK_FOR_MS = 2 * 24 * 60 * 60_000;
 
 interface StoredGateway {
 	partnerId: string;
@@ -63,10 +68,17 @@ export interface PaymentsDeps {
 	orders: () => BackendPayments;
 	logger: Pick<Logger, "warn" | "info">;
 	fetchFn?: Fetch;
+	now?: () => number;
+	/** Between background rechecks of unsettled orders. */
+	recheckEveryMs?: number;
 }
 
-export class PaymentsService {
+export class PaymentsService implements DisposableService {
 	readonly #box: SecretBox;
+	readonly #now: () => number;
+	readonly #recheckEveryMs: number;
+	#timer: ReturnType<typeof setInterval> | undefined;
+	#rechecking: Promise<void> | null = null;
 
 	private readonly database: Pick<DatabaseService, "connect">;
 	private readonly orders: () => BackendPayments;
@@ -78,6 +90,8 @@ export class PaymentsService {
 		this.orders = deps.orders;
 		this.logger = deps.logger;
 		this.fetchFn = deps.fetchFn ?? fetch;
+		this.#now = deps.now ?? Date.now;
+		this.#recheckEveryMs = deps.recheckEveryMs ?? RECHECK_EVERY_MS;
 		this.#box = new SecretBox(deps.secret, "cinevo binderpay key v1");
 	}
 
@@ -243,6 +257,7 @@ export class PaymentsService {
 				expiryMinutes: LINK_EXPIRY_MINUTES,
 			});
 			orders.attachLink(order.orderId, link.linkId);
+			this.watch();
 			return { ok: true, orderId: order.orderId, paymentUrl: link.paymentUrl };
 		} catch (error) {
 			orders.close(order.orderId, "cancelled");
@@ -323,5 +338,56 @@ export class PaymentsService {
 
 	list(limit?: number): PaymentOrder[] {
 		return this.orders().list(limit);
+	}
+
+	/**
+	 * Keeps asking BinderPay about unsettled orders. The webhook alone isn't
+	 * enough: one sent while the server restarts is lost, and a buyer paying in
+	 * an e-wallet app often never comes back to the redirect page, so a paid
+	 * order would wait forever and the buyer would have paid for nothing.
+	 * Started at boot and by every checkout; idempotent.
+	 */
+	watch(): void {
+		this.#timer ??= setInterval(
+			() => void this.recheck(),
+			this.#recheckEveryMs,
+		);
+		this.#timer.unref?.();
+	}
+
+	/**
+	 * One pass over the orders opened in the last two days that BinderPay
+	 * hasn't settled. Single-flight; never throws (`sync` logs its failures).
+	 */
+	recheck(): Promise<void> {
+		this.#rechecking ??= this.#recheck().finally(() => {
+			this.#rechecking = null;
+		});
+		return this.#rechecking;
+	}
+
+	async #recheck(): Promise<void> {
+		try {
+			if (this.#config() === null) {
+				return;
+			}
+			const pending = this.orders().pending(this.#now() - RECHECK_FOR_MS);
+			await pooledMap(pending, 2, (order) => this.sync(order));
+		} catch (error) {
+			this.logger.warn("Rechecking unsettled orders failed", {
+				error: error instanceof Error ? error.message : String(error),
+			});
+		}
+	}
+
+	dispose(): void {
+		clearInterval(this.#timer);
+		this.#timer = undefined;
+	}
+
+	/** No new passes; resolves once the one running is done. */
+	async settle(): Promise<void> {
+		this.dispose();
+		await this.#rechecking;
 	}
 }
