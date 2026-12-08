@@ -732,6 +732,7 @@
 	"player_audio": "Audio",
 	"player_audio_codec_unsupported": "Ihr Audio-Codec (Dolby Digital, DTS oder Atmos) kann hier nicht dekodiert werden.",
 	"player_audio_converted": "Ton wird in Stereo umgewandelt",
+	"player_audio_only_track": "Diese Quelle hat nur eine Tonspur. Für eine andere Sprache eine andere Quelle wählen.",
 	"player_audio_track_fallback": "Spur {number}",
 	"player_back_10": "10 Sekunden zurück",
 	"player_back_10_hint": "10 Sekunden zurück (Links / J)",

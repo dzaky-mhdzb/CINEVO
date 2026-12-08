@@ -2,6 +2,7 @@
 	import AudioLinesIcon from "@lucide/svelte/icons/audio-lines";
 	import CastIcon from "@lucide/svelte/icons/cast";
 	import GaugeIcon from "@lucide/svelte/icons/gauge";
+	import LayersIcon from "@lucide/svelte/icons/layers";
 	import ListVideoIcon from "@lucide/svelte/icons/list-video";
 	import MaximizeIcon from "@lucide/svelte/icons/maximize";
 	import MinimizeIcon from "@lucide/svelte/icons/minimize";
@@ -17,6 +18,7 @@
 	import VolumeXIcon from "@lucide/svelte/icons/volume-x";
 	import type { Snippet } from "svelte";
 	import { Button } from "#lib/components/ui/button/index.js";
+	import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 	import { getLocale, m } from "#lib/i18n/index.js";
 	import { audioTrackLabels } from "#lib/player/audio-language.js";
 	import { BOOST_LEVELS } from "#lib/player/boost.js";
@@ -34,6 +36,7 @@
 		media,
 		onNext,
 		onEpisodes,
+		onSources,
 		subtitleMenu,
 		castAvailable,
 		casting,
@@ -57,6 +60,9 @@
 		};
 		onNext?: () => void;
 		onEpisodes?: () => void;
+		/** Opens the source picker : offered from the audio menu when this
+		 *  source has no other language. */
+		onSources?: () => void;
 		/** The subtitles button and its menu, when the source has any. */
 		subtitleMenu?: Snippet;
 		/** A cast target exists : the button is hidden entirely otherwise. */
@@ -74,6 +80,23 @@
 
 	const audioLabels = $derived(
 		audioTrackLabels(media.audioTracks, getLocale()),
+	);
+	// The audio menu is always there, so a viewer looking for another language
+	// finds out this source has none instead of wondering where the button
+	// went. A source that names no track (a plain file, read by `<video>` with
+	// no track list) still shows its one track.
+	const audioOptions = $derived(
+		media.audioTracks.length > 0
+			? audioLabels.map((label, index) => ({
+					value: String(media.audioTracks[index].id),
+					label,
+				}))
+			: [
+					{
+						value: String(media.activeAudioTrack),
+						label: m.player_audio_track_fallback({ number: 1 }),
+					},
+				],
 	);
 </script>
 
@@ -200,21 +223,32 @@
     {/if}
     {@render subtitleMenu?.()}
 
-    {#if media.audioTracks.length > 1}
-      <OptionMenu
-        open={openMenu === "audio"}
-        onOpenChange={(open) => onMenuOpenChange("audio", open)}
-        label={m.player_audio()}
-        options={audioLabels.map((label, index) => ({
-          value: String(media.audioTracks[index].id),
-          label,
-        }))}
-        value={String(media.activeAudioTrack)}
-        onSelect={(value) => media.selectAudioTrack(Number(value))}
-      >
-        <AudioLinesIcon />
-      </OptionMenu>
-    {/if}
+    <OptionMenu
+      open={openMenu === "audio"}
+      onOpenChange={(open) => onMenuOpenChange("audio", open)}
+      label={m.player_audio()}
+      options={audioOptions}
+      value={String(media.activeAudioTrack)}
+      onSelect={(value) => media.selectAudioTrack(Number(value))}
+    >
+      <AudioLinesIcon />
+      {#snippet footer()}
+        {#if media.audioTracks.length < 2}
+          <p class="px-2 py-1.5 text-xs leading-snug text-white/60">
+            {m.player_audio_only_track()}
+          </p>
+          {#if onSources}
+            <DropdownMenu.Item
+              onSelect={onSources}
+              class="rounded-lg focus:bg-white/15 focus:text-white"
+            >
+              <LayersIcon />
+              {m.player_pick_source_hint()}
+            </DropdownMenu.Item>
+          {/if}
+        {/if}
+      {/snippet}
+    </OptionMenu>
 
     <OptionMenu
       open={openMenu === "speed"}

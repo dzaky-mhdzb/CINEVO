@@ -16,6 +16,7 @@
 		disabled = false,
 		align = "end",
 		children,
+		footer,
 	}: {
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
@@ -30,6 +31,8 @@
 		align?: "start" | "end";
 		/** The button's icon. */
 		children: Snippet;
+		/** Under the options, past a divider : a note or an action. */
+		footer?: Snippet;
 	} = $props();
 </script>
 
@@ -79,5 +82,9 @@
         {/each}
       </DropdownMenu.RadioGroup>
     </DropdownMenu.Group>
+    {#if footer}
+      <DropdownMenu.Separator class="bg-white/10" />
+      {@render footer()}
+    {/if}
   </DropdownMenu.Content>
 </DropdownMenu.Root>

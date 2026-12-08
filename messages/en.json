@@ -732,6 +732,7 @@
 	"player_audio": "Audio",
 	"player_audio_codec_unsupported": "Its audio codec (Dolby Digital, DTS or Atmos) can't be decoded here.",
 	"player_audio_converted": "Converting audio to stereo",
+	"player_audio_only_track": "This source has one audio track. For another language, pick another source.",
 	"player_audio_track_fallback": "Track {number}",
 	"player_back_10": "Back 10 seconds",
 	"player_back_10_hint": "Back 10 seconds (Left / J)",

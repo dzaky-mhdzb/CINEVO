@@ -433,6 +433,7 @@
           }}
           {onNext}
           {onEpisodes}
+          {onSources}
           {subtitleMenu}
           castAvailable={false}
           casting={false}

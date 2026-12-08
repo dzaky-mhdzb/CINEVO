@@ -159,6 +159,7 @@
       {media}
       {onNext}
       {onEpisodes}
+      {onSources}
       {subtitleMenu}
       {castAvailable}
       {casting}

@@ -732,6 +732,7 @@
 	"player_audio": "Audio",
 	"player_audio_codec_unsupported": "Son codec audio (Dolby Digital, DTS ou Atmos) ne peut pas être décodé ici.",
 	"player_audio_converted": "Conversion de l'audio en stéréo",
+	"player_audio_only_track": "Cette source n'a qu'une piste audio. Pour une autre langue, choisissez une autre source.",
 	"player_audio_track_fallback": "Piste {number}",
 	"player_back_10": "Reculer de 10 secondes",
 	"player_back_10_hint": "Reculer de 10 secondes (Gauche / J)",
