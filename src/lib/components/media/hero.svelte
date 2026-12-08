@@ -17,6 +17,7 @@
 	import { backdropSrcset } from "#lib/core/images.js";
 	import { prefersReducedMotion } from "#lib/core/motion.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
+	import { heroPresence } from "./hero-presence.svelte.ts";
 	import ImdbRating from "./imdb-rating.svelte";
 
 	let {
@@ -64,6 +65,9 @@
 	} = $props();
 
 	const headingTag = $derived(`h${headingLevel}` as "h1" | "h2");
+
+	// Tells the app header it is floating over dark media.
+	$effect(() => heroPresence.enter());
 
 	// The `.dark` scope below re-declares every dark-palette token : including
 	// `--background` (shadowing the AMOLED override) and `--primary`/`--ring`

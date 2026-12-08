@@ -405,7 +405,7 @@
     <button
         type="button"
         onclick={() => history.back()}
-        class="dark absolute top-20 left-0 z-10 flex items-center gap-1.5 rounded-full bg-background/50 px-3 py-1.5 text-sm font-medium text-foreground ring-1 ring-border backdrop-blur-md transition hover:bg-background/80"
+        class="dark absolute top-20 left-0 z-10 flex items-center gap-1.5 rounded-lg bg-background/80 px-3 py-1.5 text-sm font-medium text-foreground ring-1 ring-border backdrop-blur-md transition-colors hover:bg-background"
     >
         <ArrowLeftIcon class="size-4" /> {m.common_back()}
     </button>

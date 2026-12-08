@@ -23,6 +23,7 @@
 	import MobileTabBar from "#lib/components/chrome/mobile-tab-bar.svelte";
 	import ProfileAvatar from "#lib/components/chrome/profile-avatar.svelte";
 	import PullToRefresh from "#lib/components/chrome/pull-to-refresh.svelte";
+	import { heroPresence } from "#lib/components/media/hero-presence.svelte.js";
 	import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 	import { downloads } from "#lib/downloads/manager.svelte.js";
 	import { m } from "#lib/i18n/index.js";
@@ -113,10 +114,19 @@
 	// Home and a title's page open on a full-bleed hero, which is dark media
 	// whatever the theme (the hero forces `.dark` on itself). While the header
 	// floats transparent over it, it takes the same dark palette : in light
-	// mode its theme-coloured links and search pill were dark-on-dark.
+	// mode its theme-coloured links and search pill were dark-on-dark. Only
+	// while a hero is really there, though: the home skeleton, a server with
+	// no catalogs and expired access have none, and dark-palette links on a
+	// light page are light-on-light. The server render can't know, so it
+	// assumes the hero until the page has mounted.
+	let mounted = $state(false);
+	$effect(() => {
+		mounted = true;
+	});
 	const overHero = $derived(
-		page.url.pathname === resolve("/(protected)/(app)") ||
-			page.url.pathname.startsWith("/detail/"),
+		(page.url.pathname === resolve("/(protected)/(app)") ||
+			page.url.pathname.startsWith("/detail/")) &&
+			(!mounted || heroPresence.present),
 	);
 	const headerDark = $derived(overHero && !scrolled);
 
