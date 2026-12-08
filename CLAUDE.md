@@ -193,7 +193,11 @@ clashes with the DOM lib) and is excluded from the root one;
 `bun run type-check` runs `svelte-check` over both. Its asset lists come from
 `$app/manifest` and `version` from `$app/env` (SvelteKit 3 has no
 `$service-worker`). It never caches signed-in pages : only the build, `static/`
-(minus `e2e/`), and the `/offline` shell, fetched without credentials.
+(minus `e2e/`), and the `/offline` shell, fetched without credentials. The
+transmuxer chunk (mediabunny, ~830 KB gzipped) is left out of the install-time
+precache: `swLazyChunks` in `vite.config.ts` names it to the worker
+(`virtual:sw-lazy-chunks`), which caches it on first use and precaches it in
+later releases only for a visitor who has used it.
 
 ## Verifying UI changes
 

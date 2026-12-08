@@ -1,3 +1,4 @@
+import lazyChunks from "virtual:sw-lazy-chunks";
 import {
 	contentTypeFor,
 	DOWNLOADS_DIR,
@@ -13,7 +14,10 @@ import { self as sw } from "$app/service-worker";
  * The app's service worker. Three jobs, nothing else:
  *
  * 1. **An installable, offline shell.** The build output and static files are
- *    precached per release, so the app opens without a network.
+ *    precached per release, so the app opens without a network. The one
+ *    exception is the transmuxer (`LAZY`): most visitors never play a stream
+ *    that needs it, so it is cached the first time it loads, and from then on
+ *    every new release precaches it too.
  * 2. **An offline fallback.** A navigation that fails (no network) gets the
  *    `/offline` page (cached at install), which lists and plays downloads. Online
  *    navigations always go to the network : the app is server-rendered and
@@ -40,22 +44,36 @@ const ASSETS = [...immutable, ...assets, ...prerendered]
 	.filter((path) => !path.startsWith("/e2e/"))
 	.filter((path) => !path.split("/").some((part) => part.startsWith(".")));
 const ASSET_SET = new Set(ASSETS);
+const LAZY = new Set(lazyChunks.map((path) => `/${path}`.replace(/^\/+/, "/")));
+const PRECACHE = ASSETS.filter((path) => !LAZY.has(path));
+// Put in the cache once a `LAZY` chunk has been: this visitor uses the
+// transmuxer, so the next release precaches it for them (offline included).
+const LAZY_USED = "/__sw/lazy-used";
+
+async function install(): Promise<void> {
+	const cache = await caches.open(CACHE);
+	// Still finds the marker in the previous release's cache: `activate`
+	// deletes that one only after this runs.
+	const lazyUsed = (await caches.match(LAZY_USED)) !== undefined;
+	await Promise.all([
+		cache.addAll(PRECACHE),
+		// Without cookies: the shell must not carry whoever happened to be
+		// signed in when this worker installed.
+		cache.add(new Request(OFFLINE_PAGE, { credentials: "omit" })),
+		cache.add(new Request(OFFLINE_DATA, { credentials: "omit" })),
+		// Best effort: the player falls back without it, so it never fails the
+		// install.
+		lazyUsed
+			? cache
+					.addAll([...LAZY])
+					.then(() => cache.put(LAZY_USED, new Response(null)))
+					.catch(() => undefined)
+			: undefined,
+	]);
+}
 
 sw.addEventListener("install", (event) => {
-	event.waitUntil(
-		caches
-			.open(CACHE)
-			.then((cache) =>
-				Promise.all([
-					cache.addAll(ASSETS),
-					// Without cookies: the shell must not carry whoever happened to
-					// be signed in when this worker installed.
-					cache.add(new Request(OFFLINE_PAGE, { credentials: "omit" })),
-					cache.add(new Request(OFFLINE_DATA, { credentials: "omit" })),
-				]),
-			)
-			.then(() => sw.skipWaiting()),
-	);
+	event.waitUntil(install().then(() => sw.skipWaiting()));
 });
 
 sw.addEventListener("activate", (event) => {
@@ -76,6 +94,35 @@ sw.addEventListener("activate", (event) => {
 async function fromCache(request: Request): Promise<Response> {
 	const cached = await caches.match(request);
 	return cached ?? fetch(request);
+}
+
+async function fromCacheOrKeep(
+	request: Request,
+	event: FetchEvent,
+): Promise<Response> {
+	// A hashed file never changes, so a `Vary` header (`vite preview` sends
+	// `Vary: Origin`) mustn't stop an `import()` from matching the copy that
+	// `install` fetched without one.
+	const cached = await caches.match(request, { ignoreVary: true });
+	if (cached) {
+		return cached;
+	}
+	const response = await fetch(request);
+	if (response.ok) {
+		const copy = response.clone();
+		event.waitUntil(
+			caches
+				.open(CACHE)
+				.then((cache) =>
+					Promise.all([
+						cache.put(request, copy),
+						cache.put(LAZY_USED, new Response(null)),
+					]),
+				)
+				.catch(() => undefined),
+		);
+	}
+	return response;
 }
 
 async function navigate(request: Request): Promise<Response> {
@@ -174,6 +221,10 @@ sw.addEventListener("fetch", (event) => {
 	const local = parseLocalMediaPath(url.pathname);
 	if (local) {
 		event.respondWith(serveLocal(local, request));
+		return;
+	}
+	if (LAZY.has(url.pathname)) {
+		event.respondWith(fromCacheOrKeep(request, event));
 		return;
 	}
 	if (ASSET_SET.has(url.pathname)) {

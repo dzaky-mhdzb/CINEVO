@@ -2,10 +2,57 @@ import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import adapter from "@sveltejs/adapter-bun";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+
+const LAZY_CHUNKS = "virtual:sw-lazy-chunks";
+const LAZY_MODULE =
+	/[\\/]node_modules[\\/](?:mediabunny|@mediabunny[\\/][^\\/]+)[\\/]/;
+
+/**
+ * The client chunks the service worker leaves out of its install-time
+ * precache: the in-browser transmuxer (mediabunny and its AC3/DTS decoders,
+ * ~830 KB gzipped), which only a stream the browser can't play loads. Taken
+ * from the client build, which finishes before the worker's, and handed to the
+ * worker as `virtual:sw-lazy-chunks`. Empty in dev, like `$app/manifest`.
+ */
+function swLazyChunks(): Plugin {
+	let lazy: string[] = [];
+	return {
+		name: "cinevo:sw-lazy-chunks",
+		buildStart() {
+			if (this.environment.name === "client") {
+				lazy = [];
+			}
+		},
+		generateBundle(_options, bundle) {
+			if (this.environment.name !== "client") {
+				return;
+			}
+			for (const output of Object.values(bundle)) {
+				if (
+					output.type === "chunk" &&
+					output.moduleIds.some((id) => LAZY_MODULE.test(id))
+				) {
+					lazy.push(output.fileName);
+				}
+			}
+		},
+		resolveId(id) {
+			if (id === LAZY_CHUNKS) {
+				return `\0${LAZY_CHUNKS}`;
+			}
+		},
+		load(id) {
+			if (id === `\0${LAZY_CHUNKS}`) {
+				return `export default ${JSON.stringify(lazy)};`;
+			}
+		},
+	};
+}
 
 export default defineConfig({
 	plugins: [
+		swLazyChunks(),
 		paraglideVitePlugin({
 			project: "./project.inlang",
 			outdir: "./src/lib/i18n/paraglide",
