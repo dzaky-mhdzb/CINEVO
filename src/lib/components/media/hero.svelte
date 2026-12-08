@@ -214,7 +214,7 @@
       <div class="flex max-w-2xl flex-col gap-4">
         {#if eyebrow}
           <span
-            class="text-sm font-medium text-white/70"
+            class="animate-hero-rise text-sm font-medium text-white/70"
           >
             {eyebrow}
           </span>
@@ -225,7 +225,7 @@
             src={logo}
             alt={title}
             onerror={() => (logoBroken = true)}
-            class="max-h-24 max-w-xs self-start object-contain object-left drop-shadow-lg lg:max-h-36 lg:max-w-md"
+            class="animate-hero-rise max-h-24 max-w-xs self-start object-contain object-left drop-shadow-lg [--rise-delay:60ms] lg:max-h-36 lg:max-w-md"
           />
           <svelte:element this={headingTag} class="sr-only"
             >{title}</svelte:element
@@ -233,7 +233,7 @@
         {:else}
           <svelte:element
             this={headingTag}
-            class="text-4xl font-semibold tracking-[-0.03em] text-balance drop-shadow-md lg:text-6xl"
+            class="animate-hero-rise text-4xl font-semibold tracking-[-0.03em] text-balance drop-shadow-md [--rise-delay:60ms] lg:text-6xl"
           >
             {title}
           </svelte:element>
@@ -241,7 +241,7 @@
 
         {#if flag || network || rating || year || runtime || genres.length > 0}
           <div
-            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-foreground/70"
+            class="animate-hero-rise flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-foreground/70 [--rise-delay:120ms]"
           >
             {#if flag}
               <span class="text-accent-label">{flag}</span>
@@ -261,7 +261,7 @@
         {/if}
 
         {#if notice}
-          <p class="flex items-center gap-1.5 text-sm font-medium text-foreground">
+          <p class="animate-hero-rise flex items-center gap-1.5 text-sm font-medium text-foreground [--rise-delay:150ms]">
             <CalendarClockIcon class="size-4 shrink-0 text-primary" aria-hidden="true" />
             {notice}
           </p>
@@ -269,14 +269,14 @@
 
         {#if description}
           <p
-            class="line-clamp-3 max-w-xl text-sm leading-relaxed text-foreground/80 lg:text-base"
+            class="animate-hero-rise line-clamp-3 max-w-xl text-sm leading-relaxed text-foreground/80 [--rise-delay:180ms] lg:text-base"
           >
             {description}
           </p>
         {/if}
 
         {#if actions}
-          <div class="mt-2 flex w-full flex-wrap items-center gap-2">
+          <div class="animate-hero-rise mt-2 flex w-full flex-wrap items-center gap-2 [--rise-delay:240ms]">
             {@render actions()}
           </div>
         {/if}

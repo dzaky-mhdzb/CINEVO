@@ -10,7 +10,7 @@
 	import PlayIcon from "@lucide/svelte/icons/play";
 	import SparklesIcon from "@lucide/svelte/icons/sparkles";
 	import { cubicOut } from "svelte/easing";
-	import { fly } from "svelte/transition";
+	import { fade } from "svelte/transition";
 	import { toast } from "svelte-sonner";
 	import type { HomeRow } from "#lib/addons/catalog-queries.js";
 	import type { MetaPreview } from "#lib/addons/index.js";
@@ -23,6 +23,7 @@
 	} from "#lib/components/media/hero.svelte";
 	import MediaRow from "#lib/components/media/row.svelte";
 	import { Button } from "#lib/components/ui/button/index.js";
+	import { backdropSrcset } from "#lib/core/images.js";
 	import { reduced } from "#lib/core/motion.js";
 	import { streamed } from "#lib/core/stream.svelte.js";
 	import {
@@ -308,21 +309,46 @@
 		spotlights = candidates.slice(0, 6);
 	});
 
-	// Auto-advancing featured carousel. `heroDir` drives the slide direction of
-	// the transition (1 = new slide enters from the right, -1 = from the left).
+	// Auto-advancing featured carousel. The clock is the active dot itself: its
+	// playhead fills over `HERO_DWELL` and the slide steps when the fill's
+	// animation ends, so pausing the animation (hover, keyboard focus) pauses the
+	// carousel with it and the two can't drift apart. Under reduced motion the
+	// fill doesn't animate, so nothing auto-advances.
 	let heroIndex = $state(0);
-	let heroDir = $state<1 | -1>(1);
 	let heroPaused = $state(false);
-	const HERO_SLIDE = 60;
+	const HERO_DWELL = 8000;
+	const HERO_FADE = 700;
 
 	function goToHero(index: number) {
 		const count = spotlights.length;
 		if (count === 0) {
 			return;
 		}
-		heroDir = index === heroIndex ? heroDir : index > heroIndex ? 1 : -1;
 		heroIndex = ((index % count) + count) % count;
 	}
+
+	// The outgoing slide stays as it is under the incoming one while that fades
+	// in, so the crossfade never lets the page show through.
+	function hold(_node: Element, params: { duration: number }) {
+		return params;
+	}
+
+	// Fetch the next backdrop ahead of time (same srcset as the hero's `<img>`),
+	// or the crossfade lands on a blank frame while it downloads.
+	$effect(() => {
+		const count = spotlights.length;
+		const next = spotlights[(heroIndex + 1) % count]?.background;
+		if (!browser || count < 2 || !next) {
+			return;
+		}
+		const img = new Image();
+		const bd = backdropSrcset(next);
+		if (bd) {
+			img.sizes = bd.sizes;
+			img.srcset = bd.srcset;
+		}
+		img.src = next;
+	});
 
 	$effect(() => {
 		if (heroIndex >= spotlights.length) {
@@ -330,25 +356,33 @@
 		}
 	});
 
-	$effect(() => {
-		const count = spotlights.length;
-		if (!browser || count < 2 || heroPaused) {
-			return;
-		}
-		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-			return;
-		}
-		const timer = setInterval(() => {
-			heroDir = 1;
-			heroIndex = (heroIndex + 1) % count;
-		}, 8000);
-		return () => clearInterval(timer);
-	});
-
 	function stepHero(direction: 1 | -1) {
-		heroDir = direction;
 		const count = spotlights.length;
 		heroIndex = (heroIndex + direction + count) % count;
+	}
+
+	// Only a real hover or keyboard focus pauses. A tap on a phone also fires
+	// `mouseenter` and focuses the button it lands on, and neither is undone
+	// until the next tap elsewhere, so the carousel stopped for good.
+	function onHeroPointerEnter(event: PointerEvent) {
+		if (event.pointerType === "mouse") {
+			heroPaused = true;
+		}
+	}
+
+	function onHeroPointerLeave(event: PointerEvent) {
+		if (event.pointerType === "mouse") {
+			heroPaused = false;
+		}
+	}
+
+	function onHeroFocusIn(event: FocusEvent) {
+		if (
+			event.target instanceof Element &&
+			event.target.matches(":focus-visible")
+		) {
+			heroPaused = true;
+		}
 	}
 
 	// Touch swipe : the arrow buttons are desktop-only (`hidden sm:flex`), so a
@@ -455,9 +489,9 @@
       role="group"
       aria-roledescription={m.home_carousel()}
       aria-label={m.home_featured_titles()}
-      onmouseenter={() => (heroPaused = true)}
-      onmouseleave={() => (heroPaused = false)}
-      onfocusin={() => (heroPaused = true)}
+      onpointerenter={onHeroPointerEnter}
+      onpointerleave={onHeroPointerLeave}
+      onfocusin={onHeroFocusIn}
       onfocusout={() => (heroPaused = false)}
       onpointerdown={onHeroPointerDown}
       onpointerup={onHeroPointerUp}
@@ -466,16 +500,8 @@
     >
       {#key spotlight.id}
         <div
-          in:fly={reduced({
-            x: heroDir * HERO_SLIDE,
-            duration: 480,
-            easing: cubicOut,
-          })}
-          out:fly={reduced({
-            x: heroDir * -HERO_SLIDE,
-            duration: 360,
-            easing: cubicOut,
-          })}
+          in:fade={reduced({ duration: HERO_FADE, easing: cubicOut })}
+          out:hold={reduced({ duration: HERO_FADE })}
         >
           <MediaHero
             title={spotlight.name}
@@ -539,12 +565,28 @@
                         aria-current={index === heroIndex ? "true" : undefined}
                         onclick={() => goToHero(index)}
                         class={cn(
-                          "h-1.5 rounded-full transition-all",
+                          "relative h-1.5 overflow-hidden rounded-full transition-[width,background-color] duration-300",
                           index === heroIndex
-                            ? "w-6 bg-primary"
+                            ? "w-8 bg-foreground/25"
                             : "w-1.5 bg-foreground/30 hover:bg-foreground/50",
                         )}
-                      ></button>
+                      >
+                        {#if index === heroIndex}
+                          <!-- The playhead: fills while this slide is up. Only
+                               the live slide's fill steps the carousel; the
+                               one fading out under it may still be running. -->
+                          <span
+                            class="animate-playhead absolute inset-0 rounded-full bg-primary"
+                            style:--playhead-duration={`${HERO_DWELL}ms`}
+                            style:animation-play-state={heroPaused ? "paused" : "running"}
+                            onanimationend={() => {
+                              if (index === heroIndex) {
+                                stepHero(1);
+                              }
+                            }}
+                          ></span>
+                        {/if}
+                      </button>
                     {/each}
                   </div>
                   <div class="hidden gap-1 sm:flex">
