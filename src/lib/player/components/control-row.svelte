@@ -100,7 +100,12 @@
 	);
 </script>
 
-<div class="flex items-center gap-2 sm:gap-3">
+<!-- The row answers to its own width, not the screen's. Under 32rem (a phone
+     held upright) one line ran the settings off the edge, so the settings drop
+     to a line of their own and the episode buttons move up beside the volume.
+     `flex-wrap` is the fallback wherever one line still comes up short. -->
+<div class="@container">
+<div class="flex flex-wrap items-center gap-2 sm:gap-3">
   <Hint label={transport.ended ? m.player_replay_hint() : transport.paused ? m.player_play_hint() : m.player_pause_hint()}>
     {#snippet child({ props })}
       <Button
@@ -186,9 +191,13 @@
   </div>
 
 
+  <!-- One pill on a wide bar; on a narrow one it steps aside (`contents`) and
+       each half takes its own place in the row. -->
   <div
-    class="ml-auto flex items-center gap-0.5 rounded-full bg-white/5 p-1 ring-1 ring-white/10 sm:gap-1"
+    class="ml-auto flex items-center gap-0.5 rounded-full bg-white/5 p-1 ring-1 ring-white/10 sm:gap-1 @max-lg:contents"
   >
+    {#if onNext || onEpisodes}
+    <div class="flex items-center gap-0.5 sm:gap-1 @max-lg:ml-auto">
     {#if onNext}
       <Hint label={m.player_next_episode_hint()}>
         {#snippet child({ props })}
@@ -221,6 +230,12 @@
         {/snippet}
       </Hint>
     {/if}
+    </div>
+    {/if}
+
+    <div
+      class="flex items-center gap-0.5 sm:gap-1 @max-lg:basis-full @max-lg:justify-around @max-lg:rounded-full @max-lg:bg-white/5 @max-lg:p-1 @max-lg:ring-1 @max-lg:ring-white/10"
+    >
     {@render subtitleMenu?.()}
 
     <OptionMenu
@@ -320,5 +335,7 @@
         </Button>
       {/snippet}
     </Hint>
+    </div>
   </div>
+</div>
 </div>

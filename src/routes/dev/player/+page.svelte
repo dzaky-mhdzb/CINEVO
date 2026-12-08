@@ -114,6 +114,13 @@
 	let outro = $state(false);
 	let minimized = $state(false);
 
+	// `?episodes=1` plays it as a series episode: the next-episode and episode
+	// list buttons show (and do nothing).
+	const episodes = $derived(Boolean(page.url.searchParams.get("episodes")));
+	const noop = () => {
+		// The harness has no other episode to go to.
+	};
+
 	// `?upnext=<seconds>` shows the up-next card counting down from that many
 	// seconds (`0` : autoplay off, no countdown).
 	const upNextParam = $derived(numParam("upnext"));
@@ -154,6 +161,8 @@
     minimized={minimized || endOfShow}
     onRestore={() => (minimized = false)}
     {info}
+    onNext={episodes ? noop : undefined}
+    onEpisodes={episodes ? noop : undefined}
     detailHref="/detail/movie/tt0111161"
     onProgress={(position, duration) => (lastProgress = { position, duration })}
     onEnded={() => (ended = true)}

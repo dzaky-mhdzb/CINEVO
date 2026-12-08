@@ -51,7 +51,7 @@
 <section
   aria-label={m.watch_up_next()}
   data-accent={theme.current.accent}
-  class="dark absolute right-4 bottom-32 left-4 z-30 flex flex-col gap-3 rounded-3xl bg-linear-to-b from-white/12 to-black/60 p-3.5 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.15),0_24px_60px_-12px_rgb(0_0_0/0.7)] ring-1 ring-white/10 backdrop-blur-2xl backdrop-saturate-150 sm:right-6 sm:bottom-36 sm:left-auto sm:w-104"
+  class="dark absolute right-4 bottom-[calc(11rem+env(safe-area-inset-bottom))] left-4 z-30 flex flex-col gap-3 rounded-3xl bg-linear-to-b from-white/12 to-black/60 p-3.5 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.15),0_24px_60px_-12px_rgb(0_0_0/0.7)] ring-1 ring-white/10 backdrop-blur-2xl backdrop-saturate-150 sm:right-6 sm:bottom-36 sm:left-auto sm:w-104"
   transition:fly={reduced({ x: 32, duration: 260 })}
 >
   <div class="flex gap-3">

@@ -95,7 +95,7 @@
 
 {#if showSkipIntro}
   <div
-    class="player-frame pointer-events-none absolute inset-x-0 bottom-32 z-20 flex justify-end px-4 sm:bottom-40 sm:px-6"
+    class="player-frame pointer-events-none absolute inset-x-0 bottom-[calc(11rem+env(safe-area-inset-bottom))] z-20 flex justify-end px-4 sm:bottom-40 sm:px-6"
   >
     <Button onclick={onSkipIntro} class="pointer-events-auto shadow-lg">
       {m.player_skip_intro()}
