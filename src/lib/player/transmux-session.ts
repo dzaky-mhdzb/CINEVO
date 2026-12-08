@@ -85,15 +85,22 @@ interface Attachment {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * Where the re-encoded audio's peaks are held, about -2 dBFS. A lossy encoder
+ * overshoots its input's peaks, so a signal limited right at full scale (or at
+ * -0.9 dB, as before) still decodes past it and clips in the phone's decoder.
+ */
+const ENCODE_CEILING = 0.8;
+
+/**
  * The audio `process` step for one conversion : any channel count to stereo,
- * limited so a folded-down loud scene reaches the encoder without clipping.
+ * limited so a loud scene reaches the encoder without clipping. Stereo tracks
+ * go through the limiter too: a decoded AC-3 / E-AC-3 track can sit past full
+ * scale on its own, no fold-down needed, and only the fold used to be limited,
+ * so a 2.0 track (the usual dub on a multi-language release) still crackled.
  */
 function stereoFolder(): (sample: AudioSample) => AudioSample {
-	const limiter = new StereoLimiter();
+	const limiter = new StereoLimiter(ENCODE_CEILING);
 	return (sample) => {
-		if (sample.numberOfChannels === 2) {
-			return sample;
-		}
 		const frames = sample.numberOfFrames;
 		const planes = Array.from(
 			{ length: sample.numberOfChannels },
