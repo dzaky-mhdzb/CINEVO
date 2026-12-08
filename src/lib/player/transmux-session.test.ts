@@ -302,6 +302,52 @@ describe("direct-file audio selection", () => {
 		session?.dispose();
 	});
 
+	describe("on a phone", () => {
+		beforeEach(() => {
+			vi.stubGlobal("matchMedia", (query: string) => ({
+				matches: query === "(pointer: coarse)",
+			}));
+		});
+
+		// Copied, a stereo dub mastered hot decodes past full scale, and the
+		// phone clips it.
+		it.each([0, 1])(
+			"re-encodes stereo track %i too, so it is limited",
+			async (track) => {
+				const session = await prepareTransmux(
+					"https://example.test/multi.mkv",
+					"probe",
+					{ languages: [], track },
+				);
+				expect(session?.activeAudioTrack).toBe(track);
+				expect(session?.converting).toBe(true);
+				session?.dispose();
+			},
+		);
+
+		it("still copies a track where nothing could re-encode it", async () => {
+			source.encodable = null;
+			const session = await prepareTransmux(
+				"https://example.test/multi.mkv",
+				"probe",
+				{ languages: [], track: null },
+			);
+			expect(session?.audioTracks).toHaveLength(2);
+			expect(session?.converting).toBe(false);
+			session?.dispose();
+		});
+
+		it("leaves a playable single-track file to native playback", async () => {
+			source.tracks = source.tracks.slice(0, 1);
+			expect(
+				await prepareTransmux("https://example.test/single.mp4", "probe", {
+					languages: [],
+					track: null,
+				}),
+			).toBeNull();
+		});
+	});
+
 	it("starts the fallback on the preferred language", async () => {
 		const session = await prepareTransmux(
 			"https://example.test/multi.mp4",

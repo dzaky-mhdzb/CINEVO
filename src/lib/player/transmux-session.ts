@@ -289,6 +289,19 @@ function outputChannelCount(): number {
 	}
 }
 
+/**
+ * A phone or a tablet: a touch screen first, as the player's other touch
+ * rules tell one (see `mobile.svelte.ts`). A lossy track decodes past full
+ * scale wherever it was mastered hot, and a phone clips that where a computer's
+ * mixer has the headroom, so a copied stereo dub crackled there although
+ * nothing folds it.
+ */
+function onPhone(): boolean {
+	return (
+		typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches
+	);
+}
+
 interface PlanContext {
 	videoCodec: string;
 	reason: TransmuxReason;
@@ -296,6 +309,8 @@ interface PlanContext {
 	encoded: EncodedCodec | null;
 	/** What the device plays out, from `outputChannelCount`. */
 	outputChannels: number;
+	/** Every track goes through the limiter, from `onPhone`. */
+	phone: boolean;
 }
 
 /** The track decoded and re-encoded to stereo, when this browser can. */
@@ -337,16 +352,18 @@ async function planAudio(
 			? { track, mime: copyMime, copy: true, native: true }
 			: null;
 	const refused = copy !== null && (await copyRefused(track, context.encoded));
-	// Surround the browser would fold itself (see `foldsDown`) is folded here.
+	// Surround the browser would fold itself (see `foldsDown`) is folded here,
+	// and on a phone every track is limited (see `onPhone`).
 	const fold = foldsDown(
 		await track.getNumberOfChannels(),
 		context.outputChannels,
 	);
-	if (copy && !(fold || refused)) {
+	if (copy && !(fold || refused || context.phone)) {
 		return copy;
 	}
-	// Surround that can't be re-encoded is still copied, as the browser's own
-	// fold beats silence; a copy MSE refuses would only fail the append.
+	// A track that can't be re-encoded is still copied, as the browser's own
+	// fold (or a clipped peak) beats silence; a copy MSE refuses would only fail
+	// the append.
 	return (await convertedPlan(track, context, fold)) ?? (refused ? null : copy);
 }
 
@@ -392,6 +409,7 @@ async function open(
 		copyable: new Mp4OutputFormat().getSupportedCodecs(),
 		encoded: await encodableCodec(),
 		outputChannels: outputChannelCount(),
+		phone: onPhone(),
 	};
 	const plans = await Promise.all(
 		(await input.getAudioTracks()).map((track) => planAudio(track, context)),
@@ -421,8 +439,9 @@ async function open(
  * One file re-muxed into a `<video>` through MSE : video packets untouched,
  * each audio track copied when the browser decodes it, else decoded (in WASM
  * when the browser can't) and re-encoded to stereo; so is surround on a device
- * that plays out stereo. Runs `AHEAD_SECONDS` past the playhead and restarts
- * from the keyframe before any seek that leaves the buffer.
+ * that plays out stereo, and every track on a phone. Runs `AHEAD_SECONDS` past
+ * the playhead and restarts from the keyframe before any seek that leaves the
+ * buffer.
  */
 export class TransmuxSession {
 	readonly audioTracks: AudioTrackOption[];

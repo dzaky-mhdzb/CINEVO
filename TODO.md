@@ -2,17 +2,20 @@
 
 ## Open
 
-- [ ] **Phone audio: confirm the surround fold on a real phone.** Chrome folds
-      5.1 to stereo by adding the center, surrounds and LFE into each side with
-      no headroom, so a phone crackled on every loud scene of a surround track
-      it decodes itself (AAC, Opus, FLAC). The in-browser fix now takes such a
-      track over wherever Web Audio reports two output channels, folds and
-      limits it (peaks at -2 dBFS), and re-encodes it to stereo;
-      `silent-audio.spec.ts` checks MSE gets stereo for `aac-surround.mkv`, and
-      the volume boost's worklet limits after its gain. Not tried on a phone: an
-      anime BluRay rip with an English AAC 5.1 dub (My Hero Academia S1E1) plays
-      its loud scenes clean on Android Chrome, the start and seeks stay quick
-      with the extra decode and encode, and the boost at 300% holds.
+- [ ] **Phone audio: confirm the stereo dubs on a real phone.** A lossy track
+      mastered hot decodes past full scale, and a phone clips it; Chrome's own
+      fold of 5.1 to stereo made it worse (the center, surrounds and LFE added
+      into each side with no headroom). The in-browser fix folds surround itself
+      wherever Web Audio reports two output channels, and on a touch-first
+      device (`pointer: coarse`) re-encodes every track it takes over through
+      the limiter (peaks at -2 dBFS), stereo dubs included.
+      `silent-audio.spec.ts` checks MSE gets stereo for `aac-surround.mkv`,
+      `audio-headroom.spec.ts` that a phone plays both hot dubs of
+      `dual-aac-hot.mkv` under 0.9, and the volume boost's worklet limits after
+      its gain. The English AAC 5.1 dub of an anime BluRay rip (My Hero Academia
+      S1E1) now plays clean on Android Chrome. Not tried on a phone: its
+      Japanese and Italian AAC 2.0 dubs, that the start and seeks stay quick
+      with the extra decode and encode, and the boost at 300%.
 - [ ] **Payments: try BinderPay's sandbox for real.** Packages, the checkout,
       the webhook and the status check are unit-tested against a faked
       BinderPay, and `cinevo-payments.spec.ts` covers prices, discounts and
