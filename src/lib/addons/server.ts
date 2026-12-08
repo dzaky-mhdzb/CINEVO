@@ -7,6 +7,7 @@ import { getRequestEvent } from "$app/server";
 import * as queries from "./catalog-queries.ts";
 import { AddonClient } from "./client.ts";
 import type { DirectoryAddon, DirectorySource } from "./directory.ts";
+import * as discover from "./discover-queries.ts";
 import { fetchManifest, parseAddonUrl } from "./manifest.ts";
 import { isPinned, withPinned } from "./pinned.ts";
 import { pinnedAddons } from "./pinned-config.ts";
@@ -274,6 +275,28 @@ export async function similarToTitle(
 ): Promise<{ metas: MetaPreview[] }> {
 	const { client, registry } = await getAddonClient();
 	return queries.similarToTitle(client, registry, { type, id, genres });
+}
+
+/** One page of what the addons hold for the search page's filters. */
+export async function discoverTitles(
+	filters: discover.DiscoverFilters,
+	cursor?: discover.DiscoverCursor,
+): Promise<discover.DiscoverPage> {
+	const { client, registry } = await getAddonClient();
+	return discover.discoverPage(client, registry, filters, { cursor });
+}
+
+/** The genres the catalogs of each type can be asked for. */
+export async function discoverGenreChoices(): Promise<
+	Record<discover.DiscoverType, string[]>
+> {
+	const { registry } = await getRegistry();
+	return {
+		all: discover.discoverGenres(registry, "all"),
+		movie: discover.discoverGenres(registry, "movie"),
+		series: discover.discoverGenres(registry, "series"),
+		anime: discover.discoverGenres(registry, "anime"),
+	};
 }
 
 export async function catalogPage(selector: queries.CatalogSelector): Promise<{

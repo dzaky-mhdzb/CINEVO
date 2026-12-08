@@ -1,10 +1,11 @@
 /**
- * The search page's filters. They narrow what the page already has (results
- * or the discovery rows), so nothing here costs an addon call. They live in
- * the URL (`?type=&genre=&released=&rating=`) like the library's.
+ * The search page's filters. With a query they narrow its results. Without
+ * one, a genre or a release range asks the catalogs for it (see
+ * `#lib/addons/discover-queries.ts`) and the rest narrows what they send.
+ * They live in the URL (`?type=&genre=&released=&rating=`) like the library's.
  */
 
-export const SEARCH_TYPES = ["all", "movie", "series"] as const;
+export const SEARCH_TYPES = ["all", "movie", "series", "anime"] as const;
 export const SEARCH_RELEASES = [
 	"any",
 	"recent",
@@ -22,6 +23,7 @@ export interface SearchFilters {
 }
 
 interface Filterable {
+	id?: string;
 	type: string;
 	genres?: string[];
 	releaseInfo?: string;
@@ -52,9 +54,46 @@ export function activeSearchFilters(filters: SearchFilters): number {
 	);
 }
 
+/**
+ * Anime by where it comes from: an anime catalog types its titles movie or
+ * series, but their ids are Kitsu's, MyAnimeList's or AniList's.
+ */
+export function isAnime(meta: Filterable): boolean {
+	return (
+		meta.type === "anime" || /^(kitsu|mal|anilist|anidb):/.test(meta.id ?? "")
+	);
+}
+
 function releaseYear(meta: Filterable): number | null {
 	const year = Number.parseInt(meta.releaseInfo ?? "", 10);
 	return Number.isFinite(year) ? year : null;
+}
+
+function matchesType(meta: Filterable, type: SearchFilters["type"]): boolean {
+	if (type === "all") {
+		return true;
+	}
+	return type === "anime" ? isAnime(meta) : meta.type === type;
+}
+
+function matchesReleased(
+	meta: Filterable,
+	released: SearchFilters["released"],
+	now: Date,
+): boolean {
+	if (released === "any") {
+		return true;
+	}
+	const year = releaseYear(meta);
+	if (year === null) {
+		return false;
+	}
+	return {
+		recent: year >= now.getFullYear() - 4,
+		"2010s": year >= 2010 && year <= 2019,
+		"2000s": year >= 2000 && year <= 2009,
+		older: year < 2000,
+	}[released];
 }
 
 /** A title missing the field a filter asks about doesn't pass that filter. */
@@ -63,34 +102,19 @@ export function matchesSearchFilters(
 	filters: SearchFilters,
 	now = new Date(),
 ): boolean {
-	if (filters.type !== "all" && meta.type !== filters.type) {
+	if (!matchesType(meta, filters.type)) {
 		return false;
 	}
 	if (filters.genre && !meta.genres?.includes(filters.genre)) {
 		return false;
 	}
-	if (filters.released !== "any") {
-		const year = releaseYear(meta);
-		if (year === null) {
-			return false;
-		}
-		const passes = {
-			recent: year >= now.getFullYear() - 4,
-			"2010s": year >= 2010 && year <= 2019,
-			"2000s": year >= 2000 && year <= 2009,
-			older: year < 2000,
-		}[filters.released];
-		if (!passes) {
-			return false;
-		}
+	if (!matchesReleased(meta, filters.released, now)) {
+		return false;
 	}
-	if (filters.rating !== "any") {
-		const rating = Number(meta.imdbRating);
-		if (!(rating >= Number(filters.rating))) {
-			return false;
-		}
-	}
-	return true;
+	return (
+		filters.rating === "any" ||
+		Number(meta.imdbRating) >= Number(filters.rating)
+	);
 }
 
 /** Every genre among `metas`, for the Genre filter's choices. */

@@ -69,3 +69,32 @@ describe("genresOf", () => {
 		expect(genresOf([heat, show, heat])).toEqual(["Comedy", "Crime", "Drama"]);
 	});
 });
+
+describe("the anime type", () => {
+	const filters = (query: string) =>
+		searchFiltersFrom(new URLSearchParams(query));
+	const kitsu = { id: "kitsu:7442", type: "series", genres: ["Action"] };
+	it("keeps titles from an anime catalog, whatever their type", () => {
+		expect(matchesSearchFilters(kitsu, filters("type=anime"), NOW)).toBe(true);
+		expect(
+			matchesSearchFilters(
+				{ ...kitsu, id: "mal:16498" },
+				filters("type=anime"),
+				NOW,
+			),
+		).toBe(true);
+		expect(
+			matchesSearchFilters(
+				{ ...show, id: "tt0903747" },
+				filters("type=anime"),
+				NOW,
+			),
+		).toBe(false);
+	});
+
+	it("is a type the URL can name", () => {
+		expect(searchFiltersFrom(new URLSearchParams("type=anime")).type).toBe(
+			"anime",
+		);
+	});
+});

@@ -8,15 +8,21 @@
 	import LayoutGridIcon from "@lucide/svelte/icons/layout-grid";
 	import SearchIcon from "@lucide/svelte/icons/search";
 	import ShapesIcon from "@lucide/svelte/icons/shapes";
+	import SparklesIcon from "@lucide/svelte/icons/sparkles";
 	import StarIcon from "@lucide/svelte/icons/star";
 	import TvIcon from "@lucide/svelte/icons/tv";
 	import XIcon from "@lucide/svelte/icons/x";
 	import { untrack } from "svelte";
+	import { toast } from "svelte-sonner";
+	import { discoverMore } from "#lib/addons/addons.remote.js";
+	import type { DiscoverCursor } from "#lib/addons/discover-queries.js";
+	import type { MetaPreview } from "#lib/addons/index.js";
 	import QueryError from "#lib/components/feedback/query-error.svelte";
 	import ChoiceList from "#lib/components/layout/choice-list.svelte";
 	import FilterDrawer from "#lib/components/layout/filter-drawer.svelte";
 	import MediaGrid from "#lib/components/media/grid.svelte";
 	import MediaRow from "#lib/components/media/row.svelte";
+	import { Button } from "#lib/components/ui/button/index.js";
 	import { Input } from "#lib/components/ui/input/index.js";
 	import { streamed } from "#lib/core/stream.svelte.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
@@ -24,6 +30,7 @@
 	import {
 		activeSearchFilters,
 		genresOf,
+		isAnime,
 		matchesSearchFilters,
 		SEARCH_RATINGS,
 		SEARCH_RELEASES,
@@ -160,17 +167,116 @@
 		}
 	});
 
-	const groups = $derived.by(() => {
-		const metas = (results?.metas ?? []).filter((meta) =>
-			matchesSearchFilters(meta, filters),
-		);
-		const movies = metas.filter((meta) => meta.type === "movie");
-		const series = metas.filter((meta) => meta.type === "series");
-		const other = metas.filter(
+	// Anime gets its own section: its titles are typed movie / series too.
+	function byType(metas: MetaPreview[]) {
+		const anime = metas.filter(isAnime);
+		const rest = metas.filter((meta) => !isAnime(meta));
+		const movies = rest.filter((meta) => meta.type === "movie");
+		const series = rest.filter((meta) => meta.type === "series");
+		const other = rest.filter(
 			(meta) => meta.type !== "movie" && meta.type !== "series",
 		);
-		return { movies, series, other };
+		return { movies, series, anime, other };
+	}
+
+	const groups = $derived(
+		byType(
+			(results?.metas ?? []).filter((meta) =>
+				matchesSearchFilters(meta, filters),
+			),
+		),
+	);
+
+	// No query, and a type, a genre or a release range picked: the load asked
+	// the catalogs that serve it (Discover-style), so the page shows what the
+	// addons hold instead of only what the rows below already had. `null`
+	// once ready is a failure; no source at all means no catalog can be asked
+	// for it, and the rows are narrowed as before.
+	const discovering = $derived(
+		!term &&
+			(filters.type !== "all" ||
+				filters.genre !== "" ||
+				filters.released !== "any"),
+	);
+	const discoverStream = streamed(
+		() => data.discover ?? undefined,
+		null as Awaited<typeof data.discover>,
+	);
+	const discovered = $derived(discoverStream.current);
+	const discoverLoading = $derived(discovering && !discoverStream.ready);
+	const discoverFailed = $derived(
+		discovering && discoverStream.ready && discovered === null,
+	);
+	const discoverByCatalog = $derived(
+		discovering && (!discoverStream.ready || (discovered?.sources ?? 1) > 0),
+	);
+
+	let moreDiscovered = $state<MetaPreview[]>([]);
+	let discoverCursor = $state<DiscoverCursor | null>(null);
+	let discoverDone = $state(false);
+	let loadingMoreDiscovered = $state(false);
+	// New filters, a new first page: drop what "Load more" appended.
+	$effect(() => {
+		void discovered;
+		moreDiscovered = [];
+		discoverCursor = null;
+		discoverDone = false;
 	});
+	const discoverExhausted = $derived(
+		discoverCursor === null ? (discovered?.done ?? true) : discoverDone,
+	);
+
+	// The addon already applied the type (the catalogs asked are of it) and
+	// the genre (TMDB's titles carry none to check). The release range is
+	// checked again: a year catalog strays a year either side, and a plain
+	// catalog has every year. Rating is only ever narrowed here.
+	const discoveredGroups = $derived.by(() => {
+		const narrow = { ...filters, type: "all" as const, genre: "" };
+		const seen = new Set<string>();
+		return byType(
+			[...(discovered?.metas ?? []), ...moreDiscovered].filter((meta) => {
+				const key = `${meta.type}:${meta.id}`;
+				if (seen.has(key) || !matchesSearchFilters(meta, narrow)) {
+					return false;
+				}
+				seen.add(key);
+				return true;
+			}),
+		);
+	});
+	const discoveredCount = $derived(
+		Object.values(discoveredGroups).reduce(
+			(count, group) => count + group.length,
+			0,
+		),
+	);
+
+	async function loadMoreDiscovered() {
+		const base = discovered;
+		if (!base || loadingMoreDiscovered) {
+			return;
+		}
+		loadingMoreDiscovered = true;
+		try {
+			const next = await discoverMore({
+				type: filters.type,
+				genre: filters.genre,
+				released: filters.released,
+				cursor: discoverCursor ?? base.cursor,
+			});
+			// The filters changed while this page was on its way.
+			if (discovered !== base) {
+				return;
+			}
+			moreDiscovered = [...moreDiscovered, ...next.metas];
+			discoverCursor = next.cursor;
+			discoverDone = next.done;
+		} catch {
+			toast.error(m.search_failed());
+		} finally {
+			loadingMoreDiscovered = false;
+		}
+	}
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
@@ -194,13 +300,25 @@
 			.filter((row) => row.metas.length > 0),
 	);
 	const browseTitles = $derived(catalogTitles(browseRows));
-	// The Genre choices come from what's on the page, unfiltered.
-	const genres = $derived(
-		genresOf([
-			...(results?.metas ?? []),
-			...browseStream.current.slice(0, 8).flatMap((row) => row.metas),
-		]),
+	// The Genre choices: what the catalogs can be asked for, else what's on
+	// the page, unfiltered. The picked genre stays listed after a type switch.
+	const genreChoicesStream = streamed(
+		() => data.genreChoices,
+		null as Awaited<typeof data.genreChoices>,
 	);
+	const genres = $derived.by(() => {
+		const offered = genreChoicesStream.current?.[filters.type] ?? [];
+		const listed =
+			offered.length > 0
+				? offered
+				: genresOf([
+						...(results?.metas ?? []),
+						...browseStream.current.slice(0, 8).flatMap((row) => row.metas),
+					]);
+		return filters.genre && !listed.includes(filters.genre)
+			? [filters.genre, ...listed]
+			: listed;
+	});
 	const filterGroups = $derived([
 		{
 			key: "type",
@@ -209,18 +327,18 @@
 			fallback: "all",
 			options: SEARCH_TYPES.map((value) => ({
 				value,
-				icon:
-					value === "movie"
-						? FilmIcon
-						: value === "series"
-							? TvIcon
-							: LayoutGridIcon,
-				label:
-					value === "movie"
-						? m.common_movies()
-						: value === "series"
-							? m.common_series()
-							: m.library_filter_all(),
+				icon: {
+					all: LayoutGridIcon,
+					movie: FilmIcon,
+					series: TvIcon,
+					anime: SparklesIcon,
+				}[value],
+				label: {
+					all: m.library_filter_all(),
+					movie: m.common_movies(),
+					series: m.common_series(),
+					anime: m.search_type_anime(),
+				}[value],
 			})),
 		},
 		{
@@ -276,6 +394,57 @@
 	]);
 	const browseLoading = $derived(!browseStream.ready);
 </script>
+
+{#snippet grouped(found: ReturnType<typeof byType>)}
+  {#if found.movies.length > 0}
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl font-semibold tracking-tight">{m.common_movies()}</h2>
+      <MediaGrid items={found.movies} />
+    </section>
+  {/if}
+  {#if found.series.length > 0}
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl font-semibold tracking-tight">{m.common_series()}</h2>
+      <MediaGrid items={found.series} />
+    </section>
+  {/if}
+  {#if found.anime.length > 0}
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl font-semibold tracking-tight">{m.search_type_anime()}</h2>
+      <MediaGrid items={found.anime} />
+    </section>
+  {/if}
+  {#if found.other.length > 0}
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl font-semibold tracking-tight">{m.search_other()}</h2>
+      <MediaGrid items={found.other} />
+    </section>
+  {/if}
+{/snippet}
+
+{#snippet discoveredTitles()}
+  {#if discoverLoading}
+    <MediaGrid items={[]} loading skeletonCount={12} />
+  {:else if discoverFailed}
+    <QueryError message={m.search_failed()} onRetry={() => invalidateAll()} />
+  {:else}
+    {#if discoveredCount === 0}
+      <p class="text-sm text-muted-foreground">{m.library_no_match()}</p>
+    {/if}
+    {@render grouped(discoveredGroups)}
+    {#if !discoverExhausted}
+      <div class="flex justify-center pt-2">
+        <Button
+          variant="outline"
+          disabled={loadingMoreDiscovered}
+          onclick={loadMoreDiscovered}
+        >
+          {loadingMoreDiscovered ? m.common_loading() : m.discover_load_more()}
+        </Button>
+      </div>
+    {/if}
+  {/if}
+{/snippet}
 
 {#snippet discoverRows()}
   {#if browseLoading}
@@ -366,7 +535,11 @@
         </div>
       </div>
     {/if}
-    {@render discoverRows()}
+    {#if discoverByCatalog}
+      {@render discoveredTitles()}
+    {:else}
+      {@render discoverRows()}
+    {/if}
   {:else if resultsFailed}
     <QueryError
       message={m.search_failed()}
@@ -383,23 +556,6 @@
       {@render discoverRows()}
     </div>
   {:else}
-    {#if groups.movies.length > 0}
-      <section class="flex flex-col gap-3">
-        <h2 class="text-xl font-semibold tracking-tight">{m.common_movies()}</h2>
-        <MediaGrid items={groups.movies} />
-      </section>
-    {/if}
-    {#if groups.series.length > 0}
-      <section class="flex flex-col gap-3">
-        <h2 class="text-xl font-semibold tracking-tight">{m.common_series()}</h2>
-        <MediaGrid items={groups.series} />
-      </section>
-    {/if}
-    {#if groups.other.length > 0}
-      <section class="flex flex-col gap-3">
-        <h2 class="text-xl font-semibold tracking-tight">{m.search_other()}</h2>
-        <MediaGrid items={groups.other} />
-      </section>
-    {/if}
+    {@render grouped(groups)}
   {/if}
 </div>

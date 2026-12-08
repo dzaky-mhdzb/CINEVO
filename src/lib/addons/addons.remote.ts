@@ -12,6 +12,7 @@ import { pinnedAddons } from "./pinned-config.ts";
 import {
 	addonOwner,
 	catalogPage,
+	discoverTitles,
 	getRegistry,
 	invalidateRegistry,
 	profileAddonRows,
@@ -183,6 +184,18 @@ export const browseCatalog = query(catalogSchema, async (selector) => {
 	}
 	return page;
 });
+
+/** The search page's "Load more" over its filters. The first page comes from
+ *  the search load : see `discoverTitles` in `server.ts`. */
+export const discoverMore = query(
+	v.object({
+		type: v.picklist(["all", "movie", "series", "anime"]),
+		genre: v.pipe(v.string(), v.maxLength(100)),
+		released: v.picklist(["any", "recent", "2010s", "2000s", "older"]),
+		cursor: v.record(v.pipe(v.string(), v.maxLength(500)), v.number()),
+	}),
+	({ cursor, ...filters }) => discoverTitles(filters, cursor),
+);
 
 /** One-off client lookups (e.g. "mark all watched" from a poster). The
  *  detail / player loads call `titleMeta` directly. */
