@@ -152,6 +152,7 @@
           srcset={bd?.srcset}
           sizes={bd?.sizes}
           alt=""
+          fetchpriority="high"
           onload={() => (backdropLoaded = true)}
           class={`animate-hero-zoom size-full object-cover object-top transition-opacity duration-700 ${backdropLoaded ? "opacity-100" : "opacity-0"}`}
         />
