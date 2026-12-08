@@ -28,7 +28,7 @@
         loading="lazy"
         decoding="async"
         onerror={() => (stillFailed = true)}
-        class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+        class="size-full object-cover"
       />
     {:else if entry.poster}
       <img
@@ -52,7 +52,7 @@
       </div>
     {/if}
     <span
-      class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-md"
+      class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-md"
     >
       {m.media_episode_prefix({ season: entry.season, episode: entry.episode })}
     </span>

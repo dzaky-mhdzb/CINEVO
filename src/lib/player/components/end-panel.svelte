@@ -52,10 +52,10 @@
   data-accent={theme.current.accent}
 >
   <div class="flex flex-col gap-1 sm:pl-72">
-    <p class="text-xs font-semibold tracking-[0.2em] text-white/50 uppercase">
+    <p class="text-sm font-medium text-white/60">
       {m.player_end_finished()}
     </p>
-    <h2 class="text-2xl font-bold sm:text-3xl">{heading}</h2>
+    <h2 class="text-2xl font-semibold sm:text-3xl">{heading}</h2>
     {#if upcoming}
       <p class="mt-1 text-sm text-white/70">
         <span class="font-semibold text-white">{airDateLabel(upcoming.airsAt)}</span>

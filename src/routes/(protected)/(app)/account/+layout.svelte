@@ -26,7 +26,7 @@
       {m.nav_account()}
     </a>
 
-    <h1 class="text-3xl font-bold tracking-tight">{current.label}</h1>
+    <h1 class="text-3xl font-medium tracking-tight">{current.label}</h1>
   {/if}
 
   <div class="min-w-0">

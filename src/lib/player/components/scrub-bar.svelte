@@ -76,7 +76,7 @@
     </div>
   {/if}
   <div
-    class="pointer-events-none absolute h-1.5 rounded-full bg-linear-to-r from-primary/60 to-primary shadow-[0_0_12px_var(--color-primary)] transition-all group-hover/scrub:h-2"
+    class="pointer-events-none absolute h-1.5 rounded-full bg-primary group-hover/scrub:h-2"
     style={`width: ${progressRatio * 100}%`}
   ></div>
   <!-- Chapter boundaries : a gap cut into the track. -->

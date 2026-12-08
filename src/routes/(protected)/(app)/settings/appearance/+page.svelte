@@ -84,13 +84,13 @@
             aria-pressed={theme.current.darkStyle === option.value}
             onclick={() => update({ darkStyle: option.value })}
             class={cn(
-              "flex flex-col items-start gap-0.5 rounded-2xl border px-3.5 py-2.5 text-left text-sm transition",
+              "flex flex-col items-start gap-0.5 rounded-xl border px-4 py-3 text-left text-sm transition-colors",
               theme.current.darkStyle === option.value
-                ? "border-primary bg-primary/10 ring-1 ring-primary"
-                : "border-border/60 hover:border-border",
+                ? "border-foreground/40 bg-foreground/6"
+                : "border-border hover:border-foreground/20",
             )}
           >
-            <span class="font-semibold">{option.label}</span>
+            <span class="font-medium">{option.label}</span>
             <span class="text-xs text-muted-foreground">{option.hint}</span>
           </button>
         {/each}

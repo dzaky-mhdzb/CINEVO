@@ -90,7 +90,7 @@
 </div>
 
 <style>
-	/* Fades into the page through a mask, so whatever paints behind (the aurora) shows through without a seam. */
+	/* Fades into the page through a mask, so the page behind shows through without a seam. */
 	.poster-wall {
 		mask-image: linear-gradient(to bottom, #000 30%, transparent 95%);
 	}

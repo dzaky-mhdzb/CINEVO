@@ -41,12 +41,12 @@
 	<Card.Content class="flex flex-col gap-4">
 		<div class="grid gap-4 sm:grid-cols-2">
 			<div>
-				<p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">{m.common_email()}</p>
+				<p class="text-xs text-muted-foreground">{m.common_email()}</p>
 				<p class="mt-1 truncate">{data.user?.email ?? m.account_unknown()}</p>
 			</div>
 			{#if memberSince}
 				<div>
-					<p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">{m.account_member_since()}</p>
+					<p class="text-xs text-muted-foreground">{m.account_member_since()}</p>
 					<p class="mt-1">{memberSince}</p>
 				</div>
 			{/if}

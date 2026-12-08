@@ -75,7 +75,7 @@
 
 
 				<Field.Field>
-					<Button type="submit" class="h-11 rounded-full" disabled={signUp.pending > 0}>
+					<Button type="submit" class="h-11 rounded-lg text-sm" disabled={signUp.pending > 0}>
 						{#if signUp.pending > 0}
 							<Spinner data-icon="inline-start" />
 						{/if}

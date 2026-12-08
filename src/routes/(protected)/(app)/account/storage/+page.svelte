@@ -56,7 +56,7 @@
 			<div class="overflow-x-auto">
 				<table class="w-full text-sm">
 					<thead>
-						<tr class="border-b border-border text-left text-xs tracking-wide text-muted-foreground uppercase">
+						<tr class="border-b border-border text-left text-xs font-medium text-muted-foreground">
 							<th class="py-2 pr-4 font-medium">{m.account_profile()}</th>
 							{#each columns as column (column.key)}
 								<th class="py-2 pr-4 text-right font-medium">{column.label}</th>

@@ -23,7 +23,6 @@
 	import MobileTabBar from "#lib/components/chrome/mobile-tab-bar.svelte";
 	import ProfileAvatar from "#lib/components/chrome/profile-avatar.svelte";
 	import PullToRefresh from "#lib/components/chrome/pull-to-refresh.svelte";
-	import AuroraBackground from "#lib/components/layout/aurora-background.svelte";
 	import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 	import { downloads } from "#lib/downloads/manager.svelte.js";
 	import { m } from "#lib/i18n/index.js";
@@ -248,12 +247,6 @@
     data-accent={accent}
     data-amoled={amoled}
 >
-    <!-- The app-wide aurora : what the glass surfaces blur. Off behind the
-         player, where nothing shows through and it would only burn GPU. -->
-    {#if !immersive}
-        <AuroraBackground fixed class="-z-10 opacity-25 dark:opacity-50" />
-    {/if}
-
     <!-- `data-accent` / `data-amoled` repeat the root's: `.dark` redeclares
          `--primary`, which would otherwise shadow the chosen accent here. -->
     <header
@@ -279,7 +272,7 @@
         >
             <a
                 href={resolve("/(protected)/(app)")}
-                class="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight"
+                class="flex shrink-0 items-center gap-2 text-lg font-medium tracking-tight"
                 aria-label={m.shell_logo_home()}
             >
                 <!-- The wordmark is white artwork: a dark copy for light
@@ -322,13 +315,16 @@
                             tabindex={onSettings ? -1 : undefined}
                             aria-current={active ? "page" : undefined}
                             class={cn(
-                                "flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium transition-colors",
+                                "relative flex items-center gap-2 rounded-md px-3 py-1.5 font-medium transition-colors",
+                                // The playhead: a short accent line under the
+                                // current page, the same mark as a title's
+                                // watch progress.
                                 active
-                                    ? "bg-primary/15 text-foreground"
+                                    ? "text-foreground after:absolute after:inset-x-3 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-primary"
                                     : "text-muted-foreground hover:text-foreground",
                             )}
                         >
-                            <item.icon class="size-3.5" />
+                            <item.icon class="size-4" />
                             {item.label}
                         </a>
                     {/each}
@@ -360,13 +356,16 @@
                             tabindex={onSettings ? undefined : -1}
                             aria-current={active ? "page" : undefined}
                             class={cn(
-                                "flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium transition-colors",
+                                "relative flex items-center gap-2 rounded-md px-3 py-1.5 font-medium transition-colors",
+                                // The playhead: a short accent line under the
+                                // current page, the same mark as a title's
+                                // watch progress.
                                 active
-                                    ? "bg-primary/15 text-foreground"
+                                    ? "text-foreground after:absolute after:inset-x-3 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-primary"
                                     : "text-muted-foreground hover:text-foreground",
                             )}
                         >
-                            <section.icon class="size-3.5" />
+                            <section.icon class="size-4" />
                             {section.label}
                         </a>
                     {/each}

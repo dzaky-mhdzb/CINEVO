@@ -157,7 +157,7 @@
       <section class="flex flex-col gap-3">
         <div class="flex items-center gap-3">
           <h2
-            class="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+            class="text-sm font-medium text-muted-foreground"
           >
             {label}
           </h2>

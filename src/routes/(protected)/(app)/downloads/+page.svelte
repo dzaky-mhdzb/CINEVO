@@ -53,7 +53,7 @@
 
 <div class="flex flex-col gap-6">
 	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-bold tracking-tight">{m.nav_downloads()}</h1>
+		<h1 class="text-3xl font-medium tracking-tight">{m.nav_downloads()}</h1>
 		<p class="text-sm text-muted-foreground">
 			{m.downloads_subtitle()}
 			{#if downloads.folder}

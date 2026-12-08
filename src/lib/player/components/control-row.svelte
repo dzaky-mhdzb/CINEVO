@@ -90,7 +90,7 @@
             ? m.common_play()
             : m.player_pause()}
         onclick={player.togglePlay}
-        class="size-10 rounded-full bg-white text-black shadow-[0_0_20px_rgb(255_255_255/0.25)] transition-transform hover:scale-105 hover:bg-white/85 hover:text-black dark:hover:bg-white/85 [&_svg]:size-5"
+        class="size-10 rounded-full bg-white text-black transition-transform hover:scale-105 hover:bg-white/85 hover:text-black dark:hover:bg-white/85 [&_svg]:size-5"
       >
         {#if transport.ended}
           <RotateCwIcon />

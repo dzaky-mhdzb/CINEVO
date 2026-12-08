@@ -54,7 +54,7 @@
       {/if}
     </span>
     <span class="flex min-w-0 flex-col gap-0.5">
-      <span id="access-title" class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+      <span id="access-title" class="text-xs text-muted-foreground">
         {m.settings_access_title()}
       </span>
       {#if daysLeft === null}

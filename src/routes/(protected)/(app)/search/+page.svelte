@@ -464,7 +464,7 @@
 
 <div class="flex flex-col gap-8">
   <div class="flex flex-col gap-4">
-    <h1 class="text-3xl font-bold tracking-tight">{m.nav_search()}</h1>
+    <h1 class="text-3xl font-medium tracking-tight">{m.nav_search()}</h1>
     <div class="flex items-center gap-2">
       <form onsubmit={submit} class="relative flex-1">
         <SearchIcon

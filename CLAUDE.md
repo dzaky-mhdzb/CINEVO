@@ -111,9 +111,9 @@ prop-type helpers only).
 - **`components/`** : shared UI, grouped by what it renders. `media/` (poster,
   row, grid, hero, cast, ratings, a title's cards), `chrome/` (app shell :
   banners, notices, avatar, tab bar), `layout/` (presentational shells :
-  `scroll-rail`, `aurora-background`), `feedback/` (`empty-state`,
-  `query-error`), and `ui/` : the shadcn-svelte primitives, **CLI-managed, don't
-  hand-edit or move them**.
+  `scroll-rail`, `choice-list`), `feedback/` (`empty-state`, `query-error`), and
+  `ui/` : the shadcn-svelte primitives, **CLI-managed, don't hand-edit or move
+  them**.
 - **`player/`** : everything the video player is, and nothing else.
   `components/` (its Svelte UI), `state/` (its `.svelte.ts` controllers), and
   pure logic at the top level (`format.ts`, `keymap.ts`, `codec-support.ts`,

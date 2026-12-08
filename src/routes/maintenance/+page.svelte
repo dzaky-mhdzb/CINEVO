@@ -22,7 +22,7 @@
       <WrenchIcon class="size-8" aria-hidden="true" />
     </span>
     <div class="flex flex-col gap-2">
-      <h1 id="maintenance-title" class="text-2xl font-bold tracking-tight">
+      <h1 id="maintenance-title" class="text-2xl font-medium tracking-tight">
         {m.maintenance_title()}
       </h1>
       <!-- The admin's own words: shown as written, line breaks kept. -->

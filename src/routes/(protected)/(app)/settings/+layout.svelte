@@ -69,7 +69,7 @@
 
     <div class="flex flex-col gap-1.5">
       <div class="flex items-center gap-3">
-        <h1 class="text-3xl font-bold tracking-tight">{current.label}</h1>
+        <h1 class="text-3xl font-medium tracking-tight">{current.label}</h1>
         {#if saveState === "saving"}
           <span class="text-xs text-muted-foreground">{m.settings_saving()}</span>
         {:else if saveState === "saved"}

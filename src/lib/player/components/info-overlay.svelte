@@ -104,7 +104,7 @@
           >
             <div class="flex shrink-0 items-center gap-3">
               <span
-                class="flex flex-1 items-center gap-1.5 text-xs font-semibold tracking-[0.2em] text-white/50 uppercase"
+                class="flex flex-1 items-center gap-1.5 text-sm font-medium text-white/60"
               >
                 <InfoIcon class="size-3.5" />
                 {eyebrow}
@@ -149,7 +149,7 @@
                   {/if}
                 {:else}
                   <h2
-                    class="text-2xl font-bold tracking-tight text-balance sm:text-3xl @7xl:text-5xl"
+                    class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl @7xl:text-5xl"
                   >
                     {headline}
                   </h2>
@@ -205,7 +205,7 @@
                     {#each facts as [label, value] (label)}
                       <div class="flex flex-col">
                         <dt
-                          class="text-xs font-semibold tracking-wide text-white/40 uppercase"
+                          class="text-xs text-white/50"
                         >
                           {label}
                         </dt>

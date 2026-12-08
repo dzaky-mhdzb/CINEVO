@@ -1,10 +1,13 @@
 <script lang="ts" module>
-	// The primary CTA is a full-width pill and the rest a row of icon-over-label
-	// tiles under it, like the Nuvio app.
+	// One row: the primary CTA, at most one labelled secondary next to it, and
+	// any further actions as square icon buttons (their label is `sr-only`
+	// inside, plus a `title` for the pointer).
 	export const heroPrimary =
-		"h-12 basis-full rounded-full bg-white text-base text-black hover:bg-white/90";
+		"h-12 gap-2 rounded-lg bg-white px-6 text-base text-black hover:bg-white/90 has-data-[icon=inline-start]:pl-5 has-data-[icon=inline-end]:pr-5";
 	export const heroSecondary =
-		"glass-button h-auto min-w-0 flex-1 basis-0 flex-col gap-1.5 rounded-2xl px-1 py-2.5 text-[11px] leading-tight whitespace-normal";
+		"glass-button h-12 gap-2 rounded-lg px-5 text-sm has-data-[icon=inline-start]:pl-4";
+	export const heroIcon =
+		"glass-button size-12 rounded-lg px-0 has-data-[icon=inline-start]:pl-0 [&_svg:not([class*='size-'])]:size-5";
 </script>
 
 <script lang="ts">
@@ -118,8 +121,8 @@
     data-amoled={amoled ? "true" : undefined}
     data-accent={accent}
   >
-    <!-- On a dark page, fades out at the bottom so the app aurora runs on under
-         it with no seam. Not in light mode : the hero stays dark there, and
+    <!-- On a dark page, fades out at the bottom so the page runs on under it
+         with no seam. Not in light mode : the hero stays dark there, and
          fading it into white would wash out the text sitting on it. -->
     <div
       class={`absolute inset-0 -z-10 ${bleedIntoPage ? "mask-[linear-gradient(to_bottom,black_70%,transparent)]" : ""}`}
@@ -207,7 +210,7 @@
       <div class="flex max-w-2xl flex-col gap-4">
         {#if eyebrow}
           <span
-            class="text-xs font-semibold tracking-[0.22em] text-primary uppercase"
+            class="text-sm font-medium text-white/70"
           >
             {eyebrow}
           </span>
@@ -226,7 +229,7 @@
         {:else}
           <svelte:element
             this={headingTag}
-            class="text-4xl font-bold tracking-tight text-balance drop-shadow-md lg:text-6xl"
+            class="text-4xl font-semibold tracking-[-0.03em] text-balance drop-shadow-md lg:text-6xl"
           >
             {title}
           </svelte:element>
@@ -237,18 +240,10 @@
             class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-foreground/70"
           >
             {#if flag}
-              <span
-                class="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary"
-              >
-                {flag}
-              </span>
+              <span class="text-accent-label">{flag}</span>
             {/if}
             {#if network}
-              <span
-                class="flex items-center gap-1 rounded-full bg-foreground/10 px-2 py-0.5 text-xs font-semibold text-foreground/80"
-              >
-                {network}
-              </span>
+              <span class="text-foreground">{network}</span>
             {/if}
             {#if rating}
               <ImdbRating {rating} size="md" label class="text-foreground" />
@@ -277,7 +272,7 @@
         {/if}
 
         {#if actions}
-          <div class="mt-2 flex w-full max-w-md flex-wrap gap-2">
+          <div class="mt-2 flex w-full flex-wrap items-center gap-2">
             {@render actions()}
           </div>
         {/if}

@@ -82,13 +82,13 @@
     >
       {#if certification}
         <div
-          class="rounded-md border-2 border-white/70 px-3 py-1 text-lg font-bold tracking-wider text-white"
+          class="rounded-md border-2 border-white/70 px-3 py-1 text-lg font-semibold tracking-wider text-white"
         >
           {certification}
         </div>
       {/if}
       {#if genres.length > 0}
-        <p class="text-xs tracking-wide text-white/60 uppercase">
+        <p class="text-sm text-white/60">
           {genres.slice(0, 4).join("  ·  ")}
         </p>
       {/if}

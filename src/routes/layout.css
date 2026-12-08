@@ -13,11 +13,11 @@
 
 :root {
 	--radius: 0.625rem;
-	--background: oklch(1 0 0);
+	--background: oklch(0.985 0 0);
 	--foreground: oklch(0.145 0 0);
-	/* Glass : cards and popovers are translucent, and the `data-slot` rule in
-	   the base layer below blurs what's behind them. */
-	--card: oklch(1 0 0 / 62%);
+	/* Cards are opaque surface steps; popovers stay a touch translucent, and
+	   the `data-slot` rule in the base layer below blurs what's behind them. */
+	--card: oklch(1 0 0);
 	--card-foreground: oklch(0.145 0 0);
 	--popover: oklch(1 0 0 / 78%);
 	/* The lit top edge of a glass surface. */
@@ -55,46 +55,45 @@
 	--sidebar-accent-foreground: oklch(0.205 0 0);
 	--sidebar-border: oklch(0.922 0 0);
 	--sidebar-ring: oklch(0.708 0 0);
-	/* The aurora's second and third blobs (the first is --primary). */
-	--aurora-2: oklch(0.6 0.26 330 / 0.9);
-	--aurora-3: oklch(0.72 0.16 205 / 0.85);
 }
 
-/* Dark surfaces carry the logo's navy (hue 264) rather than a neutral grey. */
+/* Dark surfaces are graphite : a neutral ramp, so the artwork carries the
+   colour and the accent is the only hue in the chrome. Steps: sidebar 0.165,
+   page 0.19, card 0.215, raised 0.255, hover 0.29. */
 .dark {
-	--background: oklch(0.16 0.025 264);
-	--foreground: oklch(0.985 0 0);
-	--card: oklch(0.22 0.03 264 / 55%);
-	--card-foreground: oklch(0.985 0 0);
-	--popover: oklch(0.25 0.03 264 / 72%);
-	--glass-edge: oklch(1 0 0 / 9%);
-	--popover-foreground: oklch(0.985 0 0);
-	--primary: oklch(0.922 0 0);
-	--primary-foreground: oklch(0.205 0 0);
-	--secondary: oklch(0.27 0.03 264);
-	--secondary-foreground: oklch(0.985 0 0);
-	--muted: oklch(0.27 0.03 264);
-	--muted-foreground: oklch(0.72 0.02 264);
-	--accent: oklch(0.36 0.035 264);
-	--accent-foreground: oklch(0.985 0 0);
-	--destructive: oklch(0.704 0.191 22.216);
+	--background: oklch(0.19 0.002 286);
+	--foreground: oklch(0.94 0 0);
+	--card: oklch(0.215 0.003 286);
+	--card-foreground: oklch(0.94 0 0);
+	--popover: oklch(0.235 0.003 286 / 96%);
+	--glass-edge: oklch(1 0 0 / 6%);
+	--popover-foreground: oklch(0.94 0 0);
+	--primary: oklch(0.94 0 0);
+	--primary-foreground: oklch(0.19 0.002 286);
+	--secondary: oklch(0.255 0.003 286);
+	--secondary-foreground: oklch(0.94 0 0);
+	--muted: oklch(0.255 0.003 286);
+	--muted-foreground: oklch(0.72 0.006 286);
+	--accent: oklch(0.29 0.003 286);
+	--accent-foreground: oklch(0.94 0 0);
+	--destructive: oklch(0.66 0.19 23);
 	--warning: oklch(0.75 0.15 75);
 	--warning-foreground: oklch(0.86 0.13 82);
-	--border: oklch(1 0 0 / 10%);
-	--input: oklch(1 0 0 / 15%);
+	--border: oklch(1 0 0 / 8%);
+	--input: oklch(1 0 0 / 12%);
 	--ring: oklch(0.556 0 0);
 	--chart-1: oklch(0.488 0.243 264.376);
 	--chart-2: oklch(0.696 0.17 162.48);
 	--chart-3: oklch(0.769 0.188 70.08);
 	--chart-4: oklch(0.627 0.265 303.9);
 	--chart-5: oklch(0.645 0.246 16.439);
-	--sidebar: oklch(0.21 0.03 264);
-	--sidebar-foreground: oklch(0.985 0 0);
-	--sidebar-primary: oklch(0.488 0.243 264.376);
-	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.27 0.03 264);
-	--sidebar-accent-foreground: oklch(0.985 0 0);
-	--sidebar-border: oklch(1 0 0 / 10%);
+	--sidebar: oklch(0.165 0.002 286);
+	--sidebar-foreground: oklch(0.94 0 0);
+	--sidebar-primary: oklch(0.94 0 0);
+	--sidebar-primary-foreground: oklch(0.19 0.002 286);
+	--sidebar-accent: oklch(0.255 0.003 286);
+	--sidebar-accent-foreground: oklch(0.94 0 0);
+	--sidebar-border: oklch(1 0 0 / 8%);
 	--sidebar-ring: oklch(0.439 0 0);
 }
 
@@ -103,20 +102,18 @@
 /* CINEVO, the default : the logo's red-to-amber film strip. A deeper
    red-orange on light surfaces (white text on it, and it as text on white,
    both clear AA at 4.7:1), the logo's bright orange with dark text on dark
-   ones (6.7:1). The aurora takes the logo's red and amber ends. */
+   ones (6.7:1). */
 [data-accent="cinevo"] {
 	--primary: oklch(0.58 0.2 33);
 	--primary-foreground: oklch(0.985 0 0);
 	--ring: oklch(0.58 0.2 33);
 	--sidebar-primary: oklch(0.58 0.2 33);
 	--sidebar-ring: oklch(0.58 0.2 33);
-	--aurora-2: oklch(0.62 0.225 24.5 / 0.9);
-	--aurora-3: oklch(0.82 0.168 78 / 0.75);
 }
 .dark[data-accent="cinevo"],
 .dark [data-accent="cinevo"] {
 	--primary: oklch(0.7 0.185 45);
-	--primary-foreground: oklch(0.17 0.03 264);
+	--primary-foreground: oklch(0.17 0.005 286);
 	--ring: oklch(0.7 0.185 45);
 	--sidebar-primary: oklch(0.7 0.185 45);
 	--sidebar-ring: oklch(0.7 0.185 45);
@@ -243,9 +240,10 @@
 		0 24px 60px -24px rgb(0 0 0 / 0.45);
 }
 
-/* Accent-coloured small text (section headings): the raw accent sits near
-   mid-lightness, too faint for 4.5:1 on either theme, so it leans toward the
-   foreground : lighter on dark, darker on light. */
+/* Accent-coloured small text (a selected option, a badge): the raw accent
+   sits near mid-lightness, too faint for 4.5:1 on either theme, so it leans
+   toward the foreground : lighter on dark, darker on light. Section headings
+   don't use it : they are secondary text. */
 @utility text-accent-label {
 	color: color-mix(in oklch, var(--primary) 60%, var(--foreground));
 }
@@ -284,52 +282,6 @@
 	}
 }
 
-/* Slowly drifting colour clouds behind hero / auth surfaces. Three phases so the
-   blobs never sync up. Motion off under prefers-reduced-motion. */
-@utility aurora-a {
-	animation: nuvio-aurora-a 28s ease-in-out infinite alternate;
-	@media (prefers-reduced-motion: reduce) {
-		animation: none;
-	}
-}
-@utility aurora-b {
-	animation: nuvio-aurora-b 34s ease-in-out infinite alternate;
-	@media (prefers-reduced-motion: reduce) {
-		animation: none;
-	}
-}
-@utility aurora-c {
-	animation: nuvio-aurora-c 40s ease-in-out infinite alternate;
-	@media (prefers-reduced-motion: reduce) {
-		animation: none;
-	}
-}
-
-@keyframes nuvio-aurora-a {
-	from {
-		transform: translate3d(0, 0, 0) scale(1);
-	}
-	to {
-		transform: translate3d(12%, 8%, 0) scale(1.15);
-	}
-}
-@keyframes nuvio-aurora-b {
-	from {
-		transform: translate3d(0, 0, 0) scale(1.1);
-	}
-	to {
-		transform: translate3d(-10%, -6%, 0) scale(1);
-	}
-}
-@keyframes nuvio-aurora-c {
-	from {
-		transform: translate3d(0, 0, 0) scale(1);
-	}
-	to {
-		transform: translate3d(-8%, 10%, 0) scale(1.2);
-	}
-}
-
 /* Gentle breathing pulse for a loading title treatment. */
 @utility animate-soft-pulse {
 	animation: nuvio-soft-pulse 1.9s ease-in-out infinite;
@@ -348,8 +300,8 @@
 	}
 }
 
-/* Player loading mark: the brand mark breathing : scale + opacity + a soft
-   glow, all with a floor well above zero so it never dips to invisible and
+/* Player loading mark: the brand mark breathing : scale + opacity, both with
+   a floor well above zero so it never dips to invisible and
    reads as a plain static button at a glance (the failure mode of the
    previous fade-to-nothing ring animation this replaced). */
 @utility animate-loading-mark {
@@ -364,14 +316,10 @@
 	100% {
 		transform: scale(0.94);
 		opacity: 0.82;
-		filter: drop-shadow(0 0 0 transparent);
 	}
 	50% {
 		transform: scale(1.06);
 		opacity: 1;
-		filter: drop-shadow(
-			0 0 18px color-mix(in oklch, var(--primary) 55%, transparent)
-		);
 	}
 }
 

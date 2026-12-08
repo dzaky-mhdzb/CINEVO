@@ -145,7 +145,7 @@
 <div class="flex flex-col gap-8">
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div class="flex flex-col gap-1">
-      <h1 class="text-3xl font-bold tracking-tight">{m.nav_calendar()}</h1>
+      <h1 class="text-3xl font-medium tracking-tight">{m.nav_calendar()}</h1>
       <p class="text-sm text-muted-foreground">{m.calendar_subtitle()}</p>
     </div>
     <nav
@@ -177,7 +177,7 @@
       <div class="flex items-center justify-between gap-3">
         <h2
           id="calendar-month"
-          class="text-xl font-bold tracking-tight first-letter:uppercase sm:text-2xl"
+          class="text-xl font-medium tracking-tight first-letter:uppercase sm:text-2xl"
         >
           {monthTitle}
         </h2>
@@ -272,7 +272,7 @@
             alt=""
             decoding="async"
             class={cn(
-              "absolute inset-0 -z-10 size-full object-cover transition-transform duration-700 group-hover:scale-[1.03]",
+              "absolute inset-0 -z-10 size-full object-cover",
               !heroStill && "scale-110 blur-2xl",
             )}
           />
@@ -291,11 +291,11 @@
           {/if}
           <div class="flex min-w-0 flex-col gap-1.5">
             <span
-              class="w-fit rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-primary-foreground uppercase"
+              class="w-fit rounded-md bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground"
             >
               {m.calendar_up_next()}
             </span>
-            <p class="truncate text-2xl font-bold tracking-tight sm:text-4xl">
+            <p class="truncate text-2xl font-medium tracking-tight sm:text-4xl">
               {upNext.name}
             </p>
             <p class="truncate text-sm text-white/80 sm:text-base">
@@ -313,7 +313,7 @@
 
     {#each sections as section (section.heading)}
       <section class="flex flex-col gap-5">
-        <h2 class="text-xl font-bold tracking-tight">{section.heading}</h2>
+        <h2 class="text-xl font-medium tracking-tight">{section.heading}</h2>
         <div
           class="grid grid-cols-1 gap-x-4 gap-y-8 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]"
         >
@@ -329,10 +329,10 @@
                   )}
                   aria-hidden="true"
                 >
-                  <span class="text-[10px] leading-none font-semibold tracking-wider uppercase opacity-80">
+                  <span class="text-[11px] leading-none font-medium opacity-80">
                     {parts.weekday}
                   </span>
-                  <span class="text-xl leading-tight font-bold tabular-nums">{parts.day}</span>
+                  <span class="text-xl leading-tight font-medium tabular-nums">{parts.day}</span>
                 </div>
                 <h3
                   id={`day-${day.key}`}

@@ -79,7 +79,7 @@
       <ProfileAvatar profile={data.profile} />
     </span>
     <div class="flex min-w-0 flex-col">
-      <h1 class="truncate text-3xl font-bold tracking-tight">
+      <h1 class="truncate text-3xl font-medium tracking-tight">
         {data.profile.name}
       </h1>
       {#if data.user?.email}

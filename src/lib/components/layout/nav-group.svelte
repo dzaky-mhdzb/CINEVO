@@ -16,7 +16,7 @@
 
 {#snippet content(row: NavRow)}
   <span
-    class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary"
+    class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-foreground/6 text-muted-foreground"
   >
     <row.icon class="size-5" />
   </span>
@@ -34,12 +34,12 @@
 <section class="flex flex-col gap-2">
   {#if title}
     <h2
-      class="px-1 text-xs font-semibold tracking-[0.12em] text-accent-label uppercase"
+      class="px-1 text-sm font-medium text-muted-foreground"
     >
       {title}
     </h2>
   {/if}
-  <ul class="glass divide-y divide-foreground/8 overflow-hidden rounded-3xl">
+  <ul class="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
     {#each rows as row (row.href ?? row.label)}
       <li>
         {#if row.href}

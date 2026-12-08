@@ -89,7 +89,7 @@
 
 <ActionMenu title={item.name} actions={menuActions}>
     <div
-      class="group/cw relative aspect-video w-72 shrink-0 content-auto overflow-hidden rounded-xl bg-muted ring-1 ring-border transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_50px_-16px] hover:shadow-black/70 hover:ring-primary/60 dark:ring-white/10"
+      class="group/cw relative aspect-video w-72 shrink-0 content-auto overflow-hidden rounded-xl bg-muted ring-1 ring-border transition-shadow duration-200 hover:ring-foreground/30 dark:ring-white/10 dark:hover:ring-white/30"
     >
       <div
         class="absolute inset-0 bg-linear-to-br from-muted via-muted to-background"
@@ -105,7 +105,7 @@
           loading="lazy"
           decoding="async"
           onload={() => (bgLoaded = true)}
-          class={`relative size-full object-cover [transition:transform_200ms_ease-out,opacity_500ms_ease-out] group-hover/cw:scale-105 ${bgLoaded ? "opacity-100" : "opacity-0"}`}
+          class={`relative size-full object-cover [transition:opacity_500ms_ease-out] ${bgLoaded ? "opacity-100" : "opacity-0"}`}
         />
       {/if}
       <div
@@ -114,7 +114,7 @@
 
       {#if downloaded}
         <span
-          class="pointer-events-none absolute top-2 left-2 z-10 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white ring-1 ring-white/20 backdrop-blur-md"
+          class="pointer-events-none absolute top-2 left-2 z-10 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-md"
         >
           <DownloadIcon class="size-3" aria-hidden="true" />
           {m.media_downloaded()}
@@ -122,7 +122,7 @@
       {/if}
 
       <span
-        class="pointer-events-none absolute top-2 right-2 z-10 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white ring-1 ring-white/20 backdrop-blur-md"
+        class={`pointer-events-none absolute top-2 right-2 z-10 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-md ${started ? "font-mono tabular-nums" : ""}`}
       >
         {started ? formatRemaining(item.remainingMs) : m.media_not_started()}
       </span>
@@ -141,7 +141,7 @@
         aria-label={started
           ? m.media_resume_title({ title: item.name })
           : m.media_play_title({ title: item.name })}
-        class="absolute top-1/2 left-1/2 z-10 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white opacity-100 ring-1 ring-white/25 backdrop-blur-md transition hover:scale-105 hover:bg-white/25 sm:pointer-events-none sm:opacity-0 sm:group-hover/cw:pointer-events-auto sm:group-hover/cw:opacity-100 sm:group-focus-within/cw:pointer-events-auto sm:group-focus-within/cw:opacity-100"
+        class="absolute top-1/2 left-1/2 z-10 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white opacity-100 ring-1 ring-white/25 backdrop-blur-md transition-[background-color,opacity] hover:bg-white/25 sm:pointer-events-none sm:opacity-0 sm:group-hover/cw:pointer-events-auto sm:group-hover/cw:opacity-100 sm:group-focus-within/cw:pointer-events-auto sm:group-focus-within/cw:opacity-100"
       >
         <PlayIcon class="size-5 translate-x-px fill-white" />
       </a>
@@ -151,16 +151,16 @@
       >
         <div class="min-w-0">
           {#if item.season != null && item.episode != null}
-            <p class="text-[11px] font-bold text-white/90">
+            <p class="text-xs font-medium text-white/80">
               {m.media_episode_prefix({ season: item.season, episode: item.episode })}
             </p>
           {/if}
-          <p class="truncate text-sm font-semibold text-white">{item.name}</p>
+          <p class="truncate text-sm font-medium text-white">{item.name}</p>
           {#if item.episodeTitle}
             <p class="truncate text-xs text-white/70">{item.episodeTitle}</p>
           {/if}
         </div>
-        <div class="h-1 overflow-hidden rounded-full bg-white/25">
+        <div class="h-0.5 overflow-hidden rounded-full bg-white/20">
           <div
             class="h-full rounded-full bg-primary"
             style={`width: ${item.progress * 100}%`}

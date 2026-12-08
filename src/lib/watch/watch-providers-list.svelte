@@ -27,7 +27,7 @@
 {#if groups.length > 0}
 	<div class={`flex flex-col gap-3 ${className}`}>
 		{#if heading}
-			<p class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+			<p class="text-sm font-medium text-muted-foreground">
 				{heading}
 			</p>
 		{/if}

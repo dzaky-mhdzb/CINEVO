@@ -23,7 +23,7 @@
 <div
   role="group"
   aria-labelledby={labelledby}
-  class="grid w-full auto-cols-fr grid-flow-col gap-1 rounded-full bg-foreground/5 p-1"
+  class="grid w-full auto-cols-fr grid-flow-col gap-1 rounded-lg bg-foreground/5 p-1"
 >
   {#each options as option (option.value)}
     <button
@@ -34,9 +34,9 @@
       aria-pressed={value === option.value}
       onclick={() => onSelect(option.value)}
       class={cn(
-        "truncate rounded-full px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
+        "truncate rounded-md px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
         value === option.value
-          ? "bg-primary text-primary-foreground shadow-sm"
+          ? "bg-card text-foreground shadow-sm ring-1 ring-border dark:bg-foreground/12 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:ring-0"
           : "text-muted-foreground enabled:hover:text-foreground",
       )}
     >

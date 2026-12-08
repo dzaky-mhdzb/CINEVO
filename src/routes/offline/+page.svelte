@@ -105,7 +105,7 @@
 		{/if}
 	{:else}
 		<div class="flex flex-col gap-1">
-			<h1 class="text-3xl font-bold tracking-tight">{m.offline_heading()}</h1>
+			<h1 class="text-3xl font-medium tracking-tight">{m.offline_heading()}</h1>
 			<p class="text-sm text-muted-foreground">
 				{m.offline_body()}
 			</p>

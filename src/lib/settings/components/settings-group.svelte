@@ -26,7 +26,7 @@
   <div class="flex min-h-8 items-end justify-between gap-3 px-1">
     <h2
       id={headingId}
-      class="text-xs font-semibold tracking-[0.12em] text-accent-label uppercase"
+      class="text-sm font-medium text-muted-foreground"
     >
       {title}
     </h2>
@@ -36,7 +36,7 @@
     class={cn(
       plain
         ? "flex flex-col gap-3"
-        : "glass flex flex-col divide-y divide-foreground/8 rounded-3xl",
+        : "flex flex-col divide-y divide-border rounded-2xl border border-border bg-card",
     )}
   >
     {@render children()}

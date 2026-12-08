@@ -128,7 +128,7 @@
 		style="background: radial-gradient(60% 50% at 50% 0%, color-mix(in oklch, var(--primary) 12%, transparent), transparent 70%)"
 	></div>
 
-	<h1 class="text-3xl font-bold tracking-tight sm:text-4xl">
+	<h1 class="text-3xl font-medium tracking-tight sm:text-4xl">
 		{manage ? m.profiles_manage() : m.profiles_who()}
 	</h1>
 

@@ -17,6 +17,7 @@
 	import QueryError from "#lib/components/feedback/query-error.svelte";
 	import ContinueWatchingCard from "#lib/components/media/continue-watching-card.svelte";
 	import MediaHero, {
+		heroIcon,
 		heroPrimary,
 		heroSecondary,
 	} from "#lib/components/media/hero.svelte";
@@ -492,9 +493,14 @@
               <Button size="lg" class={heroPrimary} href={spotlightHref}>
                 <PlayIcon data-icon="inline-start" class="fill-current" /> {m.home_watch_now()}
               </Button>
+              <Button size="lg" variant="outline" class={heroSecondary} href={spotlightHref}>
+                <InfoIcon data-icon="inline-start" />
+                {m.home_more_info()}
+              </Button>
               <Button
                 size="lg"
-                class={`group ${heroSecondary}`}
+                class={`group ${heroIcon}`}
+                title={spotlightInLibrary ? m.home_remove_from_library() : m.library_add()}
                 variant="outline"
                 onclick={toggleSpotlightLibrary}
               >
@@ -507,7 +513,7 @@
                     class="hidden group-hover:block"
                     data-icon="inline-start"
                   />
-                  {m.home_remove_from_library()}
+                  <span class="sr-only">{m.home_remove_from_library()}</span>
                 {:else}
                   <BookmarkIcon
                     class="block group-hover:hidden"
@@ -517,12 +523,8 @@
                     class="hidden group-hover:block"
                     data-icon="inline-start"
                   />
-                  {m.library_add()}
+                  <span class="sr-only">{m.library_add()}</span>
                 {/if}
-              </Button>
-              <Button size="lg" variant="outline" class={heroSecondary} href={spotlightHref}>
-                <InfoIcon data-icon="inline-start" />
-                {m.home_more_info()}
               </Button>
             {/snippet}
 
@@ -599,7 +601,7 @@
       </div>
     </section>
   {:else}
-    <h2 class="text-3xl font-bold tracking-tight">
+    <h2 class="text-3xl font-medium tracking-tight">
       {m.home_welcome_back({ name: profileName })}
     </h2>
   {/if}

@@ -208,7 +208,7 @@
 <div class="flex flex-col gap-6">
   <div class="flex items-end justify-between gap-3">
     <div class="flex min-w-0 flex-col gap-1">
-      <h1 class="text-3xl font-bold tracking-tight">{m.nav_discover()}</h1>
+      <h1 class="text-3xl font-medium tracking-tight">{m.nav_discover()}</h1>
       <p class="truncate text-sm text-muted-foreground">
         {#if selected && activeKey}
           {catalogLabels.get(activeKey) ?? selected.name}{genre ? ` · ${genre}` : ""}

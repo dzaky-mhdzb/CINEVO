@@ -1,5 +1,4 @@
 <script lang="ts">
-	import AuroraBackground from "#lib/components/layout/aurora-background.svelte";
 	import { APP_NAME } from "#lib/core/brand.js";
 	import { m } from "#lib/i18n/index.js";
 	import { forgetLocalData } from "#lib/sync/local-data.js";
@@ -21,21 +20,19 @@
 <!--
 	The auth screens sit outside the profile-gated app, so there's no stored theme
 	to seed from : pin them to the dark palette + the default accent so the CTA
-	and aurora carry the brand colour.
+	carries the brand colour. The poster wall is the only colour on the screen.
 -->
 <div
   class="dark relative grid min-h-svh w-full overflow-hidden bg-background text-foreground md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"
   data-accent="cinevo"
   data-auth-screen
 >
-  <AuroraBackground class="opacity-60" />
-
   <section class="relative flex min-h-64 flex-col justify-end overflow-hidden p-6 md:min-h-svh md:p-12 lg:p-16">
     <PosterWall />
     <div class="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-background/90 via-background/50 to-transparent"></div>
     <div class="relative flex flex-col gap-4">
       <img src="/logo-text.webp" alt={APP_NAME} width={132} class="drop-shadow md:w-40" />
-      <p class="text-3xl font-semibold tracking-tight text-balance md:text-5xl lg:text-6xl">
+      <p class="text-4xl font-medium tracking-[-0.03em] text-balance md:text-5xl lg:text-6xl">
         {m.auth_tagline()}
       </p>
     </div>

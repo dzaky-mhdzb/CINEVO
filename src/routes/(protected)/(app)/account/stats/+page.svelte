@@ -62,7 +62,7 @@
           </Card.Description>
         </Card.Header>
         <Card.Content>
-          <p class="text-2xl font-bold tabular-nums">
+          <p class="text-2xl font-medium tabular-nums">
             {humanDuration(totalMinutes)}
           </p>
           <p class="mt-1 text-xs text-muted-foreground">
@@ -81,7 +81,7 @@
           </Card.Description>
         </Card.Header>
         <Card.Content>
-          <p class="text-2xl font-bold tabular-nums">{stats.movieCount}</p>
+          <p class="text-2xl font-medium tabular-nums">{stats.movieCount}</p>
           <p class="mt-1 text-xs text-muted-foreground">{m.account_finished()}</p>
         </Card.Content>
       </Card.Root>
@@ -93,7 +93,7 @@
           </Card.Description>
         </Card.Header>
         <Card.Content>
-          <p class="text-2xl font-bold tabular-nums">{stats.seriesCount}</p>
+          <p class="text-2xl font-medium tabular-nums">{stats.seriesCount}</p>
           <p class="mt-1 text-xs text-muted-foreground">
             {m.account_episodes({ count: stats.episodeCount })}
           </p>
@@ -107,7 +107,7 @@
           </Card.Description>
         </Card.Header>
         <Card.Content>
-          <p class="text-2xl font-bold capitalize">
+          <p class="text-2xl font-semibold capitalize">
             {stats.preferredFormat === "series"
               ? m.account_shows()
               : stats.preferredFormat === "movie"

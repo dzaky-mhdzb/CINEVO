@@ -38,7 +38,7 @@
 				<Field.Field>
 					<Button
 						type="submit"
-						class="h-11 rounded-full"
+						class="h-11 rounded-lg text-sm"
 						disabled={!token || confirmEmail.pending > 0}
 					>
 						{#if confirmEmail.pending > 0}

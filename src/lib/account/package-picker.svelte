@@ -70,7 +70,7 @@
           {#if off !== null}
             <span class="text-xs text-muted-foreground line-through">{formatRupiah(pkg.price, locale)}</span>
           {/if}
-          <span class="text-xl font-bold tabular-nums">{formatRupiah(payablePrice(pkg), locale)}</span>
+          <span class="text-xl font-medium tabular-nums">{formatRupiah(payablePrice(pkg), locale)}</span>
           <span class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary">
             {#if buying === pkg.id}
               <LoaderIcon class="size-4 animate-spin" aria-hidden="true" />

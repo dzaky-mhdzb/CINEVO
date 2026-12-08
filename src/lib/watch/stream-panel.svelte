@@ -377,7 +377,7 @@
     {/if}
 
     {#if silentCount > 0}
-      <label class="glass flex items-center gap-3 rounded-3xl px-4 py-3">
+      <label class="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3">
         <span
           class="flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary"
         >
@@ -409,7 +409,7 @@
     )}
   >
     <div class="min-w-0 flex-1">
-      <p class="truncate text-lg font-bold tracking-tight">{heading}</p>
+      <p class="truncate text-lg font-medium tracking-tight">{heading}</p>
       {#if subheading}
         <p class="truncate text-sm text-muted-foreground">{subheading}</p>
       {/if}

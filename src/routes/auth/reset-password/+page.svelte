@@ -54,7 +54,7 @@
 				<Field.Field>
 					<Button
 						type="submit"
-						class="h-11 rounded-full"
+						class="h-11 rounded-lg text-sm"
 						disabled={!token || resetPassword.pending > 0}
 					>
 						{#if resetPassword.pending > 0}

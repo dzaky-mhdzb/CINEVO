@@ -161,7 +161,7 @@
 <div class="flex flex-col gap-6">
 	<div class="flex items-end justify-between gap-3">
 		<div class="flex flex-col gap-1">
-			<h1 class="text-3xl font-bold tracking-tight">{m.nav_library()}</h1>
+			<h1 class="text-3xl font-medium tracking-tight">{m.nav_library()}</h1>
 			<p class="text-sm text-muted-foreground">
 				{m.library_titles_saved({ count: items.length })}
 			</p>

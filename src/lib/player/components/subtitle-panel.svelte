@@ -222,7 +222,7 @@
     >
         <div class="flex shrink-0 items-center gap-2">
           <span
-            class="flex flex-1 items-center gap-1.5 pl-1 text-xs font-semibold tracking-[0.2em] text-white/60 uppercase"
+            class="flex flex-1 items-center gap-1.5 pl-1 text-sm font-medium text-white/60"
           >
             <CaptionsIcon class="size-3.5" />
             <span class="max-sm:sr-only">{m.player_subtitles()}</span>

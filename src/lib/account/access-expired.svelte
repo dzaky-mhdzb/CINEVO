@@ -38,7 +38,7 @@
     <HourglassIcon class="size-8" aria-hidden="true" />
   </span>
   <div class="flex flex-col gap-2">
-    <h1 id="expired-title" class="text-2xl font-bold tracking-tight sm:text-3xl">
+    <h1 id="expired-title" class="text-2xl font-medium tracking-tight sm:text-3xl">
       {neverActive ? m.access_new_title() : m.access_expired_title()}
     </h1>
     <p class="text-muted-foreground">

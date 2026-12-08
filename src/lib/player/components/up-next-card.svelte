@@ -64,7 +64,7 @@
     {/if}
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <div class="flex items-start gap-2">
-        <p class="min-w-0 flex-1 text-[0.7rem] font-semibold tracking-[0.18em] text-white/60 uppercase">
+        <p class="min-w-0 flex-1 text-xs font-medium text-white/60">
           {m.watch_up_next()} · {m.media_episode_prefix({ season: next.season, episode: next.episode })}
         </p>
         <button

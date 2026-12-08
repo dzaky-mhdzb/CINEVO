@@ -66,7 +66,7 @@
   {/if}
 {/snippet}
 
-<div class="glass overflow-hidden rounded-3xl">
+<div class="overflow-hidden rounded-2xl border border-border bg-card">
   <button
     type="button"
     aria-expanded={open}
@@ -77,7 +77,7 @@
     {@render chip(current?.icon, false)}
     <span class="flex min-w-0 flex-1 flex-col">
       <span
-        class="text-[11px] font-semibold tracking-[0.12em] text-accent-label uppercase"
+        class="text-xs text-muted-foreground"
       >
         {title}
       </span>

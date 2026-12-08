@@ -18,6 +18,7 @@
 	import ScrollRail from "#lib/components/layout/scroll-rail.svelte";
 	import CastRow from "#lib/components/media/cast-row.svelte";
 	import MediaHero, {
+		heroIcon,
 		heroPrimary,
 		heroSecondary,
 	} from "#lib/components/media/hero.svelte";
@@ -540,18 +541,20 @@
                     <Button
                         size="lg"
                         variant="outline"
-                        class={heroSecondary}
+                        class={heroIcon}
+                        title={m.watch_detail_random_episode()}
                         onclick={watchRandom}
                     >
                         <ShuffleIcon data-icon="inline-start" />
-                        {m.watch_detail_random_episode()}
+                        <span class="sr-only">{m.watch_detail_random_episode()}</span>
                     </Button>
                 {/if}
                 <Button
                     size="lg"
                     variant="outline"
                     onclick={toggle}
-                    class={`group ${heroSecondary}`}
+                    class={`group ${heroIcon}`}
+                    title={inLibrary ? m.library_remove() : m.library_add()}
                 >
                     {#if inLibrary}
                         <BookmarkIcon
@@ -572,15 +575,20 @@
                             data-icon="inline-start"
                         />
                     {/if}
-                    {inLibrary
-                        ? m.library_remove()
-                        : m.library_add()}
+                    <span class="sr-only"
+                        >{inLibrary
+                            ? m.library_remove()
+                            : m.library_add()}</span
+                    >
                 </Button>
                 {#if contentType === "movie"}
                     <Button
                         size="lg"
                         variant="outline"
-                        class={`group ${heroSecondary}`}
+                        class={`group ${heroIcon}`}
+                        title={progress[id]?.completed
+                            ? m.watch_detail_mark_not_watched()
+                            : m.watch_detail_mark_watched()}
                         disabled={!sync.synced}
                         onclick={() =>
                             toggleWatched(
@@ -599,7 +607,7 @@
                                 class="block group-hover:hidden"
                                 data-icon="inline-start"
                             />
-                            {m.watch_detail_mark_not_watched()}
+                            <span class="sr-only">{m.watch_detail_mark_not_watched()}</span>
                         {:else}
                             <EyeIcon
                                 class="hidden group-hover:block"
@@ -609,14 +617,15 @@
                                 class="block group-hover:hidden"
                                 data-icon="inline-start"
                             />
-                            {m.watch_detail_mark_watched()}
+                            <span class="sr-only">{m.watch_detail_mark_watched()}</span>
                         {/if}
                     </Button>
                 {:else if orderedEpisodes.length > 0}
                     <Button
                         size="lg"
                         variant="outline"
-                        class={`group ${heroSecondary}`}
+                        class={`group ${heroIcon}`}
+                        title={m.common_mark_all_watched()}
                         onclick={markAllWatched}
                     >
                         <EyeIcon
@@ -627,7 +636,7 @@
                             class="block group-hover:hidden"
                             data-icon="inline-start"
                         />
-                        {m.common_mark_all_watched()}
+                        <span class="sr-only">{m.common_mark_all_watched()}</span>
                     </Button>
                 {/if}
             {/snippet}
@@ -732,7 +741,7 @@
                     {#if details.director?.length}
                         <div>
                             <p
-                                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                                class="text-xs text-muted-foreground"
                             >
                                 {m.credits_director()}
                             </p>
@@ -744,7 +753,7 @@
                     {#if details.writer?.length}
                         <div>
                             <p
-                                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                                class="text-xs text-muted-foreground"
                             >
                                 {m.credits_writer()}
                             </p>
@@ -756,7 +765,7 @@
                     {#if details.country}
                         <div>
                             <p
-                                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                                class="text-xs text-muted-foreground"
                             >
                                 {m.credits_country()}
                             </p>
@@ -766,7 +775,7 @@
                     {#if details.released}
                         <div>
                             <p
-                                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                                class="text-xs text-muted-foreground"
                             >
                                 {m.watch_detail_released()}
                             </p>
@@ -785,7 +794,7 @@
                     {#if details.awards}
                         <div class="sm:col-span-2 lg:col-span-4">
                             <p
-                                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                                class="text-xs text-muted-foreground"
                             >
                                 {m.credits_awards()}
                             </p>

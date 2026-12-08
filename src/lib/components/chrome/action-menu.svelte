@@ -119,7 +119,7 @@
       </Drawer.Header>
       <div class="px-4 pb-4">
         <div
-          class="glass flex flex-col divide-y divide-foreground/8 overflow-hidden rounded-3xl"
+          class="glass flex flex-col divide-y divide-border overflow-hidden rounded-2xl"
         >
           {#each actions as action (action.label)}
             <button

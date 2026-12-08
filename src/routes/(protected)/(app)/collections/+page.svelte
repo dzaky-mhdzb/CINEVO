@@ -99,7 +99,7 @@
 <div class="flex flex-col gap-6">
 	<div class="flex flex-wrap items-end justify-between gap-3">
 		<div class="flex flex-col gap-1">
-			<h1 class="text-3xl font-bold tracking-tight">{m.nav_collections()}</h1>
+			<h1 class="text-3xl font-medium tracking-tight">{m.nav_collections()}</h1>
 			<p class="text-sm text-muted-foreground">{m.collections_subtitle()}</p>
 		</div>
 

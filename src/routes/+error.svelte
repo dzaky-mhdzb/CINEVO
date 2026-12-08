@@ -34,7 +34,7 @@
         class="pointer-events-none absolute inset-x-0 top-0 hidden h-[50vh] dark:block"
         style="background: radial-gradient(50% 45% at 50% 0%, color-mix(in oklch, var(--primary) 12%, transparent), transparent 70%)"
     ></div>
-    <p class="relative text-7xl font-bold tracking-tight text-foreground">
+    <p class="relative text-7xl font-medium tracking-[-0.03em] text-foreground">
         {m.error_status({ status })}
     </p>
     <h1 class="relative text-xl font-semibold tracking-tight">{message}</h1>

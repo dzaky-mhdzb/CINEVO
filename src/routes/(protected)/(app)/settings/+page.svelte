@@ -11,7 +11,7 @@
 </script>
 
 <div class="flex flex-col gap-6">
-  <h1 class="text-4xl font-bold tracking-tight">{m.nav_settings()}</h1>
+  <h1 class="text-4xl font-medium tracking-tight">{m.nav_settings()}</h1>
 
   {#if data.access}
     <AccessCard

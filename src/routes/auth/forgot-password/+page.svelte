@@ -57,7 +57,7 @@
 					<Field.Field>
 						<Button
 							type="submit"
-							class="h-11 rounded-full"
+							class="h-11 rounded-lg text-sm"
 							disabled={requestPasswordReset.pending > 0}
 						>
 							{#if requestPasswordReset.pending > 0}

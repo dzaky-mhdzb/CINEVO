@@ -238,8 +238,8 @@
     >
       <div
         class={cn(
-          "relative overflow-hidden rounded-xl bg-muted ring-1 ring-border transition-all dark:ring-white/10 duration-300 ease-out",
-          "group-hover/poster:-translate-y-1 group-hover/poster:shadow-[0_24px_50px_-16px] group-hover/poster:shadow-black/70 group-hover/poster:ring-primary/60",
+          "relative overflow-hidden rounded-xl bg-muted ring-1 ring-border transition-shadow duration-200 ease-out dark:ring-white/10",
+          "group-hover/poster:ring-foreground/30 dark:group-hover/poster:ring-white/30",
           aspect,
         )}
       >
@@ -298,7 +298,7 @@
             {#if watched}
               <span
                 title={m.media_watched()}
-                class="flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground ring-1 ring-black/10"
+                class="flex size-5 items-center justify-center rounded-full bg-black/55 text-white ring-1 ring-white/15 backdrop-blur-md"
               >
                 <CheckIcon class="size-3" />
               </span>
@@ -317,14 +317,14 @@
         {#if newEpisode}
           <span
             aria-hidden="true"
-            class="absolute bottom-2.5 left-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground shadow-sm ring-1 ring-black/10"
+            class="absolute bottom-2.5 left-2 rounded-md bg-primary px-1.5 py-0.5 text-[11px] font-medium text-primary-foreground"
           >
             {m.media_new_episode()}
           </span>
         {/if}
 
         {#if progress != null && progress > 0}
-          <div class="absolute inset-x-0 bottom-0 h-1 bg-black/50">
+          <div class="absolute inset-x-0 bottom-0 h-0.5 bg-black/50">
             <div
               class="h-full rounded-r-full bg-primary"
               style={`width: ${Math.min(100, Math.max(0, progress * 100))}%`}

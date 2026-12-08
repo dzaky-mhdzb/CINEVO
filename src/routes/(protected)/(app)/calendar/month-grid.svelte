@@ -33,7 +33,7 @@
   {#each weekdays as weekday, index (index)}
     <div
       aria-hidden="true"
-      class="bg-muted px-1 py-2 text-center text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+      class="bg-muted px-1 py-2 text-center text-xs font-medium text-muted-foreground"
     >
       {weekday}
     </div>
