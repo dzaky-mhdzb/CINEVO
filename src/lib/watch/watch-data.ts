@@ -19,7 +19,7 @@ import {
 	resumeRowFor,
 } from "./playback-context.ts";
 import { nextAiring, type ScheduleDeps, upcomingAfter } from "./schedule.ts";
-import type { ResolvedStream } from "./stream-format.ts";
+import { labelSaysUncached, type ResolvedStream } from "./stream-format.ts";
 
 // Each row fans out to every meta-providing addon inside `getMeta`; an
 // unbounded pass over a full row could burst 30-50+ concurrent requests
@@ -299,6 +299,7 @@ export function shapeStream(
 			stream.behaviorHints?.proxyHeaders?.request,
 		),
 		debridDownload: stream.behaviorHints?.debridDownload === true,
+		uncached: labelSaysUncached(stream.name, stream.title, stream.description),
 	};
 }
 

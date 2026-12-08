@@ -19,6 +19,26 @@ export interface ResolvedStream {
 	requestHeaders?: Record<string, string>;
 	/** `behaviorHints.debridDownload` : the url sends the torrent to debrid and plays once it's there. */
 	debridDownload?: boolean;
+	/**
+	 * The addon's label says the file isn't on its debrid service yet. Opening
+	 * it starts the download, but what plays meanwhile is the addon's "not
+	 * cached yet" clip (AIOStreams), not the title.
+	 */
+	uncached?: boolean;
+}
+
+/**
+ * How addons label a release not yet cached on debrid: AIOStreams' "Not
+ * Ready" and ⏳, Torrentio's "[RD download]", a plain "uncached".
+ */
+const UNCACHED_LABEL =
+	/\bnot\s+(?:ready|cached)\b|\buncached\b|⏳|\[(?:RD|AD|TB|PM|DL|ED|OC|PKP|EN)\s*download\]/iu;
+
+/** True when any of a stream's labels says it isn't cached on debrid yet. */
+export function labelSaysUncached(
+	...labels: Array<string | null | undefined>
+): boolean {
+	return labels.some((label) => Boolean(label && UNCACHED_LABEL.test(label)));
 }
 
 export type StreamKind = "direct" | "p2p";
@@ -399,7 +419,9 @@ export function pickPreferredStream(
 		return streams[0] ?? null;
 	}
 	// One still to download on debrid only when nothing plays right away.
-	const ready = webReady.filter((stream) => !stream.debridDownload);
+	const ready = webReady.filter(
+		(stream) => !(stream.debridDownload || stream.uncached),
+	);
 	const playable = ready.length > 0 ? ready : webReady;
 
 	const target = QUALITY_RANK[preferred];
@@ -478,7 +500,8 @@ export function matchStream<T extends ResolvedStream>(
 
 /**
  * The next episode's stream from the same release as the one just watched:
- * same addon, same `bingeGroup`. Null when there is none to match.
+ * same addon, same `bingeGroup`. Null when there is none to match, or when
+ * that release's episode isn't cached yet (the usual pick then finds one that is).
  */
 export function pickBingeStream(
 	streams: ResolvedStream[],
@@ -491,6 +514,7 @@ export function pickBingeStream(
 		streams.find(
 			(stream) =>
 				isPlayable(stream) &&
+				!stream.uncached &&
 				stream.addonName === previous.addonName &&
 				stream.bingeGroup === previous.bingeGroup,
 		) ?? null

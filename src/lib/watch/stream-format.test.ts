@@ -5,6 +5,7 @@ import {
 	describeStream,
 	formatFileSize,
 	isPlayable,
+	labelSaysUncached,
 	matchStream,
 	pickBingeStream,
 	pickPreferredStream,
@@ -402,5 +403,51 @@ describe("matchStream", () => {
 
 	it("is null with nothing played before", () => {
 		expect(matchStream([stream({})], null)).toBeNull();
+	});
+});
+
+describe("labelSaysUncached", () => {
+	it("reads how addons mark a release not on debrid yet", () => {
+		expect(labelSaysUncached("📦 2.5 GB\n❌ Not Ready (TB) Comet")).toBe(true);
+		expect(labelSaysUncached("[RD download] Torrentio\n1080p")).toBe(true);
+		expect(labelSaysUncached("⏳ 1080p")).toBe(true);
+		expect(labelSaysUncached(null, "Uncached · 4K")).toBe(true);
+	});
+
+	it("leaves a cached release alone", () => {
+		expect(labelSaysUncached("⚡Ready (TB) Torrentio", "[RD+] 1080p")).toBe(
+			false,
+		);
+		expect(labelSaysUncached("Ready Player One 2018 1080p")).toBe(false);
+		expect(labelSaysUncached(null, undefined)).toBe(false);
+	});
+});
+
+describe("an uncached release", () => {
+	it("is passed over while a cached one plays", () => {
+		const streams = [
+			stream({ index: 0, title: "Show 1080p", uncached: true }),
+			stream({ index: 1, title: "Show 720p" }),
+		];
+		expect(pickPreferredStream(streams, "auto")?.index).toBe(1);
+		expect(pickPreferredStream(streams, "1080p")?.index).toBe(1);
+	});
+
+	it("still plays when nothing is cached: opening it starts the download", () => {
+		const streams = [
+			stream({ index: 0, title: "Show 1080p", uncached: true }),
+			stream({ index: 1, title: "Show 720p", uncached: true }),
+		];
+		expect(pickPreferredStream(streams, "1080p")?.index).toBe(0);
+	});
+
+	it("isn't the next episode's pick, even from the same release", () => {
+		const streams = [
+			stream({ index: 0, bingeGroup: "aio|x", uncached: true }),
+			stream({ index: 1, bingeGroup: "aio|y" }),
+		];
+		expect(
+			pickBingeStream(streams, { addonName: "Torrentio", bingeGroup: "aio|x" }),
+		).toBeNull();
 	});
 });
