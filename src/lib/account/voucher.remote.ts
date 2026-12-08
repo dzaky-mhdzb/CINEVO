@@ -46,7 +46,9 @@ export const redeemVoucher = command(
 			message:
 				outcome.reason === "unlimited"
 					? m.voucher_unlimited()
-					: m.voucher_invalid(),
+					: outcome.reason === "discount"
+						? m.voucher_discount()
+						: m.voucher_invalid(),
 		};
 	},
 );

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { DAY_MS } from "./accounts.ts";
+import type { PaymentOrder } from "./payments.ts";
 import { testBackend } from "./test-backend.ts";
 
 let setup: ReturnType<typeof testBackend>;
@@ -7,6 +8,17 @@ let setup: ReturnType<typeof testBackend>;
 beforeEach(() => {
 	setup = testBackend();
 });
+
+/** An order that must be placed. */
+function place(
+	order: Parameters<typeof setup.backend.payments.create>[0],
+): PaymentOrder {
+	const placed = setup.backend.payments.create(order);
+	if (!placed) {
+		throw new Error("order refused");
+	}
+	return placed;
+}
 
 async function account(email: string) {
 	const client = setup.client();
@@ -18,7 +30,7 @@ describe("BackendPayments", () => {
 	it("adds the days once, from the current end", async () => {
 		const id = await account("buyer@example.com");
 		const end = setup.backend.user(id)?.expiresAt as number;
-		const order = setup.backend.payments.create({
+		const order = place({
 			userId: id,
 			email: "buyer@example.com",
 			packageId: "30d",
@@ -42,7 +54,7 @@ describe("BackendPayments", () => {
 	it("starts from now once the period has run out", async () => {
 		const id = await account("late@example.com");
 		setup.clock.at += 10 * DAY_MS;
-		const order = setup.backend.payments.create({
+		const order = place({
 			userId: id,
 			email: "late@example.com",
 			packageId: "1d",
@@ -56,7 +68,7 @@ describe("BackendPayments", () => {
 	it("refuses an underpayment and never reopens a closed order", async () => {
 		const id = await account("short@example.com");
 		const end = setup.backend.user(id)?.expiresAt;
-		const order = setup.backend.payments.create({
+		const order = place({
 			userId: id,
 			email: "short@example.com",
 			packageId: "7d",
@@ -81,7 +93,7 @@ describe("BackendPayments", () => {
 
 	it("finds an order by its link and lists newest first", async () => {
 		const id = await account("list@example.com");
-		const first = setup.backend.payments.create({
+		const first = place({
 			userId: id,
 			email: "list@example.com",
 			packageId: "1d",
@@ -89,7 +101,7 @@ describe("BackendPayments", () => {
 			amount: 2000,
 		});
 		setup.clock.at += 1000;
-		const second = setup.backend.payments.create({
+		const second = place({
 			userId: id,
 			email: "list@example.com",
 			packageId: "7d",
@@ -101,5 +113,98 @@ describe("BackendPayments", () => {
 		expect(setup.backend.payments.list().map((order) => order.orderId)).toEqual(
 			[second.orderId, first.orderId],
 		);
+	});
+
+	describe("with a discount code", () => {
+		const order = (userId: string, email: string, voucherCode: string) => ({
+			userId,
+			email,
+			packageId: "30d",
+			days: 30,
+			amount: 36_000,
+			voucherCode,
+		});
+		const holder = (code: string) =>
+			setup.backend.vouchers.list().find((voucher) => voucher.code === code)
+				?.redeemedEmail ?? null;
+
+		it("holds the code for the buyer and keeps it once paid", async () => {
+			const id = await account("buyer@example.com");
+			const other = await account("other@example.com");
+			const [code] = setup.backend.vouchers.generate(
+				1,
+				{ percent: 20 },
+				"admin",
+				null,
+			) as [string];
+			expect(
+				setup.backend.payments.discountFor(id, code.toLowerCase()),
+			).toEqual({ ok: true, code, percent: 20 });
+			const placed = place(order(id, "buyer@example.com", code));
+			expect(placed.voucherCode).toBe(code);
+			expect(holder(code)).toBe("buyer@example.com");
+			// Someone else can't take it while the checkout is open.
+			expect(setup.backend.payments.discountFor(other, code)).toEqual({
+				ok: false,
+				reason: "invalid",
+			});
+			expect(
+				setup.backend.payments.create(order(other, "other@example.com", code)),
+			).toBeNull();
+
+			setup.backend.payments.markPaid(placed.orderId, 36_000);
+			// Paid: used up, by the buyer too.
+			expect(setup.backend.payments.discountFor(id, code)).toEqual({
+				ok: false,
+				reason: "invalid",
+			});
+			expect(holder(code)).toBe("buyer@example.com");
+		});
+
+		it("gives the code back once no checkout holds it", async () => {
+			const id = await account("buyer@example.com");
+			const [code] = setup.backend.vouchers.generate(
+				1,
+				{ percent: 50 },
+				"admin",
+				null,
+			) as [string];
+			// The buyer went back and opened a second checkout with it.
+			const first = place(order(id, "buyer@example.com", code));
+			const second = place(order(id, "buyer@example.com", code));
+			setup.backend.payments.close(first.orderId, "cancelled");
+			expect(holder(code)).toBe("buyer@example.com");
+			setup.backend.payments.close(second.orderId, "expired");
+			expect(holder(code)).toBeNull();
+			const other = await account("other@example.com");
+			expect(setup.backend.payments.discountFor(other, code)).toMatchObject({
+				ok: true,
+			});
+		});
+
+		it("keeps days codes and discount codes apart", async () => {
+			const id = await account("buyer@example.com");
+			const [days] = setup.backend.vouchers.generate(1, 7, "admin", null) as [
+				string,
+			];
+			const [discount] = setup.backend.vouchers.generate(
+				1,
+				{ percent: 10 },
+				"admin",
+				null,
+			) as [string];
+			expect(setup.backend.payments.discountFor(id, days)).toEqual({
+				ok: false,
+				reason: "days",
+			});
+			expect(setup.backend.vouchers.redeem(id, discount)).toEqual({
+				ok: false,
+				reason: "discount",
+			});
+			expect(setup.backend.payments.discountFor(id, "ABCD-EFGH-JKMN")).toEqual({
+				ok: false,
+				reason: "invalid",
+			});
+		});
 	});
 });

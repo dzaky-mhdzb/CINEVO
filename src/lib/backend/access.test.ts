@@ -85,6 +85,26 @@ describe("trial", () => {
 	});
 });
 
+describe("free service", () => {
+	it("lets a run-out account in while payment isn't required", async () => {
+		const { id } = await signUp("free@example.com");
+		expect(setup.backend.paymentRequired()).toBe(true);
+		expect(setup.backend.accessOf(id)).toBe("expired");
+
+		setup.backend.setPaymentRequired(false);
+		expect(setup.backend.paymentRequired()).toBe(false);
+		expect(setup.backend.accessOf(id)).toBe("active");
+		// The admin still sees where the period stands.
+		expect(setup.backend.user(id)?.status).toBe("expired");
+		await setup.backend.updateUser(id, { suspended: true });
+		expect(setup.backend.accessOf(id)).toBe("suspended");
+
+		await setup.backend.updateUser(id, { suspended: false });
+		setup.backend.setPaymentRequired(true);
+		expect(setup.backend.accessOf(id)).toBe("expired");
+	});
+});
+
 describe("suspension", () => {
 	it("refuses the live token and the next sign-in, until lifted", async () => {
 		const { id, token } = await signUp("held@example.com");

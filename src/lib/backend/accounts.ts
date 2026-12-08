@@ -58,6 +58,7 @@ const ADDED_COLUMNS = [
 
 const KEY_SETTING = "builtin_backend.publishable_key";
 const TRIAL_SETTING = "builtin_backend.trial_days";
+const PAYMENT_SETTING = "builtin_backend.payment_required";
 /**
  * What a self sign-up gets until an admin says otherwise: nothing. A new
  * account waits for a voucher, so making accounts earns no free time.
@@ -250,6 +251,30 @@ export class BackendAccounts {
 				"INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
 			)
 			.run(TRIAL_SETTING, String(days));
+	}
+
+	/**
+	 * Whether a run-out access period locks an account out. Off, the service
+	 * is free: every period keeps running as before, it just isn't enforced,
+	 * so turning it back on brings the paid system back as it was. On until
+	 * an admin says otherwise.
+	 */
+	paymentRequired(): boolean {
+		return (
+			this.#db()
+				.query<{ value: string }, [string]>(
+					"SELECT value FROM settings WHERE key = ?",
+				)
+				.get(PAYMENT_SETTING)?.value !== "0"
+		);
+	}
+
+	setPaymentRequired(required: boolean): void {
+		this.#db()
+			.query(
+				"INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+			)
+			.run(PAYMENT_SETTING, required ? "1" : "0");
 	}
 
 	/** False when another user already has that email. */

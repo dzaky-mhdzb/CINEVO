@@ -1,5 +1,11 @@
 import process from "node:process";
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import {
+	type Browser,
+	type BrowserContext,
+	expect,
+	type Page,
+	test,
+} from "@playwright/test";
 import { collectRuntimeErrors } from "./errors.ts";
 
 /**
@@ -30,6 +36,56 @@ async function adminPage(context: BrowserContext): Promise<Page> {
 	await expect(page).toHaveURL(/\/admin(\?|$)/, { timeout: 15_000 });
 	return page;
 }
+
+/** Packages are only offered once the gateway is set up: a dummy one will do. */
+async function ensureGateway(admin: Page): Promise<void> {
+	await admin.goto(`${ADMIN_ORIGIN}/admin?tab=payments`);
+	await expect(
+		admin
+			.getByText("Public key (for BinderPay)")
+			.or(admin.getByText("Not set up: users see no packages")),
+	).toBeVisible({ timeout: 15_000 });
+	if (await admin.getByText("Not set up: users see no packages").isVisible()) {
+		await admin.locator("#binderpay-partner").fill("E2EPARTNER");
+		await admin.getByRole("button", { name: "Generate key pair" }).click();
+		await expect(
+			admin.getByText(
+				"New key pair made. Register the public key in BinderPay.",
+			),
+		).toBeVisible({ timeout: 15_000 });
+	}
+}
+
+/** A new account on the site, signed in with one profile. */
+async function newBuyer(browser: Browser) {
+	const context = await browser.newContext();
+	const page = await context.newPage();
+	const errors = collectRuntimeErrors(page);
+	const password = "a buyer password";
+	await page.goto("/auth/sign-up");
+	await page.getByLabel("Email").fill(`buyer-${Date.now()}@example.com`);
+	await page.getByLabel("Password", { exact: true }).fill(password);
+	await page.getByRole("button", { name: "Create account" }).click();
+	await page.getByRole("button", { name: "Add profile" }).click();
+	await page.getByRole("dialog").getByLabel("Name").fill("Buyer");
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: "Create" })
+		.click();
+	return { context, page, errors, password };
+}
+
+async function deleteAccount(page: Page, password: string): Promise<void> {
+	await page.goto("/account/overview");
+	await page.getByRole("button", { name: "Delete my account" }).click();
+	const confirm = page.getByRole("dialog");
+	await confirm.getByLabel("Password").fill(password);
+	await confirm.getByRole("button", { name: "Delete my account" }).click();
+	await expect(page).toHaveURL(/\/auth\/sign-in/, { timeout: 15_000 });
+}
+
+/** Whole rupiah in a price as shown: `Rp 14,000` → 14000. */
+const rupiah = (text: string | null) => Number((text ?? "").replace(/\D/g, ""));
 
 /** The discount field on the row selling `days`. */
 async function discountFor(page: Page, days: number) {
@@ -168,5 +224,136 @@ test("maintenance mode holds visitors on the maintenance page, not admins or the
 	await page.waitForTimeout(500);
 	expect(errors).toEqual([]);
 	expect(adminErrors).toEqual([]);
+	await adminContext.close();
+});
+
+test("a package opens the order to confirm, where a discount code comes off the total", async ({
+	browser,
+}) => {
+	test.setTimeout(120_000);
+	const adminContext = await browser.newContext();
+	const admin = await adminPage(adminContext);
+	const adminErrors = collectRuntimeErrors(admin);
+	await ensureGateway(admin);
+
+	// A 20% discount code, from the vouchers tab.
+	await admin.goto(`${ADMIN_ORIGIN}/admin?tab=vouchers`);
+	await admin.getByRole("radio", { name: "Discount on a package" }).click();
+	await admin.getByLabel("How many").fill("1");
+	await admin.getByLabel("Percent off").fill("20");
+	await admin.getByRole("button", { name: "Generate" }).click();
+	await expect(admin.getByText("New codes")).toBeVisible();
+	const code = (
+		(await admin.locator("li.font-mono").first().textContent()) ?? ""
+	).trim();
+	expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+	await expect(admin.getByText("20% off").first()).toBeVisible();
+
+	const buyer = await newBuyer(browser);
+	const user = buyer.page;
+	await expect(
+		user.getByRole("heading", { name: "Activate your account" }),
+	).toBeVisible({ timeout: 15_000 });
+
+	// It isn't a days code: the voucher box says where it goes.
+	await user.locator("#expired-voucher").fill(code);
+	await user.getByRole("button", { name: "Redeem" }).click();
+	await expect(
+		user.getByText("That's a discount code: enter it when you buy a package."),
+	).toBeVisible();
+
+	// Picking a package orders nothing yet: it opens the order to confirm.
+	const at = user.url();
+	await user.getByRole("button", { name: /7 days/ }).click();
+	const order = user.getByRole("dialog");
+	await expect(
+		order.getByRole("heading", { name: "Confirm your order" }),
+	).toBeVisible();
+	expect(user.url()).toBe(at);
+	const total = order.locator("dd").last();
+	const price = rupiah(await total.textContent());
+	expect(price).toBeGreaterThan(0);
+
+	await order.getByLabel("Discount code (optional)").fill("ABCD-EFGH-JKMN");
+	await order.getByRole("button", { name: "Apply" }).click();
+	await expect(
+		order.getByText("That code isn't valid, or it has already been used."),
+	).toBeVisible();
+
+	await order.getByLabel("Discount code (optional)").fill(code.toLowerCase());
+	await order.getByRole("button", { name: "Apply" }).click();
+	await expect(order.getByText("Voucher (20% off)")).toBeVisible();
+	await expect(order.getByText(code)).toBeVisible();
+	await expect
+		.poll(async () => rupiah(await total.textContent()))
+		.toBe(Math.max(1000, Math.round(price * 0.8)));
+	await expect(
+		order.getByRole("button", { name: "Continue to payment method" }),
+	).toBeEnabled();
+
+	// Cancel: still here, nothing ordered.
+	await order.getByRole("button", { name: "Cancel" }).click();
+	await expect(order).toBeHidden();
+	expect(user.url()).toBe(at);
+
+	await deleteAccount(user, buyer.password);
+	await admin.reload();
+	await admin.getByRole("button", { name: `Delete voucher ${code}` }).click();
+	await expect(admin.getByText("Voucher deleted")).toBeVisible();
+
+	await user.waitForTimeout(500);
+	expect(buyer.errors).toEqual([]);
+	expect(adminErrors).toEqual([]);
+	await buyer.context.close();
+	await adminContext.close();
+});
+
+test("with payment off the service is free, and on again it is paid as before", async ({
+	browser,
+}) => {
+	test.setTimeout(120_000);
+	const adminContext = await browser.newContext();
+	const admin = await adminPage(adminContext);
+	const adminErrors = collectRuntimeErrors(admin);
+	await ensureGateway(admin);
+	const toggle = admin.getByRole("switch", { name: "Require payment" });
+	await expect(toggle).toBeChecked();
+
+	const buyer = await newBuyer(browser);
+	const user = buyer.page;
+	await expect(
+		user.getByRole("heading", { name: "Activate your account" }),
+	).toBeVisible({ timeout: 15_000 });
+
+	await toggle.click();
+	try {
+		await expect(admin.getByText("The service is free now.")).toBeVisible();
+		await expect(toggle).not.toBeChecked();
+
+		// Nothing locks the new account out, and nothing is on sale.
+		await user.goto("/");
+		await expect(
+			user.getByRole("heading", { name: "Activate your account" }),
+		).toBeHidden({ timeout: 15_000 });
+		await user.goto("/account");
+		await expect(user.getByText("Free for now")).toBeVisible();
+		await expect(user.getByText("Buy watch time")).toBeHidden();
+	} finally {
+		await toggle.click();
+		await expect(admin.getByText("Payment is required again.")).toBeVisible();
+	}
+	await expect(toggle).toBeChecked();
+
+	await user.goto("/");
+	await expect(
+		user.getByRole("heading", { name: "Activate your account" }),
+	).toBeVisible({ timeout: 15_000 });
+	await expect(user.getByText("Buy watch time")).toBeVisible();
+
+	await deleteAccount(user, buyer.password);
+	await user.waitForTimeout(500);
+	expect(buyer.errors).toEqual([]);
+	expect(adminErrors).toEqual([]);
+	await buyer.context.close();
 	await adminContext.close();
 });

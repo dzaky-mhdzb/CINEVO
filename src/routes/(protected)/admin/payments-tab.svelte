@@ -1,6 +1,7 @@
 <script lang="ts">
 	import CheckIcon from "@lucide/svelte/icons/check";
 	import CopyIcon from "@lucide/svelte/icons/copy";
+	import GiftIcon from "@lucide/svelte/icons/gift";
 	import KeyRoundIcon from "@lucide/svelte/icons/key-round";
 	import PlusIcon from "@lucide/svelte/icons/plus";
 	import ReceiptIcon from "@lucide/svelte/icons/receipt";
@@ -26,13 +27,19 @@
 	} from "#lib/payments/packages.js";
 	import type { GatewayView } from "#lib/services/payments.service.js";
 	import { refreshAll } from "$app/navigation";
-	import { saveGateway, savePackages } from "./payments.remote.ts";
+	import {
+		saveGateway,
+		savePackages,
+		setPaymentRequired,
+	} from "./payments.remote.ts";
 
 	let {
 		payments,
 		ready,
 	}: {
 		payments: {
+			/** Off: the service is free, and nothing is sold. */
+			required: boolean;
 			packages: PricePackage[];
 			gateway: GatewayView;
 			orders: PaymentOrder[];
@@ -67,6 +74,7 @@
 			rows = toRows(payments.packages);
 			partnerId = payments.gateway.partnerId;
 			production = payments.gateway.production;
+			required = payments.required;
 			seeded = true;
 		}
 	});
@@ -121,6 +129,26 @@
 			toast.error(m.admin_users_failed());
 		} finally {
 			savingPackages = false;
+		}
+	}
+
+	let required = $state(true);
+	let savingRequired = $state(false);
+	async function saveRequired(next: boolean) {
+		savingRequired = true;
+		try {
+			required = (await setPaymentRequired({ required: next })).required;
+			await refreshAll();
+			toast.success(
+				required
+					? m.admin_payments_required_on()
+					: m.admin_payments_required_off(),
+			);
+		} catch {
+			required = payments?.required ?? true;
+			toast.error(m.admin_users_failed());
+		} finally {
+			savingRequired = false;
 		}
 	}
 
@@ -206,6 +234,29 @@
   <p class="text-sm text-muted-foreground">{m.common_loading()}</p>
 {:else}
   <div class="flex flex-col gap-6">
+    <Card.Root class="border {required ? 'border-foreground/10' : 'border-primary/40 bg-primary/6'}">
+      <Card.Header>
+        <Card.Title class="flex items-center gap-3"><IconChip icon={GiftIcon} />{m.admin_payments_required_title()}</Card.Title>
+        <Card.Description>
+          {required ? m.admin_payments_required_on_description() : m.admin_payments_required_off_description()}
+        </Card.Description>
+      </Card.Header>
+      <Card.Content>
+        <Field.Field orientation="horizontal" class="items-center justify-between">
+          <Field.FieldLabel for="payments-required">{m.admin_payments_required_switch()}</Field.FieldLabel>
+          <Switch
+            id="payments-required"
+            checked={required}
+            disabled={savingRequired}
+            onCheckedChange={(next) => {
+              required = next;
+              void saveRequired(next);
+            }}
+          />
+        </Field.Field>
+      </Card.Content>
+    </Card.Root>
+
     <Card.Root class="border border-foreground/10">
       <Card.Header>
         <Card.Title class="flex items-center gap-3"><IconChip icon={TagIcon} />{m.admin_payments_packages_title()}</Card.Title>
@@ -364,7 +415,14 @@
                       <span class="font-mono text-xs text-muted-foreground">{order.orderId}</span>
                     </td>
                     <td class="py-3 pr-4 tabular-nums">{order.days}</td>
-                    <td class="py-3 pr-4 tabular-nums">{formatRupiah(order.amount, locale)}</td>
+                    <td class="py-3 pr-4 tabular-nums">
+                      {formatRupiah(order.amount, locale)}
+                      {#if order.voucherCode}
+                        <span class="block font-mono text-xs text-muted-foreground" title={m.admin_payments_voucher()}>
+                          {order.voucherCode}
+                        </span>
+                      {/if}
+                    </td>
                     <td class="py-3">
                       <Badge variant={order.status === "paid" ? "default" : order.status === "pending" ? "outline" : "secondary"}>
                         {statusLabel[order.status]()}

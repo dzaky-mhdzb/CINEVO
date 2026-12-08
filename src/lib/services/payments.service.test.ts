@@ -61,7 +61,7 @@ describe("PaymentsService", () => {
 		expect(
 			await payments.checkout(
 				{ userId: id, email: "buyer@example.com" },
-				"7d",
+				{ packageId: "7d" },
 				urls,
 				title,
 			),
@@ -93,7 +93,7 @@ describe("PaymentsService", () => {
 		const { id, end } = await buyer();
 		const outcome = await payments.checkout(
 			{ userId: id, email: "buyer@example.com" },
-			"7d",
+			{ packageId: "7d" },
 			urls,
 			title,
 		);
@@ -127,6 +127,65 @@ describe("PaymentsService", () => {
 		});
 	});
 
+	it("takes a discount code off the charge, and gives it back if unpaid", async () => {
+		payments.saveGateway({
+			partnerId: "BP1",
+			production: false,
+			privateKey: "generate",
+		});
+		const { id } = await buyer();
+		const [code] = setup.backend.vouchers.generate(
+			1,
+			{ percent: 25 },
+			"admin",
+			null,
+		) as [string];
+		const [days] = setup.backend.vouchers.generate(1, 7, "admin", null) as [
+			string,
+		];
+		expect(payments.quote(id, "7d", null)).toEqual({
+			ok: true,
+			price: 14_000,
+			amount: 14_000,
+			voucher: null,
+		});
+		expect(payments.quote(id, "7d", code)).toEqual({
+			ok: true,
+			price: 14_000,
+			amount: 10_500,
+			voucher: { code, percent: 25 },
+		});
+		expect(payments.quote(id, "7d", days)).toEqual({
+			ok: false,
+			reason: "voucher_days",
+		});
+		expect(payments.quote(id, "nope", code)).toEqual({
+			ok: false,
+			reason: "package",
+		});
+
+		const outcome = await payments.checkout(
+			{ userId: id, email: "buyer@example.com" },
+			{ packageId: "7d", voucher: code },
+			urls,
+			title,
+		);
+		expect(outcome).toMatchObject({ ok: true });
+		const sent = JSON.parse(fetchFn.mock.calls[0]?.[1]?.body as string);
+		expect(sent).toMatchObject({ amount: 10_500 });
+		expect(payments.list()[0]).toMatchObject({
+			amount: 10_500,
+			voucherCode: code,
+		});
+
+		linkStatus = "expired";
+		await payments.notified({ linkId: "PL-9", orderId: null });
+		const voucher = setup.backend.vouchers
+			.list()
+			.find((entry) => entry.code === code);
+		expect(voucher?.redeemedAt).toBeNull();
+	});
+
 	it("charges the discount price and closes an expired link", async () => {
 		payments.saveGateway({
 			partnerId: "BP1",
@@ -141,7 +200,7 @@ describe("PaymentsService", () => {
 		const { id, end } = await buyer();
 		const outcome = await payments.checkout(
 			{ userId: id, email: "buyer@example.com" },
-			"7d",
+			{ packageId: "7d" },
 			urls,
 			title,
 		);
@@ -163,7 +222,7 @@ describe("PaymentsService", () => {
 		const { id } = await buyer();
 		const outcome = await payments.checkout(
 			{ userId: id, email: "buyer@example.com" },
-			"1d",
+			{ packageId: "1d" },
 			urls,
 			title,
 		);
@@ -184,7 +243,7 @@ describe("PaymentsService", () => {
 		const { id, end } = await buyer();
 		const outcome = await payments.checkout(
 			{ userId: id, email: "buyer@example.com" },
-			"7d",
+			{ packageId: "7d" },
 			urls,
 			title,
 		);
@@ -222,7 +281,7 @@ describe("PaymentsService", () => {
 		const { id } = await buyer();
 		await later.checkout(
 			{ userId: id, email: "buyer@example.com" },
-			"7d",
+			{ packageId: "7d" },
 			urls,
 			title,
 		);
@@ -266,7 +325,7 @@ describe("PaymentsService", () => {
 		expect(
 			await payments.checkout(
 				{ userId: id, email: "buyer@example.com" },
-				"999d",
+				{ packageId: "999d" },
 				urls,
 				title,
 			),

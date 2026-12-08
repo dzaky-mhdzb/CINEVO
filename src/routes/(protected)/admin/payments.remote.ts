@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
 import {
 	MAX_PACKAGE_DAYS,
 	MAX_PACKAGES,
@@ -55,5 +56,19 @@ export const saveGateway = command(
 				privateKey === null || privateKey.trim() === "" ? null : privateKey,
 		});
 		return { ok: saved, gateway: payments.gatewaySettings() };
+	},
+);
+
+/**
+ * On, the service is paid: a run-out access period locks the account out and
+ * packages are on sale. Off, it is free for everyone.
+ */
+export const setPaymentRequired = command(
+	v.object({ required: v.boolean() }),
+	({ required }) => {
+		const { event } = requireAdmin();
+		const builtIn = event.locals.services.get(BUILT_IN_BACKEND);
+		builtIn.setPaymentRequired(required);
+		return { required: builtIn.paymentRequired() };
 	},
 );

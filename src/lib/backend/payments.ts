@@ -2,9 +2,17 @@ import type { Database } from "bun:sqlite";
 import { randomInt } from "node:crypto";
 import type { DatabaseService } from "#lib/services/database.service.js";
 import { DAY_MS } from "./accounts.ts";
+import {
+	claimDiscount,
+	type DiscountLookup,
+	lookupDiscount,
+	migrateVouchers,
+	releaseDiscount,
+} from "./vouchers.ts";
 
 // Times are unix ms, amounts whole rupiah. An order outlives its account: the
-// email stays as the record of who paid.
+// email stays as the record of who paid. `amount` is what was charged, after
+// the discount code in `voucher_code`, if any.
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS backend_payments (
 	order_id    TEXT PRIMARY KEY,
@@ -16,11 +24,27 @@ CREATE TABLE IF NOT EXISTS backend_payments (
 	status      TEXT NOT NULL,
 	link_id     TEXT,
 	created_at  INTEGER NOT NULL,
-	paid_at     INTEGER
+	paid_at     INTEGER,
+	voucher_code TEXT
 );
 CREATE INDEX IF NOT EXISTS backend_payments_link ON backend_payments (link_id);
 CREATE INDEX IF NOT EXISTS backend_payments_user ON backend_payments (user_id, created_at);
 `;
+
+function migrate(db: Database): void {
+	db.run(SCHEMA);
+	const columns = db
+		.query<{ name: string }, []>("PRAGMA table_info(backend_payments)")
+		.all();
+	if (!columns.some((column) => column.name === "voucher_code")) {
+		db.run("ALTER TABLE backend_payments ADD COLUMN voucher_code TEXT");
+	}
+	db.run(
+		"CREATE INDEX IF NOT EXISTS backend_payments_voucher ON backend_payments (voucher_code)",
+	);
+	// A checkout claims its discount code in the same transaction.
+	migrateVouchers(db);
+}
 
 /** `pending` until the gateway says otherwise; only `pending` ever changes. */
 export type OrderStatus = "pending" | "paid" | "expired" | "cancelled";
@@ -36,6 +60,8 @@ export interface PaymentOrder {
 	linkId: string | null;
 	createdAt: number;
 	paidAt: number | null;
+	/** The discount code the amount was taken off by. */
+	voucherCode: string | null;
 }
 
 interface OrderRow {
@@ -49,6 +75,7 @@ interface OrderRow {
 	link_id: string | null;
 	created_at: number;
 	paid_at: number | null;
+	voucher_code: string | null;
 }
 
 const fromRow = (row: OrderRow): PaymentOrder => ({
@@ -62,6 +89,7 @@ const fromRow = (row: OrderRow): PaymentOrder => ({
 	linkId: row.link_id,
 	createdAt: row.created_at,
 	paidAt: row.paid_at,
+	voucherCode: row.voucher_code,
 });
 
 export type SettleOutcome =
@@ -84,31 +112,45 @@ export class BackendPayments {
 	#db(): Database {
 		const db = this.database.connect();
 		if (this.#migrated !== db) {
-			db.run(SCHEMA);
+			migrate(db);
 			this.#migrated = db;
 		}
 		return db;
 	}
 
-	/** A new pending order; its id is what the gateway echoes back. */
+	/** The discount `input` gives `userId` on a checkout. Reads only. */
+	discountFor(userId: string, input: string): DiscountLookup {
+		return lookupDiscount(this.#db(), userId, input);
+	}
+
+	/**
+	 * A new pending order; its id is what the gateway echoes back. With a
+	 * `voucherCode`, the code is claimed for the buyer in the same transaction:
+	 * null when someone else has it by now.
+	 */
 	create(order: {
 		userId: string;
 		email: string;
 		packageId: string;
 		days: number;
 		amount: number;
-	}): PaymentOrder {
+		voucherCode?: string | null;
+	}): PaymentOrder | null {
 		const now = this.now();
 		const orderId = `CNV-${now.toString(36).toUpperCase()}-${randomInt(36 ** 4)
 			.toString(36)
 			.toUpperCase()
 			.padStart(4, "0")}`;
-		this.#db()
-			.query(
-				`INSERT INTO backend_payments (order_id, user_id, email, package_id, days, amount, status, created_at)
-				 VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
-			)
-			.run(
+		const voucherCode = order.voucherCode ?? null;
+		const db = this.#db();
+		const created = db.transaction((): boolean => {
+			if (voucherCode !== null && !claimDiscount(db, order, voucherCode, now)) {
+				return false;
+			}
+			db.query(
+				`INSERT INTO backend_payments (order_id, user_id, email, package_id, days, amount, status, created_at, voucher_code)
+				 VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+			).run(
 				orderId,
 				order.userId,
 				order.email,
@@ -116,8 +158,11 @@ export class BackendPayments {
 				order.days,
 				order.amount,
 				now,
+				voucherCode,
 			);
-		return this.get(orderId) as PaymentOrder;
+			return true;
+		})();
+		return created ? this.get(orderId) : null;
 	}
 
 	attachLink(orderId: string, linkId: string): void {
@@ -214,14 +259,29 @@ export class BackendPayments {
 		})();
 	}
 
-	/** A pending order the gateway gave up on (expired, cancelled). */
+	/**
+	 * A pending order the gateway gave up on (expired, cancelled). Its discount
+	 * code goes back to the buyer's pool, unless another checkout holds it.
+	 */
 	close(orderId: string, status: "expired" | "cancelled"): boolean {
-		return (
-			this.#db()
-				.query(
-					"UPDATE backend_payments SET status = ? WHERE order_id = ? AND status = 'pending'",
+		const db = this.#db();
+		return db.transaction((): boolean => {
+			const order = db
+				.query<{ voucher_code: string | null }, [string]>(
+					"SELECT voucher_code FROM backend_payments WHERE order_id = ? AND status = 'pending'",
 				)
-				.run(status, orderId).changes > 0
-		);
+				.get(orderId);
+			if (!order) {
+				return false;
+			}
+			db.query("UPDATE backend_payments SET status = ? WHERE order_id = ?").run(
+				status,
+				orderId,
+			);
+			if (order.voucher_code !== null) {
+				releaseDiscount(db, order.voucher_code);
+			}
+			return true;
+		})();
 	}
 }

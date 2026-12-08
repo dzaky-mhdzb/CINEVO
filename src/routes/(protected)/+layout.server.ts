@@ -33,6 +33,43 @@ async function adminPortGate(locals: App.Locals): Promise<void> {
 	redirect(303, `${resolve("admin/login")}?denied=1`);
 }
 
+/**
+ * An account on the built-in backend has an access period (null: none ends),
+ * and packages to buy more watch time when the gateway is set up and the
+ * account has an end to extend. Any other backend's accounts have neither.
+ * While the admin runs the service for free (`paymentRequired` off), nothing
+ * is sold and no period locks anyone out.
+ */
+function accessOf(locals: App.Locals, userId: string) {
+	const builtIn = locals.services.get(BUILT_IN_BACKEND);
+	const managed = builtIn.ownsSession(locals) ? builtIn.user(userId) : null;
+	if (!managed) {
+		return { access: null, packages: [] };
+	}
+	const paymentRequired = builtIn.paymentRequired();
+	const payments = locals.services.get(PAYMENTS);
+	return {
+		access: {
+			expiresAt: managed.isAdmin ? null : managed.expiresAt,
+			expired: paymentRequired && managed.status === "expired",
+			free: !paymentRequired,
+			// Signed up with no trial and no voucher yet: access that ended
+			// as it started.
+			neverActive:
+				!managed.isAdmin &&
+				managed.expiresAt !== null &&
+				managed.expiresAt <= managed.createdAt,
+		},
+		packages:
+			paymentRequired &&
+			!managed.isAdmin &&
+			managed.expiresAt !== null &&
+			payments.enabled()
+				? payments.packages()
+				: [],
+	};
+}
+
 export const load: LayoutServerLoad = async ({ locals, url, fetch }) => {
 	await adminPortGate(locals);
 	if (!locals.session) {
@@ -59,11 +96,8 @@ export const load: LayoutServerLoad = async ({ locals, url, fetch }) => {
 
 	const catalog = new Map(avatars.map((entry) => [entry.id, entry]));
 
-	// An account on the built-in backend has an access period (null: none
-	// ends); any other backend's accounts have no such thing to show.
 	const builtIn = locals.services.get(BUILT_IN_BACKEND);
 	const onBuiltIn = builtIn.ownsSession(locals);
-	const managed = onBuiltIn ? builtIn.user(locals.session.user.id) : null;
 	// The built-in backend's stored URL keeps the address it was first set up
 	// on (a dev server's, say), and a request's own origin can't be trusted
 	// to have the right scheme behind the adapter: its avatars get a path on
@@ -84,27 +118,7 @@ export const load: LayoutServerLoad = async ({ locals, url, fetch }) => {
 			NUVIO_ADMIN_PORT === null
 				? resolve("admin")
 				: adminUrl(url, NUVIO_ADMIN_PORT, NUVIO_ADMIN_PUBLIC_URL),
-		access: managed
-			? {
-					expiresAt: managed.isAdmin ? null : managed.expiresAt,
-					expired: managed.status === "expired",
-					// Signed up with no trial and no voucher yet: access that ended
-					// as it started.
-					neverActive:
-						!managed.isAdmin &&
-						managed.expiresAt !== null &&
-						managed.expiresAt <= managed.createdAt,
-				}
-			: null,
-		// Packages to buy more watch time, when the gateway is set up and the
-		// account has an end to extend.
-		packages:
-			managed &&
-			!managed.isAdmin &&
-			managed.expiresAt !== null &&
-			locals.services.get(PAYMENTS).enabled()
-				? locals.services.get(PAYMENTS).packages()
-				: [],
+		...accessOf(locals, locals.session.user.id),
 		profileId: locals.profileId,
 		profiles: profiles
 			.sort((a, b) => a.profile_index - b.profile_index)

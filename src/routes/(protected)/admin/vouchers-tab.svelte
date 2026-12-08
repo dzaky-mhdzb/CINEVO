@@ -13,6 +13,7 @@
 	import { Input } from "#lib/components/ui/input/index.js";
 	import { LOCAL_EMAIL_DOMAIN } from "#lib/core/brand.js";
 	import { getLocale, m } from "#lib/i18n/index.js";
+	import { MAX_DISCOUNT_PERCENT } from "#lib/payments/packages.js";
 	import { refreshAll } from "$app/navigation";
 	import { deleteVoucher, generateVouchers } from "./vouchers.remote.ts";
 
@@ -45,7 +46,10 @@
 	}
 
 	let count = $state(5);
+	/** What the batch is worth: days of access, or a percent off a package. */
+	let kind = $state<"days" | "discount">("days");
 	let days = $state(30);
+	let percent = $state(20);
 	let note = $state("");
 	let generating = $state(false);
 	/** The batch just made, kept on screen to copy until the next one. */
@@ -55,7 +59,14 @@
 		event.preventDefault();
 		generating = true;
 		try {
-			fresh = await generateVouchers({ count, days, note });
+			fresh = await generateVouchers({
+				count,
+				grant:
+					kind === "days"
+						? { kind, days: Number(days) }
+						: { kind, percent: Number(percent) },
+				note,
+			});
 			note = "";
 			await refreshAll();
 			toast.success(m.admin_vouchers_generated({ count: fresh.length }));
@@ -113,14 +124,36 @@
     </Card.Header>
     <Card.Content class="flex flex-col gap-6">
       <form onsubmit={generate} class="grid grid-cols-2 gap-4 sm:grid-cols-[7rem_8rem_1fr_auto] sm:items-end">
+        <div class="col-span-2 flex w-fit gap-1 rounded-lg bg-muted p-1 sm:col-span-4" role="radiogroup" aria-label={m.admin_vouchers_kind()}>
+          {#each [["days", m.admin_vouchers_kind_days], ["discount", m.admin_vouchers_kind_discount]] as const as [value, label] (value)}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={kind === value}
+              onclick={() => (kind = value)}
+              class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors {kind === value
+                ? 'bg-background text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'}"
+            >
+              {label()}
+            </button>
+          {/each}
+        </div>
         <Field.Field>
           <Field.FieldLabel for="voucher-count">{m.admin_vouchers_count()}</Field.FieldLabel>
           <Input id="voucher-count" type="number" min={1} max={100} step={1} bind:value={count} required />
         </Field.Field>
-        <Field.Field>
-          <Field.FieldLabel for="voucher-days">{m.admin_vouchers_days()}</Field.FieldLabel>
-          <Input id="voucher-days" type="number" min={1} max={3650} step={1} bind:value={days} required />
-        </Field.Field>
+        {#if kind === "days"}
+          <Field.Field>
+            <Field.FieldLabel for="voucher-days">{m.admin_vouchers_days()}</Field.FieldLabel>
+            <Input id="voucher-days" type="number" min={1} max={3650} step={1} bind:value={days} required />
+          </Field.Field>
+        {:else}
+          <Field.Field>
+            <Field.FieldLabel for="voucher-percent">{m.admin_vouchers_percent()}</Field.FieldLabel>
+            <Input id="voucher-percent" type="number" min={1} max={MAX_DISCOUNT_PERCENT} step={1} bind:value={percent} required />
+          </Field.Field>
+        {/if}
         <Field.Field class="col-span-2 sm:col-span-1">
           <Field.FieldLabel for="voucher-note">{m.admin_vouchers_note()}</Field.FieldLabel>
           <Input
@@ -221,7 +254,11 @@
                       <span class="block text-xs text-muted-foreground">{voucher.note}</span>
                     {/if}
                   </td>
-                  <td class="py-3 pr-4">{m.admin_vouchers_day_count({ count: voucher.days })}</td>
+                  <td class="py-3 pr-4">
+                    {voucher.percent === null
+                      ? m.admin_vouchers_day_count({ count: voucher.days })
+                      : m.admin_vouchers_percent_off({ percent: voucher.percent })}
+                  </td>
                   <td class="py-3 pr-4">
                     {#if used}
                       <span class="flex flex-col">

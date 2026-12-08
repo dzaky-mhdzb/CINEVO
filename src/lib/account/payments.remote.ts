@@ -29,14 +29,70 @@ function buyer() {
 
 type Checkout = { ok: true; url: string } | { ok: false; message: string };
 
+const order = v.object({
+	packageId: v.pipe(v.string(), v.nonEmpty(), v.maxLength(40)),
+	voucher: v.optional(
+		v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(64))),
+		null,
+	),
+});
+
+function voucherProblem(reason: "voucher" | "voucher_days"): string {
+	return reason === "voucher_days"
+		? m.payments_voucher_days()
+		: m.voucher_invalid();
+}
+
+type Priced =
+	| {
+			ok: true;
+			price: number;
+			amount: number;
+			voucher: { code: string; percent: number } | null;
+	  }
+	| { ok: false; message: string };
+
+/**
+ * What a package will cost, with a discount code applied: the popup's total
+ * before anything is ordered. Throttled with redeeming, as both try codes.
+ */
+export const pricePackage = command(order, ({ packageId, voucher }): Priced => {
+	const { locals, user } = buyer();
+	if (
+		voucher &&
+		!locals.services
+			.get(RATE_LIMITER)
+			.attempt(`voucher:${user.id}`, CHECKOUTS, WINDOW_MS)
+	) {
+		return { ok: false, message: m.voucher_too_many() };
+	}
+	const quote = locals.services
+		.get(PAYMENTS)
+		.quote(user.id, packageId, voucher || null);
+	if (quote.ok) {
+		return quote;
+	}
+	return {
+		ok: false,
+		message:
+			quote.reason === "package"
+				? m.payments_package_gone()
+				: voucherProblem(quote.reason),
+	};
+});
+
 /** Starts paying for a package: the URL of BinderPay's checkout. */
 export const buyPackage = command(
-	v.object({ packageId: v.pipe(v.string(), v.nonEmpty(), v.maxLength(40)) }),
-	async ({ packageId }): Promise<Checkout> => {
+	order,
+	async ({ packageId, voucher }): Promise<Checkout> => {
 		const { locals, user } = buyer();
 		// An account with no end has nothing to extend.
 		if (user.isAdmin || user.expiresAt === null) {
 			return { ok: false, message: m.payments_unlimited() };
+		}
+		// Free for now: nothing to pay for, and days bought would run unused.
+		if (!locals.services.get(BUILT_IN_BACKEND).paymentRequired()) {
+			return { ok: false, message: m.payments_free() };
 		}
 		if (
 			!locals.services
@@ -48,7 +104,7 @@ export const buyPackage = command(
 		const origin = NUVIO_PUBLIC_URL ?? getRequestEvent().url.origin;
 		const outcome = await locals.services.get(PAYMENTS).checkout(
 			{ userId: user.id, email: user.email },
-			packageId,
+			{ packageId, voucher: voucher || null },
 			{
 				redirect: `${origin}${resolve("account")}`,
 				callback: `${origin}/api/payments/binderpay`,
@@ -57,6 +113,9 @@ export const buyPackage = command(
 		);
 		if (outcome.ok) {
 			return { ok: true, url: outcome.paymentUrl };
+		}
+		if (outcome.reason === "voucher" || outcome.reason === "voucher_days") {
+			return { ok: false, message: voucherProblem(outcome.reason) };
 		}
 		return {
 			ok: false,

@@ -16,6 +16,7 @@ import {
 	type PricePackage,
 	parseStoredPackages,
 	payablePrice,
+	voucherPrice,
 } from "#lib/payments/packages.js";
 import { SecretBox } from "#lib/server/secret-box.js";
 import { type DisposableService, serviceToken } from "./container.ts";
@@ -48,7 +49,29 @@ export interface GatewayView {
 	publicKey: string | null;
 }
 
-export type CheckoutRefusal = "disabled" | "package" | "gateway";
+/**
+ * `voucher`: the code takes nothing off (unknown, used, or someone else's);
+ * `voucher_days`: it is a days code, redeemed on its own.
+ */
+export type CheckoutRefusal =
+	| "disabled"
+	| "package"
+	| "gateway"
+	| "voucher"
+	| "voucher_days";
+
+/** What a package costs this buyer, before they go to pay. */
+export type Quote =
+	| {
+			ok: true;
+			/** The package's own price, discount price included. */
+			price: number;
+			/** What they'll be charged: `price` less the code's percent. */
+			amount: number;
+			/** The code in its canonical form, and its percent; null for none. */
+			voucher: { code: string; percent: number } | null;
+	  }
+	| { ok: false; reason: "package" | "voucher" | "voucher_days" };
 
 export type CheckoutOutcome =
 	| { ok: true; orderId: string; paymentUrl: string }
@@ -224,15 +247,48 @@ export class PaymentsService implements DisposableService {
 		return this.#config() !== null;
 	}
 
+	/** The price of `packageId` for `userId`, with `voucher` off when it is one. */
+	quote(userId: string, packageId: string, voucher: string | null): Quote {
+		const pkg = this.packages().find((entry) => entry.id === packageId);
+		if (!pkg) {
+			return { ok: false, reason: "package" };
+		}
+		const price = payablePrice(pkg);
+		if (voucher === null || voucher.trim() === "") {
+			return { ok: true, price, amount: price, voucher: null };
+		}
+		const discount = this.orders().discountFor(userId, voucher);
+		if (!discount.ok) {
+			return {
+				ok: false,
+				reason: discount.reason === "days" ? "voucher_days" : "voucher",
+			};
+		}
+		return {
+			ok: true,
+			price,
+			amount: voucherPrice(price, discount.percent),
+			voucher: { code: discount.code, percent: discount.percent },
+		};
+	}
+
+	/** `voucher`: a discount code to take off the package's price. */
 	async checkout(
 		buyer: { userId: string; email: string },
-		packageId: string,
+		{
+			packageId,
+			voucher = null,
+		}: { packageId: string; voucher?: string | null },
 		urls: { redirect: string; callback: string },
 		title: (days: number) => string,
 	): Promise<CheckoutOutcome> {
 		const config = this.#config();
 		if (config === null) {
 			return { ok: false, reason: "disabled" };
+		}
+		const quote = this.quote(buyer.userId, packageId, voucher);
+		if (!quote.ok) {
+			return { ok: false, reason: quote.reason };
 		}
 		const pkg = this.packages().find((entry) => entry.id === packageId);
 		if (!pkg) {
@@ -244,8 +300,13 @@ export class PaymentsService implements DisposableService {
 			email: buyer.email,
 			packageId: pkg.id,
 			days: pkg.days,
-			amount: payablePrice(pkg),
+			amount: quote.amount,
+			voucherCode: quote.voucher?.code ?? null,
 		});
+		// Someone else claimed the code between the quote and now.
+		if (order === null) {
+			return { ok: false, reason: "voucher" };
+		}
 		try {
 			const link = await createPaymentLink(config, this.fetchFn, {
 				orderId: order.orderId,

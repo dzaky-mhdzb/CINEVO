@@ -256,9 +256,14 @@ export class BuiltInBackend implements LocalBackend {
 		return user ? this.#managed(user) : null;
 	}
 
-	/** Null for an id this backend doesn't know. */
+	/**
+	 * Whether the account may use the instance now; null for an id this backend
+	 * doesn't know. While the service is free (`paymentRequired` off) a run-out
+	 * period still lets the account in: only a suspension keeps it out.
+	 */
 	accessOf(userId: string): AccessStatus | null {
-		return this.user(userId)?.status ?? null;
+		const status = this.user(userId)?.status ?? null;
+		return status === "expired" && !this.paymentRequired() ? "active" : status;
 	}
 
 	/**
@@ -315,6 +320,15 @@ export class BuiltInBackend implements LocalBackend {
 
 	setTrialDays(days: number): void {
 		this.#accounts.setTrialDays(days);
+	}
+
+	/** Off: the service is free, and no access period is enforced. */
+	paymentRequired(): boolean {
+		return this.#accounts.paymentRequired();
+	}
+
+	setPaymentRequired(required: boolean): void {
+		this.#accounts.setPaymentRequired(required);
 	}
 
 	/** `clientAddress` is null in-process: the app already throttled the caller by address. */

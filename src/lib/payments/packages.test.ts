@@ -6,6 +6,7 @@ import {
 	formatRupiah,
 	parseStoredPackages,
 	payablePrice,
+	voucherPrice,
 } from "./packages.ts";
 
 const pkg = (price: number, discountPrice: number | null) => ({
@@ -30,6 +31,13 @@ describe("packages", () => {
 		expect(payablePrice(pkg(14_000, 15_000))).toBe(14_000);
 		expect(discountPercent(pkg(14_000, 10_000))).toBe(29);
 		expect(discountPercent(pkg(14_000, null))).toBeNull();
+	});
+
+	it("takes a discount code's percent off, never below the minimum", () => {
+		expect(voucherPrice(45_000, 20)).toBe(36_000);
+		expect(voucherPrice(14_000, 15)).toBe(11_900);
+		expect(voucherPrice(2000, 90)).toBe(1000);
+		expect(voucherPrice(45_000, 0)).toBe(45_000);
 	});
 
 	it("writes rupiah without cents", () => {

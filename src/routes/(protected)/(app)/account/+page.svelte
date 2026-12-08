@@ -93,6 +93,7 @@
     <AccessCard
       expiresAt={data.access.expiresAt}
       neverActive={data.access.neverActive}
+      free={data.access.free}
       packages={data.packages}
     />
   {/if}

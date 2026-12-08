@@ -26,6 +26,16 @@
       then: which body BinderPay hashes when signing a GET (`binderpay.ts` tries
       `""`, then `{}` on a 401), and whether its webhook carries `link_id` /
       `external_id` as the docs show.
+- [ ] **Payments: the free month, discount codes and the order popup on the live
+      site.** An admin switch (Payments tab, "Require payment") turns the
+      service free: no access period locks anyone out and nothing is on sale;
+      periods keep running, so switching back brings the paid system as it was.
+      Discount codes (Vouchers tab, "Discount on a package", 1–90 %) come off
+      one package at checkout, never below Rp1,000; a checkout holds its code,
+      and an order that expires or is cancelled gives it back. Picking a package
+      opens the order to confirm, with the code field, before BinderPay.
+      Unit-tested, and `cinevo-payments.spec.ts` covers the popup, a code and
+      the switch. Not tried: a real BinderPay checkout at the discounted amount.
 - [ ] **Watch party: try it on real sources and devices.** `watch-party.spec.ts`
       runs a host and an account-less guest against the image with a local WebM:
       join, follow a pause and a seek, a guest's play undone, then let through

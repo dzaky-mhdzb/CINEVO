@@ -1,6 +1,4 @@
 <script lang="ts">
-	import LoaderIcon from "@lucide/svelte/icons/loader-circle";
-	import { toast } from "svelte-sonner";
 	import { getLocale, m } from "#lib/i18n/index.js";
 	import {
 		discountPercent,
@@ -9,9 +7,12 @@
 		payablePrice,
 	} from "#lib/payments/packages.js";
 	import { cn } from "#lib/utils.js";
-	import { buyPackage } from "./payments.remote.ts";
+	import CheckoutDialog from "./checkout-dialog.svelte";
 
-	/** The packages on sale; a buy sends the browser to BinderPay's checkout. */
+	/**
+	 * The packages on sale. Picking one opens the order to confirm, with a
+	 * place for a discount code; only then does BinderPay's checkout open.
+	 */
 	let { packages }: { packages: PricePackage[] } = $props();
 
 	const locale = $derived(getLocale());
@@ -24,22 +25,7 @@
 				).id,
 	);
 
-	let buying = $state<string | null>(null);
-
-	async function buy(pkg: PricePackage) {
-		buying = pkg.id;
-		try {
-			const outcome = await buyPackage({ packageId: pkg.id });
-			if (outcome.ok) {
-				window.location.assign(outcome.url);
-				return;
-			}
-			toast.error(outcome.message);
-		} catch {
-			toast.error(m.payments_unavailable());
-		}
-		buying = null;
-	}
+	let chosen = $state<PricePackage | null>(null);
 </script>
 
 <section id="packages" aria-labelledby="packages-title" class="flex scroll-mt-24 flex-col gap-3">
@@ -50,8 +36,7 @@
       <li>
         <button
           type="button"
-          disabled={buying !== null}
-          onclick={() => buy(pkg)}
+          onclick={() => (chosen = pkg)}
           aria-label={m.payments_buy_label({
             count: pkg.days,
             price: formatRupiah(payablePrice(pkg), locale),
@@ -72,9 +57,6 @@
           {/if}
           <span class="text-xl font-medium tabular-nums">{formatRupiah(payablePrice(pkg), locale)}</span>
           <span class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary">
-            {#if buying === pkg.id}
-              <LoaderIcon class="size-4 animate-spin" aria-hidden="true" />
-            {/if}
             {m.payments_buy()}
           </span>
         </button>
@@ -83,3 +65,5 @@
   </ul>
   <p class="text-xs text-muted-foreground">{m.payments_methods()}</p>
 </section>
+
+<CheckoutDialog bind:pkg={chosen} />

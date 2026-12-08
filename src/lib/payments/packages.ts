@@ -24,12 +24,26 @@ export const MAX_PACKAGE_DAYS = 3650;
 /** Below this the payment methods refuse the charge (QRIS starts at Rp1). */
 export const MIN_PRICE = 1000;
 export const MAX_PRICE = 50_000_000;
+/** A discount code above this is a gift: hand out a days voucher instead. */
+export const MAX_DISCOUNT_PERCENT = 90;
 
 /** What the package costs now: the discount when it really is one. */
 export function payablePrice(pkg: PricePackage): number {
 	return pkg.discountPrice !== null && pkg.discountPrice < pkg.price
 		? pkg.discountPrice
 		: pkg.price;
+}
+
+/**
+ * What `amount` comes to with a discount code's `percent` off: whole rupiah,
+ * never below what the payment methods accept.
+ */
+export function voucherPrice(amount: number, percent: number): number {
+	const off = Math.min(100, Math.max(0, percent));
+	return Math.max(
+		Math.min(amount, MIN_PRICE),
+		Math.round((amount * (100 - off)) / 100),
+	);
 }
 
 /** The discount as a whole percentage off, or null without one. */

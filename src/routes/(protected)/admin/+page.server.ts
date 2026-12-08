@@ -93,6 +93,7 @@ export const load: PageServerLoad = () => {
 			logger,
 			"payments",
 			() => ({
+				required: builtIn.paymentRequired(),
 				packages: payments.packages(),
 				gateway: payments.gatewaySettings(),
 				orders: payments.list(100),
