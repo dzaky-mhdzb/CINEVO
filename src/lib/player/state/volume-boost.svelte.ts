@@ -1,10 +1,11 @@
 import { boostSilences, needsCorsReload } from "#lib/player/boost.js";
-import downmixWorklet from "#lib/player/downmix-worklet.js?worker&url";
+import boostWorklet from "#lib/player/downmix-worklet.js?worker&url";
 import { readableHere } from "#lib/player/read-probe.js";
 
 interface BoostGraph {
 	context: AudioContext;
-	gain: GainNode;
+	/** The worklet's boost, applied before its limiter. */
+	gain: AudioParam;
 }
 
 /** Resolves on the element's next `event`, or false after `ms`. */
@@ -82,25 +83,19 @@ async function build(
 	video: HTMLVideoElement,
 	context: AudioContext,
 ): Promise<BoostGraph> {
-	await context.audioWorklet.addModule(downmixWorklet);
-	const downmix = new AudioWorkletNode(context, "stereo-downmix", {
+	await context.audioWorklet.addModule(boostWorklet);
+	const boost = new AudioWorkletNode(context, "stereo-boost", {
 		channelCountMode: "max",
 		channelInterpretation: "discrete",
 		outputChannelCount: [2],
 	});
-	const gain = context.createGain();
-	// A brick-wall-ish limiter : boosted peaks saturate instead of clipping.
-	const limiter = context.createDynamicsCompressor();
-	limiter.threshold.value = -1;
-	limiter.knee.value = 0;
-	limiter.ratio.value = 20;
-	limiter.attack.value = 0.003;
-	limiter.release.value = 0.25;
+	const gain = boost.parameters.get("gain");
+	if (!gain) {
+		throw new Error("The boost worklet has no gain");
+	}
 	context
 		.createMediaElementSource(video)
-		.connect(downmix)
-		.connect(gain)
-		.connect(limiter)
+		.connect(boost)
 		.connect(context.destination);
 	return { context, gain };
 }
@@ -133,10 +128,11 @@ async function attach(
 }
 
 /**
- * Volume above 100% : `<video>` → stereo downmix → gain → a limiter →
- * speakers, through Web Audio. Built on the first boost, never before, so normal playback doesn't
- * touch Web Audio at all; once built it stays (an element can only be routed
- * once), and "off" is a gain of 1.
+ * Volume above 100% : `<video>` → one audio worklet (stereo downmix → gain →
+ * peak limiter, see `downmix-worklet.ts`) → speakers, through Web Audio. Built
+ * on the first boost, never before, so normal playback doesn't touch Web Audio
+ * at all; once built it stays (an element can only be routed once), and "off"
+ * is a gain of 1.
  *
  * A cross-origin direct file has to be CORS-loaded first, or Web Audio hears
  * silence. The shared read probe checks the host allows it, then the element
@@ -185,7 +181,7 @@ export function createVolumeBoost(deps: {
 				}
 			}
 			if (graph) {
-				graph.gain.gain.value = next;
+				graph.gain.value = next;
 				await graph.context.resume().catch(() => undefined);
 			}
 			level = next;

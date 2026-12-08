@@ -10,6 +10,8 @@ const source = vi.hoisted(() => ({
 		disposition: { original: boolean };
 		/** The track's AudioSpecificConfig. */
 		config: Uint8Array;
+		channels: number;
+		getNumberOfChannels: () => Promise<number>;
 		getCodecParameterString: () => Promise<string>;
 		getDecoderConfig: () => Promise<{ description: Uint8Array }>;
 		canDecode: () => Promise<boolean>;
@@ -93,6 +95,8 @@ describe("direct-file audio selection", () => {
 				disposition: { original: false },
 				// AAC LC, 48 kHz, stereo.
 				config: new Uint8Array([0x11, 0x90]),
+				channels: 2,
+				getNumberOfChannels: async () => track.channels,
 				getCodecParameterString: async () => "mp4a.40.2",
 				getDecoderConfig: async () => ({ description: track.config }),
 				canDecode: async () => true,
@@ -237,6 +241,63 @@ describe("direct-file audio selection", () => {
 			{ languages: [], track: null },
 		);
 		expect(session?.audioTracks).toHaveLength(2);
+		expect(session?.converting).toBe(false);
+		session?.dispose();
+	});
+
+	it("folds surround down itself on a device that plays out stereo", async () => {
+		// Copied, Chrome would fold this 5.1 AAC to stereo with no headroom.
+		source.tracks[0].channels = 6;
+		const session = await prepareTransmux(
+			"https://example.test/multi.mkv",
+			"probe",
+			{ languages: [], track: null },
+		);
+		expect(session?.activeAudioTrack).toBe(0);
+		expect(session?.converting).toBe(true);
+		session?.dispose();
+	});
+
+	it("takes over a single-track surround file the browser would fold", async () => {
+		source.tracks = source.tracks.slice(0, 1);
+		source.tracks[0].channels = 6;
+		const session = await prepareTransmux(
+			"https://example.test/single.mp4",
+			"probe",
+			{ languages: [], track: null },
+		);
+		expect(session?.converting).toBe(true);
+		session?.dispose();
+	});
+
+	it("keeps surround for speakers that play it", async () => {
+		source.tracks[0].channels = 6;
+		const close = vi.fn(async () => {});
+		vi.stubGlobal(
+			"AudioContext",
+			class {
+				destination = { maxChannelCount: 6 };
+				close = close;
+			},
+		);
+		const session = await prepareTransmux(
+			"https://example.test/multi.mkv",
+			"probe",
+			{ languages: [], track: null },
+		);
+		expect(session?.converting).toBe(false);
+		expect(close).toHaveBeenCalledOnce();
+		session?.dispose();
+	});
+
+	it("still copies surround where nothing could re-encode it", async () => {
+		source.tracks[0].channels = 6;
+		source.encodable = null;
+		const session = await prepareTransmux(
+			"https://example.test/multi.mkv",
+			"probe",
+			{ languages: [], track: null },
+		);
 		expect(session?.converting).toBe(false);
 		session?.dispose();
 	});

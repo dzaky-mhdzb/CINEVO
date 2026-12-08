@@ -2,6 +2,17 @@
 
 ## Open
 
+- [ ] **Phone audio: confirm the surround fold on a real phone.** Chrome folds
+      5.1 to stereo by adding the center, surrounds and LFE into each side with
+      no headroom, so a phone crackled on every loud scene of a surround track
+      it decodes itself (AAC, Opus, FLAC). The in-browser fix now takes such a
+      track over wherever Web Audio reports two output channels, folds and
+      limits it (peaks at -2 dBFS), and re-encodes it to stereo;
+      `silent-audio.spec.ts` checks MSE gets stereo for `aac-surround.mkv`, and
+      the volume boost's worklet limits after its gain. Not tried on a phone: an
+      anime BluRay rip with an English AAC 5.1 dub (My Hero Academia S1E1) plays
+      its loud scenes clean on Android Chrome, the start and seeks stay quick
+      with the extra decode and encode, and the boost at 300% holds.
 - [ ] **Payments: try BinderPay's sandbox for real.** Packages, the checkout,
       the webhook and the status check are unit-tested against a faked
       BinderPay, and `cinevo-payments.spec.ts` covers prices, discounts and

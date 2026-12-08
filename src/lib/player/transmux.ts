@@ -31,6 +31,19 @@ export function bufferedAhead(
 	return 0;
 }
 
+/**
+ * Whether a track has more channels than the device plays out, so `<video>`
+ * would fold it to stereo itself. Chrome's fold adds the center, the surrounds
+ * and the LFE into each side at -3 dB and never scales the sum back, so a loud
+ * scene clips: on a phone, which plays out two channels, every 5.1 track the
+ * browser decodes on its own (AAC, Opus, FLAC) crackled. Such a track is
+ * folded and limited here instead. A device reporting fewer than two output
+ * channels still gets stereo, so it counts as two.
+ */
+export function foldsDown(channels: number, outputChannels: number): boolean {
+	return channels > Math.max(outputChannels, 2);
+}
+
 /** The MSE type string for the re-muxed fragments, from two codec strings. */
 export function transmuxMime(videoCodec: string, audioCodec: string): string {
 	return `video/mp4; codecs="${videoCodec}, ${audioCodec}"`;

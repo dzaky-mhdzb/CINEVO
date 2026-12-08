@@ -27,6 +27,7 @@ import {
 	aacChannelConfiguration,
 	audioTrackLabel,
 	bufferedAhead,
+	foldsDown,
 	type TimeRange,
 	transmuxMime,
 } from "#lib/player/transmux.js";
@@ -62,7 +63,10 @@ interface AudioPlan {
 	mime: string;
 	/** MSE takes it as is : packets go through untouched. */
 	copy: boolean;
-	/** `<video>` decodes this codec on its own, in whatever container. */
+	/**
+	 * `<video>` would play this track as well on its own, in whatever
+	 * container: it decodes the codec, and the track needs no fold to stereo.
+	 */
 	native: boolean;
 }
 
@@ -267,30 +271,39 @@ async function copyRefused(
 	);
 }
 
-async function planAudio(
-	track: InputAudioTrack,
-	context: {
-		videoCodec: string;
-		reason: TransmuxReason;
-		copyable: MediaCodec[];
-		encoded: EncodedCodec | null;
-	},
-): Promise<AudioPlan | null> {
-	const codecString = await track.getCodecParameterString();
-	const copyMime = codecString
-		? transmuxMime(context.videoCodec, codecString)
-		: null;
-	// A track that played silent is never trusted to play as is.
-	if (
-		context.reason !== "silent" &&
-		track.codec &&
-		context.copyable.includes(track.codec) &&
-		copyMime &&
-		MediaSource.isTypeSupported(copyMime) &&
-		!(await copyRefused(track, context.encoded))
-	) {
-		return { track, mime: copyMime, copy: true, native: true };
+/**
+ * How many channels this device plays out, as Web Audio reports it: 2 on a
+ * phone, more on a computer wired to surround speakers. 2 when it can't tell.
+ */
+function outputChannelCount(): number {
+	if (typeof AudioContext === "undefined") {
+		return 2;
 	}
+	try {
+		const context = new AudioContext();
+		const channels = context.destination.maxChannelCount;
+		void context.close().catch(() => undefined);
+		return channels;
+	} catch {
+		return 2;
+	}
+}
+
+interface PlanContext {
+	videoCodec: string;
+	reason: TransmuxReason;
+	copyable: MediaCodec[];
+	encoded: EncodedCodec | null;
+	/** What the device plays out, from `outputChannelCount`. */
+	outputChannels: number;
+}
+
+/** The track decoded and re-encoded to stereo, when this browser can. */
+async function convertedPlan(
+	track: InputAudioTrack,
+	context: PlanContext,
+	fold: boolean,
+): Promise<AudioPlan | null> {
 	if (!(context.encoded && (await track.canDecode()))) {
 		return null;
 	}
@@ -298,9 +311,43 @@ async function planAudio(
 		context.videoCodec,
 		ENCODED_CODEC_STRING[context.encoded],
 	);
-	return MediaSource.isTypeSupported(mime)
-		? { track, mime, copy: false, native: decodesNatively(codecString) }
+	if (!MediaSource.isTypeSupported(mime)) {
+		return null;
+	}
+	const native =
+		!fold && decodesNatively(await track.getCodecParameterString());
+	return { track, mime, copy: false, native };
+}
+
+async function planAudio(
+	track: InputAudioTrack,
+	context: PlanContext,
+): Promise<AudioPlan | null> {
+	const codecString = await track.getCodecParameterString();
+	const copyMime = codecString
+		? transmuxMime(context.videoCodec, codecString)
 		: null;
+	// A track that played silent is never trusted to play as is.
+	const copy: AudioPlan | null =
+		context.reason !== "silent" &&
+		track.codec &&
+		context.copyable.includes(track.codec) &&
+		copyMime &&
+		MediaSource.isTypeSupported(copyMime)
+			? { track, mime: copyMime, copy: true, native: true }
+			: null;
+	const refused = copy !== null && (await copyRefused(track, context.encoded));
+	// Surround the browser would fold itself (see `foldsDown`) is folded here.
+	const fold = foldsDown(
+		await track.getNumberOfChannels(),
+		context.outputChannels,
+	);
+	if (copy && !(fold || refused)) {
+		return copy;
+	}
+	// Surround that can't be re-encoded is still copied, as the browser's own
+	// fold beats silence; a copy MSE refuses would only fail the append.
+	return (await convertedPlan(track, context, fold)) ?? (refused ? null : copy);
 }
 
 /** The plan to start on, and whether `<video>` alone would have played it. */
@@ -339,12 +386,15 @@ async function open(
 	if (!(video && videoCodec)) {
 		return null;
 	}
-	const encoded = await encodableCodec();
-	const copyable = new Mp4OutputFormat().getSupportedCodecs();
+	const context: PlanContext = {
+		videoCodec,
+		reason,
+		copyable: new Mp4OutputFormat().getSupportedCodecs(),
+		encoded: await encodableCodec(),
+		outputChannels: outputChannelCount(),
+	};
 	const plans = await Promise.all(
-		(await input.getAudioTracks()).map((track) =>
-			planAudio(track, { videoCodec, reason, copyable, encoded }),
-		),
+		(await input.getAudioTracks()).map((track) => planAudio(track, context)),
 	);
 	const audio = plans.filter((plan) => plan !== null);
 	if (audio.length === 0) {
@@ -364,13 +414,14 @@ async function open(
 		}
 	}
 	const duration = await input.computeDuration();
-	return { video, audio, encoded, active, duration };
+	return { video, audio, encoded: context.encoded, active, duration };
 }
 
 /**
  * One file re-muxed into a `<video>` through MSE : video packets untouched,
- * each audio track copied when the browser decodes it, else decoded in WASM
- * and re-encoded to stereo. Runs `AHEAD_SECONDS` past the playhead and restarts
+ * each audio track copied when the browser decodes it, else decoded (in WASM
+ * when the browser can't) and re-encoded to stereo; so is surround on a device
+ * that plays out stereo. Runs `AHEAD_SECONDS` past the playhead and restarts
  * from the keyframe before any seek that leaves the buffer.
  */
 export class TransmuxSession {

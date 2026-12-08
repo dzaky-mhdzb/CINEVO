@@ -3,6 +3,7 @@ import {
 	aacChannelConfiguration,
 	audioTrackLabel,
 	bufferedAhead,
+	foldsDown,
 	transmuxMime,
 } from "./transmux.ts";
 
@@ -66,6 +67,30 @@ describe("bufferedAhead", () => {
 	it("tolerates a range that starts just after the playhead", () => {
 		expect(bufferedAhead([{ start: 46.2, end: 80 }], 46)).toBe(34);
 		expect(bufferedAhead([{ start: 47, end: 80 }], 46)).toBe(0);
+	});
+});
+
+describe("foldsDown", () => {
+	it("folds surround for a device that plays out stereo", () => {
+		expect(foldsDown(6, 2)).toBe(true);
+		expect(foldsDown(8, 2)).toBe(true);
+		expect(foldsDown(3, 2)).toBe(true);
+	});
+
+	it("leaves stereo and mono to the browser", () => {
+		expect(foldsDown(2, 2)).toBe(false);
+		expect(foldsDown(1, 2)).toBe(false);
+	});
+
+	it("keeps surround for speakers that take it", () => {
+		expect(foldsDown(6, 6)).toBe(false);
+		expect(foldsDown(6, 8)).toBe(false);
+		expect(foldsDown(8, 6)).toBe(true);
+	});
+
+	it("treats a device reporting no channels as stereo", () => {
+		expect(foldsDown(6, 0)).toBe(true);
+		expect(foldsDown(2, 0)).toBe(false);
 	});
 });
 
