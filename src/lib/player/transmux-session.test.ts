@@ -196,6 +196,40 @@ describe("direct-file audio selection", () => {
 		session?.dispose();
 	});
 
+	it("takes over a Matroska file on an iPhone, through ManagedMediaSource", async () => {
+		source.tracks = source.tracks.slice(0, 1);
+		source.format = "matroska";
+		const isTypeSupported = vi.fn(() => true);
+		vi.stubGlobal("MediaSource", undefined);
+		vi.stubGlobal("ManagedMediaSource", { isTypeSupported });
+		vi.stubGlobal("document", {
+			createElement: () => ({
+				canPlayType: (type: string) =>
+					type.includes("matroska") ? "" : "probably",
+			}),
+		});
+		const session = await prepareTransmux(
+			"https://example.test/single.mkv",
+			"probe",
+			{ languages: [], track: null },
+		);
+		expect(session?.audioTracks).toHaveLength(1);
+		expect(isTypeSupported).toHaveBeenCalled();
+		session?.dispose();
+	});
+
+	it("gives up where the browser has no MSE of either kind", async () => {
+		source.format = "matroska";
+		vi.stubGlobal("MediaSource", undefined);
+		expect(
+			await prepareTransmux("https://example.test/single.mkv", "probe", {
+				languages: [],
+				track: null,
+			}),
+		).toBeNull();
+		expect(source.read).toEqual([]);
+	});
+
 	it("leaves a single-track Matroska file to a browser that opens it", async () => {
 		source.tracks = source.tracks.slice(0, 1);
 		source.format = "matroska";

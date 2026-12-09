@@ -53,7 +53,7 @@ export async function promptForDevice(
 	el: VideoWithRemote | null,
 ): Promise<boolean> {
 	const kind = castKind(el);
-	if (!(el && kind)) {
+	if (!(el && kind) || el.disableRemotePlayback) {
 		return false;
 	}
 	try {
@@ -70,10 +70,25 @@ export async function promptForDevice(
 }
 
 /**
+ * Calls `onFlip` whenever the element's `disableremoteplayback` attribute
+ * changes: the player sets it while an iPhone plays through a managed source
+ * (see `mse.ts`), and no cast event says so. A no-op without the API.
+ */
+function watchDisabled(el: HTMLVideoElement, onFlip: () => void) {
+	if (typeof MutationObserver === "undefined") {
+		return () => undefined;
+	}
+	const observer = new MutationObserver(onFlip);
+	observer.observe(el, { attributeFilter: ["disableremoteplayback"] });
+	return () => observer.disconnect();
+}
+
+/**
  * Subscribes to "is there a device to cast to" and "are we casting right
  * now". Calls `onChange` immediately with the current view and again on every
  * change. Returns a cleanup, or `undefined` when this element supports
- * neither API.
+ * neither API. Nothing is available while the element has remote playback
+ * disabled.
  */
 export function watchRemotePlayback(
 	el: VideoWithRemote | null,
@@ -83,11 +98,13 @@ export function watchRemotePlayback(
 	if (!(el && kind)) {
 		return undefined;
 	}
+	const report = (available: boolean, state: RemotePlaybackState) =>
+		onChange(available && !el.disableRemotePlayback, state);
 
 	if (kind === "remote-playback") {
 		const remote = el.remote as StandardRemote;
 		let available = false;
-		const emit = () => onChange(available, remote.state ?? "disconnected");
+		const emit = () => report(available, remote.state ?? "disconnected");
 		const onAvailability = (next: boolean) => {
 			available = next;
 			emit();
@@ -105,8 +122,10 @@ export function watchRemotePlayback(
 		remote.addEventListener("connect", emit);
 		remote.addEventListener("connecting", emit);
 		remote.addEventListener("disconnect", emit);
+		const stopDisabled = watchDisabled(el, emit);
 		emit();
 		return () => {
+			stopDisabled();
 			remote.removeEventListener("connect", emit);
 			remote.removeEventListener("connecting", emit);
 			remote.removeEventListener("disconnect", emit);
@@ -121,7 +140,7 @@ export function watchRemotePlayback(
 	// currently playing to a target.
 	let available = false;
 	const emit = () =>
-		onChange(
+		report(
 			available,
 			el.webkitCurrentPlaybackTargetIsWireless ? "connected" : "disconnected",
 		);
@@ -135,8 +154,10 @@ export function watchRemotePlayback(
 		onAvailability,
 	);
 	el.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", emit);
+	const stopDisabled = watchDisabled(el, emit);
 	emit();
 	return () => {
+		stopDisabled();
 		el.removeEventListener(
 			"webkitplaybacktargetavailabilitychanged",
 			onAvailability,

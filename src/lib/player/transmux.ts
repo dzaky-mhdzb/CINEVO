@@ -9,6 +9,15 @@ export interface TimeRange {
 	end: number;
 }
 
+/** A media element's `buffered` (or a source buffer's) as plain ranges. */
+export function timeRanges(buffered: TimeRanges): TimeRange[] {
+	const list: TimeRange[] = [];
+	for (let index = 0; index < buffered.length; index++) {
+		list.push({ start: buffered.start(index), end: buffered.end(index) });
+	}
+	return list;
+}
+
 /** A keyframe-aligned restart can begin a hair after the time asked for. */
 const START_TOLERANCE = 0.5;
 
@@ -29,6 +38,23 @@ export function bufferedAhead(
 		}
 	}
 	return 0;
+}
+
+/**
+ * The playhead sits in a hole with media buffered further on: what a managed
+ * source (WebKit's `ManagedMediaSource`) leaves when it evicts the range just
+ * ahead of the playhead under memory pressure. The pipeline has already
+ * written past it and won't fill it on its own, so playback would wait there
+ * forever. A playhead past every range is not one: the pipeline is just behind.
+ */
+export function stalledOnGap(
+	ranges: readonly TimeRange[],
+	currentTime: number,
+): boolean {
+	return (
+		bufferedAhead(ranges, currentTime) === 0 &&
+		ranges.some((range) => range.start > currentTime)
+	);
 }
 
 /**

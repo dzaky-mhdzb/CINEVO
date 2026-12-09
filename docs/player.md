@@ -73,12 +73,16 @@ through the server. Two things trigger it:
 - **A container the browser refuses** (Matroska where `<video>` doesn't play
   it). Audio the browser decodes is copied as is.
 
-It needs a browser with `MediaSource`. A host that doesn't allow cross-origin
-range reads (most debrid hosts send no CORS headers) is read through the
-server's same-origin pass-through instead, so for those files the film does go
-through the server. Only a file that needs the fix takes that path; any other
-keeps playing straight from the host. When the audio is a format the browser
-can't decode at all (TrueHD), you get the banner or the error screen as before.
+It needs a browser with `MediaSource`, or `ManagedMediaSource` on an iPhone (iOS
+17.1 and later), where classic MSE doesn't exist. There, AirPlay is off while
+the fix plays, since a managed source only opens with remote playback disabled,
+and fetching follows the source's power hints. A host that doesn't allow
+cross-origin range reads (most debrid hosts send no CORS headers) is read
+through the server's same-origin pass-through instead, so for those files the
+film does go through the server. Only a file that needs the fix takes that path;
+any other keeps playing straight from the host. When the audio is a format the
+browser can't decode at all (TrueHD), you get the banner or the error screen as
+before.
 
 ## Audio track
 

@@ -74,6 +74,13 @@ describe("promptForDevice", () => {
 		expect(await promptForDevice(el)).toBe(false);
 	});
 
+	it("reports false while remote playback is disabled", async () => {
+		const { el } = airplayEl();
+		el.disableRemotePlayback = true;
+		expect(await promptForDevice(el)).toBe(false);
+		expect(el.webkitShowPlaybackTargetPicker).not.toHaveBeenCalled();
+	});
+
 	it("reports false when nothing supports casting", async () => {
 		expect(await promptForDevice({} as VideoWithRemote)).toBe(false);
 		expect(await promptForDevice(null)).toBe(false);
@@ -129,5 +136,16 @@ describe("watchRemotePlayback", () => {
 
 		cleanup?.();
 		expect(el.removeEventListener).toHaveBeenCalledTimes(2);
+	});
+
+	it("offers no device while remote playback is disabled", () => {
+		const { el, listeners } = airplayEl();
+		el.disableRemotePlayback = true;
+		const onChange = vi.fn();
+		watchRemotePlayback(el, onChange);
+		listeners.webkitplaybacktargetavailabilitychanged({
+			availability: "available",
+		} as unknown as Event);
+		expect(onChange).toHaveBeenLastCalledWith(false, "disconnected");
 	});
 });

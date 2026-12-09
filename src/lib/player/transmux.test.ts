@@ -4,8 +4,33 @@ import {
 	audioTrackLabel,
 	bufferedAhead,
 	foldsDown,
+	stalledOnGap,
 	transmuxMime,
 } from "./transmux.ts";
+
+describe("stalledOnGap", () => {
+	it("spots a hole at the playhead with media buffered after it", () => {
+		// A managed source evicted 40–55 while the pipeline had written to 70.
+		expect(
+			stalledOnGap(
+				[
+					{ start: 0, end: 40 },
+					{ start: 55, end: 70 },
+				],
+				40.2,
+			),
+		).toBe(true);
+	});
+
+	it("is false while the playhead is inside a range", () => {
+		expect(stalledOnGap([{ start: 0, end: 40 }], 12)).toBe(false);
+	});
+
+	it("is false past every range: the pipeline is only behind", () => {
+		expect(stalledOnGap([{ start: 0, end: 40 }], 41)).toBe(false);
+		expect(stalledOnGap([], 0)).toBe(false);
+	});
+});
 
 const bytes = (...values: number[]) => new Uint8Array(values);
 

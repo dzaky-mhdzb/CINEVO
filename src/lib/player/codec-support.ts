@@ -8,6 +8,8 @@
  * returns `null` when there's nothing to go on (SSR, no API, unknown codec).
  */
 
+import { mediaSourceKind } from "./mse.ts";
+
 /**
  * A representative `codecs=` MIME string for a `stream-format` codec label, or
  * `null` when the label isn't one we probe. The exact profile/level barely
@@ -47,11 +49,8 @@ export function browserCanPlayCodec(codecLabel: string | null): CodecVerdict {
 		return "unsupported";
 	}
 
-	const mse = (
-		globalThis as {
-			MediaSource?: { isTypeSupported?: (type: string) => boolean };
-		}
-	).MediaSource;
+	// The managed kind on an iPhone, where classic MSE doesn't exist.
+	const mse = mediaSourceKind()?.ctor;
 	if (mse?.isTypeSupported) {
 		return mse.isTypeSupported(mime) ? "supported" : "unsupported";
 	}

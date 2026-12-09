@@ -22,13 +22,14 @@ import { preferredTrackIndex } from "#lib/player/audio-language.js";
 import { downmixToStereo, StereoLimiter } from "#lib/player/downmix.js";
 import type { AudioTrackOption } from "#lib/player/media.js";
 import { MkvTextTracks } from "#lib/player/mkv-text-tracks.js";
+import * as mse from "#lib/player/mse.js";
 import { readableHere } from "#lib/player/read-probe.js";
 import {
 	aacChannelConfiguration,
 	audioTrackLabel,
 	bufferedAhead,
 	foldsDown,
-	type TimeRange,
+	timeRanges,
 	transmuxMime,
 } from "#lib/player/transmux.js";
 
@@ -76,6 +77,8 @@ interface Opened {
 	encoded: EncodedCodec | null;
 	active: number;
 	duration: number;
+	/** The MSE to play it through (see `mse.ts`). */
+	kind: mse.MseKind;
 }
 
 interface Attachment {
@@ -130,16 +133,8 @@ function stereoFolder(): (sample: AudioSample) => AudioSample {
 	};
 }
 
-function ranges(buffered: TimeRanges): TimeRange[] {
-	const list: TimeRange[] = [];
-	for (let index = 0; index < buffered.length; index++) {
-		list.push({ start: buffered.start(index), end: buffered.end(index) });
-	}
-	return list;
-}
-
 function ahead(el: HTMLVideoElement) {
-	return bufferedAhead(ranges(el.buffered), el.currentTime);
+	return bufferedAhead(timeRanges(el.buffered), el.currentTime);
 }
 
 function idle(buffer: SourceBuffer) {
@@ -161,7 +156,8 @@ export async function prepareTransmux(
 	reason: TransmuxReason,
 	preference: AudioPreference,
 ): Promise<TransmuxSession | null> {
-	if (typeof MediaSource === "undefined") {
+	const kind = mse.mediaSourceKind();
+	if (!kind) {
 		return null;
 	}
 	const readable = await Promise.race([
@@ -185,7 +181,7 @@ export async function prepareTransmux(
 		formats: [MATROSKA, MP4],
 	});
 	const opened = await Promise.race([
-		open(input, reason, preference).catch(() => null),
+		open(input, reason, preference, kind).catch(() => null),
 		sleep(PREPARE_TIMEOUT_MS).then(() => null),
 	]);
 	if (!opened) {
@@ -311,6 +307,8 @@ interface PlanContext {
 	outputChannels: number;
 	/** Every track goes through the limiter, from `onPhone`. */
 	phone: boolean;
+	/** Whether this browser's MSE takes the MIME type. */
+	supports: (mime: string) => boolean;
 }
 
 /** The track decoded and re-encoded to stereo, when this browser can. */
@@ -326,7 +324,7 @@ async function convertedPlan(
 		context.videoCodec,
 		ENCODED_CODEC_STRING[context.encoded],
 	);
-	if (!MediaSource.isTypeSupported(mime)) {
+	if (!context.supports(mime)) {
 		return null;
 	}
 	const native =
@@ -348,7 +346,7 @@ async function planAudio(
 		track.codec &&
 		context.copyable.includes(track.codec) &&
 		copyMime &&
-		MediaSource.isTypeSupported(copyMime)
+		context.supports(copyMime)
 			? { track, mime: copyMime, copy: true, native: true }
 			: null;
 	const refused = copy !== null && (await copyRefused(track, context.encoded));
@@ -397,6 +395,7 @@ async function open(
 	input: Input,
 	reason: TransmuxReason,
 	preference: AudioPreference,
+	kind: mse.MseKind,
 ): Promise<Opened | null> {
 	const video = await input.getPrimaryVideoTrack();
 	const videoCodec = await video?.getCodecParameterString();
@@ -410,6 +409,7 @@ async function open(
 		encoded: await encodableCodec(),
 		outputChannels: outputChannelCount(),
 		phone: onPhone(),
+		supports: (mime) => kind.ctor.isTypeSupported(mime),
 	};
 	const plans = await Promise.all(
 		(await input.getAudioTracks()).map((track) => planAudio(track, context)),
@@ -432,7 +432,7 @@ async function open(
 		}
 	}
 	const duration = await input.computeDuration();
-	return { video, audio, encoded: context.encoded, active, duration };
+	return { video, audio, encoded: context.encoded, active, duration, kind };
 }
 
 /**
@@ -493,13 +493,18 @@ export class TransmuxSession {
 		startAt: number,
 		onFatal: (message: string) => void,
 	): () => void {
-		const mediaSource = new MediaSource();
+		const mediaSource = new this.#opened.kind.ctor();
 		const objectUrl = URL.createObjectURL(mediaSource);
 		const onSeeking = () => {
 			if (el.currentTime !== this.#pendingTarget && ahead(el) === 0) {
 				void this.#restart(el.currentTime);
 			}
 		};
+		const managed = mse.watchManaged(el, this.#opened.kind, () => {
+			if (this.#pendingTarget === null) {
+				void this.#restart(el.currentTime);
+			}
+		});
 		mediaSource.addEventListener(
 			"sourceopen",
 			() => {
@@ -513,6 +518,7 @@ export class TransmuxSession {
 				this.#attached = { el, mediaSource, buffer, mime, onFatal };
 				el.currentTime = startAt;
 				el.addEventListener("seeking", onSeeking);
+				managed.watch(buffer);
 				void this.#restart(startAt);
 			},
 			{ once: true },
@@ -526,6 +532,7 @@ export class TransmuxSession {
 			URL.revokeObjectURL(objectUrl);
 			el.removeAttribute("src");
 			el.load();
+			managed.release();
 		};
 	}
 
@@ -624,7 +631,12 @@ export class TransmuxSession {
 				new WritableStream({
 					write: async (chunk) => {
 						await this.#append(chunk.data, mine);
-						while (mine === this.#generation && ahead(el) > AHEAD_SECONDS) {
+						// Enough is buffered, or a managed source asked to pause.
+						while (
+							mine === this.#generation &&
+							(ahead(el) > AHEAD_SECONDS ||
+								mse.streamingPaused(this.#attached?.mediaSource, ahead(el)))
+						) {
 							// biome-ignore lint/performance/noAwaitInLoops: backpressure, polled until the playhead catches up
 							await sleep(250);
 						}
