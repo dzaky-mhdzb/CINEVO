@@ -11,6 +11,26 @@
 	// canonical drops `?redirectTo=` so every variant counts as one page.
 	const canonical = $derived(`${page.url.origin}${page.url.pathname}`);
 
+	// Structured data: tells Google the site's name and logo for its results.
+	// `<` is escaped so no value can close the script tag early.
+	const structuredData = $derived(
+		JSON.stringify([
+			{
+				"@context": "https://schema.org",
+				"@type": "WebSite",
+				name: APP_NAME,
+				url: `${page.url.origin}/`,
+			},
+			{
+				"@context": "https://schema.org",
+				"@type": "Organization",
+				name: APP_NAME,
+				url: `${page.url.origin}/`,
+				logo: `${page.url.origin}/icon-512.png`,
+			},
+		]).replaceAll("<", "\\u003c"),
+	);
+
 	// Reaching any auth screen means there is no valid session (the load
 	// redirects anyone who has one), so this is where every way of losing one
 	// converges: sign-out, an expired refresh token, an eviction by the
@@ -32,6 +52,7 @@
   <meta property="og:url" content={canonical} />
   <meta property="og:image" content={`${page.url.origin}/icon-512.png`} />
   <meta name="twitter:card" content="summary" />
+  {@html `<script type="application/ld+json">${structuredData}</script>`}
 </svelte:head>
 
 <!--
