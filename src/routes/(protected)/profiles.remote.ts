@@ -21,6 +21,26 @@ const rememberChoice = v.pipe(
 	v.transform((value) => value === "1"),
 );
 
+/**
+ * A picture of the person's own choosing, by link: an https URL (the site is
+ * served over https, so plain http would be blocked as mixed content), "" to
+ * drop one, or absent to leave the profile's as it is. It only ever reaches an
+ * `<img src>`.
+ */
+const avatarUrl = v.optional(
+	v.pipe(
+		v.string(),
+		v.trim(),
+		v.maxLength(2048, () => m.profiles_avatar_url_invalid()),
+		v.check(
+			(value) =>
+				value === "" ||
+				(URL.canParse(value) && new URL(value).protocol === "https:"),
+			() => m.profiles_avatar_url_invalid(),
+		),
+	),
+);
+
 /** Only allow same-origin path redirects; anything else → the app root. */
 function safeTarget(value: string | undefined): string {
 	return safeRedirectPath(value, resolve("/(protected)/(app)"));
@@ -73,6 +93,7 @@ export const createProfile = form(
 	v.object({
 		name: profileName,
 		avatarId: v.optional(v.string()),
+		avatarUrl,
 		colorHex: v.fallback(
 			v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/)),
 			"#2563EB",
@@ -80,7 +101,10 @@ export const createProfile = form(
 		redirectTo,
 		remember: rememberChoice,
 	}),
-	async ({ name, avatarId, colorHex, redirectTo: target, remember }, issue) => {
+	async (
+		{ name, avatarId, avatarUrl: url, colorHex, redirectTo: target, remember },
+		issue,
+	) => {
 		const { locals } = getRequestEvent();
 		const existing = await locals.nuvio.profiles.list();
 		if (existing.length >= MAX_PROFILES) {
@@ -101,7 +125,9 @@ export const createProfile = form(
 					profile_index: nextIndex,
 					name,
 					avatar_color_hex: colorHex,
-					avatar_id: avatarId || null,
+					// A link wins over a catalog pick: the dialog offers one or the other.
+					avatar_id: url ? null : avatarId || null,
+					avatar_url: url || null,
 				},
 			],
 		});
@@ -120,9 +146,13 @@ export const updateProfile = form(
 			"#2563EB",
 		),
 		avatarId: v.optional(v.string()),
+		avatarUrl,
 		usesPrimaryAddons: v.optional(v.string()),
 	}),
-	async ({ profileId, name, colorHex, avatarId, usesPrimaryAddons }, issue) => {
+	async (
+		{ profileId, name, colorHex, avatarId, avatarUrl: url, usesPrimaryAddons },
+		issue,
+	) => {
 		const { locals } = getRequestEvent();
 		const existing = await locals.nuvio.profiles.list();
 		const target = existing.find(
@@ -150,7 +180,13 @@ export const updateProfile = form(
 					...toInput(profile),
 					name,
 					avatar_color_hex: colorHex,
-					avatar_id: avatarId ? avatarId : profile.avatar_id,
+					// A link wins over a catalog pick; an emptied link drops the picture it was.
+					...(url === undefined
+						? { avatar_id: avatarId || profile.avatar_id }
+						: {
+								avatar_id: url ? null : avatarId || profile.avatar_id,
+								avatar_url: url || null,
+							}),
 					uses_primary_addons: nextUsesPrimary,
 				};
 			}),

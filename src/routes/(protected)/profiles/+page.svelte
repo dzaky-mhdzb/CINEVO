@@ -46,7 +46,17 @@
 
 	let dialogOpen = $state(false);
 	let selectedAvatarId = $state<string | undefined>(undefined);
+	let selectedAvatarUrl = $state("");
 	let selectedColor = $state("#2563EB");
+
+	/** A link worth previewing; the server has the final say on what it saves. */
+	function previewable(url: string): boolean {
+		const value = url.trim();
+		return URL.canParse(value) && new URL(value).protocol === "https:";
+	}
+
+	// The preview of a link that didn't load as an image: hidden until it changes.
+	let failedPreview = $state<string | null>(null);
 
 	// Per browser, so a shared machine can stay on "who's watching" without a server setting.
 	const REMEMBER_KEY = "nuvio:remember-profile:v1";
@@ -72,6 +82,9 @@
 
 	const canAdd = $derived((data.profiles?.length ?? 0) < 6);
 	const nameIssue = $derived(createProfile.fields.name.issues()?.[0]?.message);
+	const avatarUrlIssue = $derived(
+		createProfile.fields.avatarUrl.issues()?.[0]?.message,
+	);
 
 	// The tile just picked: it shows a spinner while the pick and the page it
 	// lands on load, and drops it if either ends without leaving (PIN, error).
@@ -90,10 +103,14 @@
 	let editName = $state("");
 	let editColor = $state("#2563EB");
 	let editAvatarId = $state<string | undefined>(undefined);
+	let editAvatarUrl = $state("");
 	let editUsesPrimaryAddons = $state(false);
 
 	const editNameIssue = $derived(
 		updateProfile.fields.name.issues()?.[0]?.message,
+	);
+	const editAvatarUrlIssue = $derived(
+		updateProfile.fields.avatarUrl.issues()?.[0]?.message,
 	);
 	const deleteIssue = $derived(
 		deleteProfile.fields.profileId.issues()?.[0]?.message,
@@ -104,9 +121,47 @@
 		editName = profile.name;
 		editColor = profile.avatar_color_hex || "#2563EB";
 		editAvatarId = profile.avatar_id ?? undefined;
+		editAvatarUrl = profile.avatar_url ?? "";
 		editUsesPrimaryAddons = profile.uses_primary_addons;
 	}
 </script>
+
+<!-- A picture by link, beside the catalog: typing one takes over from a catalog pick. -->
+{#snippet avatarLink(
+	id: string,
+	url: string,
+	setUrl: (value: string) => void,
+	color: string,
+	submittedIssue: string | undefined,
+)}
+	<!-- An emptied field has nothing left to be wrong. -->
+	{@const issue = url.trim() ? submittedIssue : undefined}
+	<Field.Field data-invalid={issue ? true : undefined}>
+		<Field.FieldLabel for={id}>{m.profiles_avatar_url()}</Field.FieldLabel>
+		<div class="flex items-center gap-2">
+			{#if previewable(url) && failedPreview !== url.trim()}
+				<img
+					src={url.trim()}
+					alt={m.profiles_avatar_url_preview()}
+					class="size-12 shrink-0 rounded-md object-cover ring-2 ring-ring ring-offset-2 ring-offset-background"
+					style={`background-color: ${color}`}
+					onerror={() => (failedPreview = url.trim())}
+				/>
+			{/if}
+			<Input
+				{id}
+				type="url"
+				inputmode="url"
+				autocomplete="off"
+				placeholder="https://…/avatar.webp"
+				aria-invalid={issue ? true : undefined}
+				value={url}
+				oninput={(event) => setUrl(event.currentTarget.value)}
+			/>
+		</div>
+		{#if issue}<Field.FieldError>{issue}</Field.FieldError>{/if}
+	</Field.Field>
+{/snippet}
 
 <!-- Profile 1: the one whose addons the others can share. -->
 {#snippet mainTag(index: number)}
@@ -300,10 +355,13 @@
 							<button
 								type="button"
 								title={avatar.name}
-								onclick={() => (selectedAvatarId = avatar.id)}
+								onclick={() => {
+									selectedAvatarId = avatar.id;
+									selectedAvatarUrl = "";
+								}}
 								class={cn(
 									"size-12 overflow-hidden rounded-md ring-offset-2 ring-offset-background",
-									selectedAvatarId === avatar.id && "ring-2 ring-ring",
+									selectedAvatarId === avatar.id && !selectedAvatarUrl.trim() && "ring-2 ring-ring",
 								)}
 								style={`background-color: ${avatar.bgColor ?? "var(--muted)"}`}
 							>
@@ -313,6 +371,15 @@
 					</div>
 					<input {...createProfile.fields.avatarId.as("hidden", selectedAvatarId ?? "")} />
 				</Field.Field>
+
+				{@render avatarLink(
+					"profile-avatar-url",
+					selectedAvatarUrl,
+					(value) => (selectedAvatarUrl = value),
+					selectedColor,
+					avatarUrlIssue,
+				)}
+				<input {...createProfile.fields.avatarUrl.as("hidden", selectedAvatarUrl.trim())} />
 
 				<Field.Field>
 					<Field.FieldLabel>{m.profiles_colour()}</Field.FieldLabel>
@@ -387,10 +454,13 @@
 								<button
 									type="button"
 									title={avatar.name}
-									onclick={() => (editAvatarId = avatar.id)}
+									onclick={() => {
+										editAvatarId = avatar.id;
+										editAvatarUrl = "";
+									}}
 									class={cn(
 										"size-12 overflow-hidden rounded-md ring-offset-2 ring-offset-background",
-										editAvatarId === avatar.id && "ring-2 ring-ring",
+										editAvatarId === avatar.id && !editAvatarUrl.trim() && "ring-2 ring-ring",
 									)}
 									style={`background-color: ${avatar.bgColor ?? "var(--muted)"}`}
 								>
@@ -402,6 +472,17 @@
 							{...updateProfile.fields.avatarId.as("hidden", editAvatarId ?? "")}
 						/>
 					</Field.Field>
+
+					{@render avatarLink(
+						"edit-avatar-url",
+						editAvatarUrl,
+						(value) => (editAvatarUrl = value),
+						editColor,
+						editAvatarUrlIssue,
+					)}
+					<input
+						{...updateProfile.fields.avatarUrl.as("hidden", editAvatarUrl.trim())}
+					/>
 
 					<Field.Field>
 						<Field.FieldLabel>{m.profiles_colour()}</Field.FieldLabel>

@@ -1,89 +1,68 @@
 import type { AvatarCatalogEntry } from "#lib/nuvio/types.js";
 
+/**
+ * The built-in profile avatars: faces in DiceBear's "Moods" style (CC0 1.0),
+ * one SVG each in `./avatars/`, fetched by `bun scripts/avatars.ts`.
+ */
+const FILES = import.meta.glob<string>("./avatars/*.svg", {
+	query: "?raw",
+	import: "default",
+	eager: true,
+});
+
 interface Avatar {
 	id: string;
 	name: string;
+	svg: string;
 	background: string;
-	foreground: string;
-	shape: string;
+	/** Offered in the picker; a retired id still renders for the profiles that kept it. */
+	active: boolean;
 }
 
+/** The face's own background, so the picker tile matches it before it loads. */
+function backgroundOf(svg: string): string {
+	const fill = /<rect width="100" height="100" fill="(#[0-9a-f]{6})"/i.exec(
+		svg,
+	)?.[1];
+	return (fill ?? "#1E293B").toUpperCase();
+}
+
+const FACES: Avatar[] = Object.entries(FILES)
+	.map(([path, svg]) => {
+		const seed = path.slice(path.lastIndexOf("/") + 1, -".svg".length);
+		return {
+			id: `moods_${seed}`,
+			name: seed.charAt(0).toUpperCase() + seed.slice(1),
+			svg,
+			background: backgroundOf(svg),
+			active: true,
+		};
+	})
+	.sort((a, b) => a.name.localeCompare(b.name));
+
+/**
+ * The shape avatars these faces replaced. Profiles saved before still name
+ * them, so each id keeps answering with a face of its own.
+ */
+const RETIRED_IDS = [
+	"builtin_sun",
+	"builtin_moon",
+	"builtin_peak",
+	"builtin_diamond",
+	"builtin_rings",
+	"builtin_waves",
+	"builtin_bloom",
+	"builtin_stripes",
+	"builtin_grid",
+	"builtin_spark",
+];
+
 const AVATARS: Avatar[] = [
-	{
-		id: "builtin_sun",
-		name: "Sun",
-		background: "#FFB74D",
-		foreground: "#E65100",
-		shape: '<circle cx="64" cy="64" r="34"/>',
-	},
-	{
-		id: "builtin_moon",
-		name: "Moon",
-		background: "#3949AB",
-		foreground: "#E8EAF6",
-		shape: '<path d="M78 26a40 40 0 1 0 24 70A34 34 0 0 1 78 26z"/>',
-	},
-	{
-		id: "builtin_peak",
-		name: "Peak",
-		background: "#26A69A",
-		foreground: "#004D40",
-		shape: '<path d="M14 100 52 38l20 30 12-18 30 50z"/>',
-	},
-	{
-		id: "builtin_diamond",
-		name: "Diamond",
-		background: "#EC407A",
-		foreground: "#FCE4EC",
-		shape: '<path d="M64 20 104 64 64 108 24 64z"/>',
-	},
-	{
-		id: "builtin_rings",
-		name: "Rings",
-		background: "#5C6BC0",
-		foreground: "#C5CAE9",
-		shape:
-			'<circle cx="64" cy="64" r="40" fill="none" stroke="currentColor" stroke-width="10"/><circle cx="64" cy="64" r="16"/>',
-	},
-	{
-		id: "builtin_waves",
-		name: "Waves",
-		background: "#29B6F6",
-		foreground: "#01579B",
-		shape:
-			'<path d="M8 52q14-14 28 0t28 0 28 0 28 0v14q-14-14-28 0t-28 0-28 0-28 0zM8 80q14-14 28 0t28 0 28 0 28 0v14q-14-14-28 0t-28 0-28 0-28 0z"/>',
-	},
-	{
-		id: "builtin_bloom",
-		name: "Bloom",
-		background: "#AB47BC",
-		foreground: "#F3E5F5",
-		shape:
-			'<circle cx="64" cy="40" r="18"/><circle cx="88" cy="64" r="18"/><circle cx="64" cy="88" r="18"/><circle cx="40" cy="64" r="18"/>',
-	},
-	{
-		id: "builtin_stripes",
-		name: "Stripes",
-		background: "#66BB6A",
-		foreground: "#1B5E20",
-		shape:
-			'<path d="M0 24 24 0h20L0 44zM0 64 64 0h20L0 84zM0 104 104 0h20L0 124zM20 128 128 20v20L40 128zM60 128l68-68v20l-48 48z"/>',
-	},
-	{
-		id: "builtin_grid",
-		name: "Grid",
-		background: "#78909C",
-		foreground: "#ECEFF1",
-		shape:
-			'<circle cx="36" cy="36" r="10"/><circle cx="64" cy="36" r="10"/><circle cx="92" cy="36" r="10"/><circle cx="36" cy="64" r="10"/><circle cx="64" cy="64" r="10"/><circle cx="92" cy="64" r="10"/><circle cx="36" cy="92" r="10"/><circle cx="64" cy="92" r="10"/><circle cx="92" cy="92" r="10"/>',
-	},
-	{
-		id: "builtin_spark",
-		name: "Spark",
-		background: "#FF7043",
-		foreground: "#FFF3E0",
-		shape: '<path d="M64 14 76 52 114 64 76 76 64 114 52 76 14 64 52 52z"/>',
-	},
+	...FACES,
+	...RETIRED_IDS.flatMap((id, index) => {
+		const face = FACES[index % FACES.length];
+		return face ? [{ ...face, id, active: false }] : [];
+	}),
 ];
 
 const CREATED_AT = "2026-11-01T00:00:00.000Z";
@@ -99,16 +78,12 @@ export function avatarCatalog(): AvatarCatalogEntry[] {
 		storage_path: storagePath(avatar),
 		category: "shape",
 		sort_order: index,
-		is_active: true,
+		is_active: avatar.active,
 		bg_color: avatar.background,
 		created_at: CREATED_AT,
 	}));
 }
 
 export function avatarSvg(path: string): string | null {
-	const avatar = AVATARS.find((entry) => storagePath(entry) === path);
-	if (!avatar) {
-		return null;
-	}
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="256" height="256"><rect width="128" height="128" fill="${avatar.background}"/><g fill="${avatar.foreground}" color="${avatar.foreground}">${avatar.shape}</g></svg>`;
+	return AVATARS.find((entry) => storagePath(entry) === path)?.svg ?? null;
 }

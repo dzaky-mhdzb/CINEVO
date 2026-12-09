@@ -166,6 +166,25 @@ describe("createProfile", () => {
 		expect(session.writeProfileId).toHaveBeenCalledWith(2, false);
 	});
 
+	it("saves a picture link in place of a catalog avatar", async () => {
+		await expect(
+			createProfile(
+				{
+					name: "New",
+					avatarId: "moods_luna",
+					avatarUrl: "https://img.example/hiro.webp",
+					colorHex: "#123456",
+				},
+				issue,
+			),
+		).rejects.toBeInstanceOf(Redirect);
+
+		expect(profiles.replace.mock.calls[0][0].p_profiles.at(-1)).toMatchObject({
+			avatar_id: null,
+			avatar_url: "https://img.example/hiro.webp",
+		});
+	});
+
 	it("refuses a seventh profile", async () => {
 		profiles.list.mockResolvedValue([1, 2, 3, 4, 5, 6].map((i) => profile(i)));
 		await expect(
@@ -198,6 +217,63 @@ describe("updateProfile", () => {
 			name: "Renamed",
 			avatar_color_hex: "#abcdef",
 			uses_primary_addons: false,
+		});
+	});
+
+	it("swaps a catalog avatar for a picture link", async () => {
+		profiles.list.mockResolvedValue([profile(1, { avatar_id: "moods_luna" })]);
+		await expect(
+			updateProfile(
+				{
+					profileId: 1,
+					name: "P1",
+					colorHex: "#abcdef",
+					avatarId: "moods_luna",
+					avatarUrl: "https://img.example/hiro.webp",
+				},
+				issue,
+			),
+		).rejects.toBeInstanceOf(Redirect);
+
+		expect(profiles.replace.mock.calls[0][0].p_profiles[0]).toMatchObject({
+			avatar_id: null,
+			avatar_url: "https://img.example/hiro.webp",
+		});
+	});
+
+	it("drops the link when a catalog avatar is picked instead", async () => {
+		profiles.list.mockResolvedValue([
+			profile(1, { avatar_url: "https://img.example/hiro.webp" }),
+		]);
+		await expect(
+			updateProfile(
+				{
+					profileId: 1,
+					name: "P1",
+					colorHex: "#abcdef",
+					avatarId: "moods_kiko",
+					avatarUrl: "",
+				},
+				issue,
+			),
+		).rejects.toBeInstanceOf(Redirect);
+
+		expect(profiles.replace.mock.calls[0][0].p_profiles[0]).toMatchObject({
+			avatar_id: "moods_kiko",
+			avatar_url: null,
+		});
+	});
+
+	it("keeps the saved link when the form doesn't send one", async () => {
+		profiles.list.mockResolvedValue([
+			profile(1, { avatar_url: "https://img.example/hiro.webp" }),
+		]);
+		await expect(
+			updateProfile({ profileId: 1, name: "P1", colorHex: "#abcdef" }, issue),
+		).rejects.toBeInstanceOf(Redirect);
+
+		expect(profiles.replace.mock.calls[0][0].p_profiles[0]).toMatchObject({
+			avatar_url: "https://img.example/hiro.webp",
 		});
 	});
 

@@ -17,6 +17,26 @@ The pick is remembered on this browser for 30 days, or only until the browser
 restarts with **Remember this profile on this browser** turned off under the
 picker (a per-browser choice).
 
+### Avatars
+
+A profile's avatar is one of the built-in faces, or a picture of your own by
+link: paste an `https://` image address under **Or use an image link** in the
+new-profile or edit dialog, and a preview shows what it will look like. A link
+and a built-in face replace each other: picking a face clears the link, and a
+link wins over a face. Only `https://` links are taken, since the site's own
+pages are served over https and a browser blocks plain-http images on them. The
+picture loads from wherever the link points, so if that site removes it or
+refuses to serve it to other sites, the profile falls back to its colour and
+initial.
+
+The built-in faces are DiceBear's
+[Moods](https://www.dicebear.com/styles/moods/) style (CC0 1.0), kept as SVG
+files in `src/lib/backend/avatars/`. To change the set, edit the seeds in
+`scripts/avatars.ts` and run `bun scripts/avatars.ts`. Profiles saved with the
+shape avatars of earlier versions show one of the faces instead.
+
+### Main profile
+
 The account's first profile is its **main profile**, marked so in the picker.
 Every profile gets the same addons: the list the admin pins (see
 [Addons](addons)).

@@ -173,7 +173,8 @@ in sync. You can let guests control playback too. See
 <details>
 <summary><b>Library, profiles and offline</b></summary>
 
-- **Profiles** with avatars and an optional PIN.
+- **Profiles** with an optional PIN, and an avatar from a set of built-in faces
+  or any image by link.
 - Library, continue watching and history per profile, kept on the server and in
   step across open tabs.
 - **Collections**: your own folders of titles.
@@ -318,7 +319,8 @@ from upstream and some still use its name.
 
 CINEVO is a fork of [nuvio-web](https://github.com/zedensix/nuvio-web) by
 Zedensix and contributors. Not affiliated with or endorsed by Nuvio or the
-nuvio-web authors.
+nuvio-web authors. The built-in profile avatars are DiceBear's
+[Moods](https://www.dicebear.com/styles/moods/) style (CC0 1.0).
 
 ## License
 
