@@ -1,11 +1,18 @@
 <script lang="ts">
+	import LogOutIcon from "@lucide/svelte/icons/log-out";
 	import { Button } from "#lib/components/ui/button/index.js";
 	import { m } from "#lib/i18n/index.js";
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
+	import { adminSignOut, signOut } from "./auth/auth.remote.ts";
 
 	const status = $derived(page.status);
+	// A session the backend no longer accepts (a stale or foreign token) fails
+	// the protected layout's load, and every page with it: signing out from
+	// here is the way out. The root layout's data survives that failure.
+	const signedIn = $derived(page.data.user != null);
+	const onAdminPort = $derived(page.data.adminPort === true);
 
 	// Cloudflare's own block page text reaches us verbatim through the API
 	// client; it names the wrong audience (it is written for the site owner) and
@@ -54,5 +61,22 @@
             {m.common_go_back()}
         </Button>
         <Button href={resolve("/(protected)/(app)")}>{m.nav_home()}</Button>
+        {#if signedIn}
+            {#if onAdminPort}
+                <form {...adminSignOut.for("error")}>
+                    <Button type="submit" variant="outline">
+                        <LogOutIcon aria-hidden="true" />
+                        {m.admin_sign_out()}
+                    </Button>
+                </form>
+            {:else}
+                <form {...signOut.for("error")}>
+                    <Button type="submit" variant="outline">
+                        <LogOutIcon aria-hidden="true" />
+                        {m.common_sign_out()}
+                    </Button>
+                </form>
+            {/if}
+        {/if}
     </div>
 </div>
