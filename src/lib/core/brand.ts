@@ -7,6 +7,10 @@
 /** Shown in the browser tab, the footer and the install prompt. */
 export const APP_NAME = "CINEVO";
 
+/** What search engines and link previews show under the name. */
+export const APP_DESCRIPTION =
+	"CINEVO: nonton film dan serial dari mana saja, dengan library dan progres tontonan yang tersinkron di semua perangkat.";
+
 /** Lowercase identifier for user agents and similar machine-read places. */
 export const APP_SLUG = "cinevo";
 

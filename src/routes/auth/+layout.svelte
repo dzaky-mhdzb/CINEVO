@@ -1,10 +1,15 @@
 <script lang="ts">
-	import { APP_NAME } from "#lib/core/brand.js";
+	import { APP_DESCRIPTION, APP_NAME } from "#lib/core/brand.js";
 	import { m } from "#lib/i18n/index.js";
 	import { forgetLocalData } from "#lib/sync/local-data.js";
+	import { page } from "$app/state";
 	import PosterWall from "./poster-wall.svelte";
 
 	let { children } = $props();
+
+	// The only pages a crawler reaches: everything else redirects here. The
+	// canonical drops `?redirectTo=` so every variant counts as one page.
+	const canonical = $derived(`${page.url.origin}${page.url.pathname}`);
 
 	// Reaching any auth screen means there is no valid session (the load
 	// redirects anyone who has one), so this is where every way of losing one
@@ -16,6 +21,18 @@
 		void forgetLocalData();
 	});
 </script>
+
+<svelte:head>
+  <meta name="description" content={APP_DESCRIPTION} />
+  <link rel="canonical" href={canonical} />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content={APP_NAME} />
+  <meta property="og:title" content={APP_NAME} />
+  <meta property="og:description" content={APP_DESCRIPTION} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:image" content={`${page.url.origin}/icon-512.png`} />
+  <meta name="twitter:card" content="summary" />
+</svelte:head>
 
 <!--
 	The auth screens sit outside the profile-gated app, so there's no stored theme

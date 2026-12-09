@@ -37,3 +37,5 @@ trak = "trak"
 # Apple's device identifier, as `simctl` and Appium name it.
 udid = "udid"
 UDID = "UDID"
+# Indonesian for "progress", in the brand's search description (brand.ts).
+progres = "progres"
