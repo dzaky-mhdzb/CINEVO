@@ -10,7 +10,7 @@
 	import { getLocale, m } from "#lib/i18n/index.js";
 	import { NUVIO_WEBSITE_URL } from "#lib/nuvio/index.js";
 	import { signOut } from "../../../../auth/auth.remote.ts";
-	import { deleteAccount } from "./account.remote.ts";
+	import { deleteAccount, setPassword } from "./account.remote.ts";
 
 	let { data } = $props();
 
@@ -20,6 +20,11 @@
 	const deleteIssue = $derived(deleteAccount.fields.issues()?.[0]?.message);
 	const passwordIssue = $derived(
 		deleteAccount.fields._password.issues()?.[0]?.message,
+	);
+
+	const setPasswordIssue = $derived(
+		setPassword.fields.issues()?.[0]?.message ??
+			setPassword.fields._password.issues()?.[0]?.message,
 	);
 
 	const memberSince = $derived(
@@ -69,14 +74,69 @@
 	</Card.Content>
 </Card.Root>
 
+{#if data.builtInAccount && (!data.hasPassword || setPassword.result?.done)}
+	<Card.Root class="mt-6 border border-foreground/10">
+		<Card.Header>
+			<Card.Title>{m.account_password_set_title()}</Card.Title>
+			<Card.Description>{m.account_password_set_description()}</Card.Description>
+		</Card.Header>
+		<Card.Content>
+			{#if setPassword.result?.done}
+				<p class="text-sm" role="status">{m.account_password_set_done()}</p>
+			{:else}
+				<form {...setPassword} class="flex flex-col gap-4 sm:max-w-sm">
+					<!-- The account's email, for password managers saving the new password. -->
+					<input
+						type="email"
+						autocomplete="username"
+						value={data.user?.email ?? ""}
+						class="hidden"
+						readonly
+						aria-hidden="true"
+						tabindex="-1"
+					/>
+					<Field.Field data-invalid={setPasswordIssue ? true : undefined}>
+						<Field.FieldLabel for="new-password">{m.auth_new_password()}</Field.FieldLabel>
+						<Input
+							id="new-password"
+							{...setPassword.fields._password.as("password")}
+							autocomplete="new-password"
+						/>
+						{#if setPasswordIssue}
+							<Field.FieldError>{setPasswordIssue}</Field.FieldError>
+						{:else}
+							<Field.FieldDescription>{m.auth_password_hint()}</Field.FieldDescription>
+						{/if}
+					</Field.Field>
+					<div>
+						<Button type="submit" disabled={setPassword.pending > 0}>
+							{#if setPassword.pending > 0}
+								<Spinner data-icon="inline-start" />
+							{/if}
+							{m.account_password_set_submit()}
+						</Button>
+					</div>
+				</form>
+			{/if}
+		</Card.Content>
+	</Card.Root>
+{/if}
+
 {#if data.builtInAccount}
 	<Card.Root class="mt-6 border border-destructive/30">
 		<Card.Header>
 			<Card.Title>{m.account_delete_title()}</Card.Title>
 			<Card.Description>{m.account_delete_description()}</Card.Description>
 		</Card.Header>
-		<Card.Content>
-			<Button variant="destructive" onclick={() => (deleting = true)}>
+		<Card.Content class="flex flex-col items-start gap-3">
+			{#if !data.hasPassword}
+				<p class="text-sm text-muted-foreground">{m.account_delete_needs_password()}</p>
+			{/if}
+			<Button
+				variant="destructive"
+				disabled={!data.hasPassword}
+				onclick={() => (deleting = true)}
+			>
 				{m.account_delete_submit()}
 			</Button>
 		</Card.Content>

@@ -1,5 +1,5 @@
 import { invalid, redirect } from "@sveltejs/kit";
-import { canSignIn, isLocked, recordSignIn } from "#lib/admin/admin-data.js";
+import { canSignIn, isLocked } from "#lib/admin/admin-data.js";
 import {
 	isBannedBackend,
 	isDefaultBackend,
@@ -19,7 +19,6 @@ import {
 } from "#lib/forms/schemas.js";
 import { m } from "#lib/i18n/index.js";
 import {
-	accountKey,
 	BACKEND_BLOCKED,
 	BACKEND_UNREACHABLE,
 	backendOrigin,
@@ -38,6 +37,7 @@ import {
 	NuvioClient,
 } from "#lib/nuvio/index.js";
 import { adminUrl } from "#lib/server/admin-port.js";
+import { beginSession, builtInDefault } from "#lib/server/sign-in.js";
 import {
 	ADMIN,
 	ADMIN_NOTIFIER,
@@ -46,7 +46,6 @@ import {
 	RATE_LIMITER,
 	SESSION,
 } from "#lib/services/index.js";
-import { NUVIO_SYNC } from "#lib/userdata/tokens.js";
 import {
 	NUVIO_ADMIN_PORT,
 	NUVIO_ADMIN_PUBLIC_URL,
@@ -166,25 +165,6 @@ function assertNotThrottled(email: string | null, backendUrl: string): void {
 	}
 }
 
-/**
- * Metrics are a side-effect of signing in, never a condition of it: a failed
- * write is logged and swallowed rather than turning a valid sign-in into a 500.
- */
-function record(email: string, userId: string): void {
-	const services = getRequestEvent().locals.services;
-	const db = services.get(DATABASE).tryConnect();
-	if (!db) {
-		return;
-	}
-	try {
-		recordSignIn(db, email, userId);
-	} catch (error) {
-		services.get(LOGGER).error("Could not record a sign-in", {
-			error: error instanceof Error ? error : "Unknown error",
-		});
-	}
-}
-
 /** Words a failed auth call; a custom backend's transport failures get their own code. */
 function failed(
 	error: unknown,
@@ -252,16 +232,10 @@ async function start(
 	if (backend && !isAuthSession(session)) {
 		invalid(m.auth_error_backend_invalid());
 	}
-	const { locals } = getRequestEvent();
-	locals.services.get(SESSION).write(session, backend);
-	const key = accountKey(session.user.id, backend);
-	const shown = session.user.email ?? email;
-	record(backend ? `${shown} (${backendOrigin(backend.url)})` : shown, key);
+	const key = beginSession(getRequestEvent().locals, session, backend, email);
 	if (backend && !backend.trusted) {
 		await noteCustomBackend(backend.url, key);
 	}
-	// Pull what the Nuvio apps changed while this browser was away.
-	locals.services.get(NUVIO_SYNC).touch(key);
 }
 
 function safeTarget(value: string): string {
@@ -354,17 +328,6 @@ export const signUp = form(signUpSchema, async (data, issue) => {
 	);
 });
 
-/** The instance default when it is this server's own backend: the only one the emailed links serve. */
-function builtInDefault(): NuvioBackend | null {
-	const { locals } = getRequestEvent();
-	const fallback = policyOrDefault(
-		locals.services.get(DATABASE).tryConnect(),
-	).defaultBackend;
-	return fallback && locals.services.get(BUILT_IN_BACKEND).owns(fallback)
-		? fallback
-		: null;
-}
-
 function builtInClient(backend: NuvioBackend): NuvioClient {
 	const { fetch, locals } = getRequestEvent();
 	return new NuvioClient(
@@ -394,7 +357,7 @@ async function followLink(
 
 export const requestPasswordReset = form(forgotPasswordSchema, async (data) => {
 	assertNotThrottled(data.email, "");
-	const backend = builtInDefault();
+	const backend = builtInDefault(getRequestEvent().locals);
 	if (!backend) {
 		invalid(m.auth_error_mail_unavailable());
 	}
@@ -417,7 +380,7 @@ export const requestPasswordReset = form(forgotPasswordSchema, async (data) => {
 
 export const resetPassword = form(passwordResetSchema, async (data) => {
 	assertNotThrottled(null, "");
-	const backend = builtInDefault();
+	const backend = builtInDefault(getRequestEvent().locals);
 	if (!backend) {
 		invalid(m.auth_error_link_invalid());
 	}
@@ -437,7 +400,7 @@ export const resetPassword = form(passwordResetSchema, async (data) => {
 
 export const confirmEmail = form(emailLinkSchema, async (data) => {
 	assertNotThrottled(null, "");
-	const backend = builtInDefault();
+	const backend = builtInDefault(getRequestEvent().locals);
 	if (!backend) {
 		invalid(m.auth_error_link_invalid());
 	}

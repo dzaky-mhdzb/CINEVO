@@ -11,6 +11,9 @@
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import { signUp } from "../auth.remote.ts";
+	import GoogleButton from "../google-button.svelte";
+
+	let { data } = $props();
 
 	pageTitle.set(m.auth_sign_up());
 
@@ -32,7 +35,10 @@
 		<Card.Title class="md:text-3xl md:font-semibold md:tracking-tight">{m.auth_create_an_account()}</Card.Title>
 		<Card.Description>{m.auth_sign_up_description()}</Card.Description>
 	</Card.Header>
-	<Card.Content>
+	<Card.Content class="flex flex-col gap-6">
+		{#if data.googleSignIn}
+			<GoogleButton {redirectTo} />
+		{/if}
 		<form {...signUp}>
 			<Field.FieldGroup>
 				{#if formIssue}

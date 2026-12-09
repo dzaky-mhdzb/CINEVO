@@ -15,9 +15,15 @@ import {
 	accessOf,
 	BackendAccounts,
 	DAY_MS,
+	NO_PASSWORD,
 } from "./accounts.ts";
 import { BackendAuth, type Caller, type MailLinks } from "./auth.ts";
 import { avatarSvg } from "./avatars.ts";
+import {
+	type ExternalIdentity,
+	type ExternalSignIn,
+	externalSignIn,
+} from "./external-sign-in.ts";
 import {
 	issueMessage,
 	json,
@@ -207,6 +213,26 @@ export class BuiltInBackend implements LocalBackend {
 				trusted: locals.session.trusted,
 			})
 		);
+	}
+
+	/** A sign-in vouched for by an outside provider (see `externalSignIn`). */
+	externalSignIn(identity: ExternalIdentity): ExternalSignIn {
+		return externalSignIn(
+			{
+				accounts: this.#accounts,
+				auth: this.#auth,
+				admin: this.collaborators.admin,
+				db: () => this.#store.db(),
+				now: this.now,
+			},
+			identity,
+		);
+	}
+
+	/** False for an account made through a provider that never set a password. */
+	hasPassword(userId: string): boolean {
+		const hash = this.#accounts.userById(userId)?.password_hash;
+		return hash !== undefined && hash !== NO_PASSWORD;
 	}
 
 	summary(origin: string, adminEmail: string): BuiltInSummary {

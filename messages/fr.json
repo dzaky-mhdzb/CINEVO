@@ -1624,5 +1624,16 @@
 	"checkout_voucher_apply": "Appliquer",
 	"checkout_voucher_remove": "Retirer le code de réduction",
 	"checkout_cancel": "Annuler",
-	"checkout_continue": "Continuer vers le paiement"
+	"checkout_continue": "Continuer vers le paiement",
+	"auth_continue_with_google": "Continuer avec Google",
+	"auth_or": "ou",
+	"auth_google_error_cancelled": "La connexion avec Google a été annulée.",
+	"auth_google_error_expired": "Cette connexion avec Google a expiré. Réessayez.",
+	"auth_google_error_failed": "Google n'a pas pu vous connecter. Réessayez.",
+	"auth_google_error_admin": "Les comptes administrateur se connectent avec leur mot de passe.",
+	"account_password_set_title": "Définir un mot de passe",
+	"account_password_set_description": "Vous vous connectez avec Google. Définissez un mot de passe pour vous connecter aussi avec votre e-mail et votre mot de passe, sur les appareils où la connexion Google n'est pas disponible.",
+	"account_password_set_submit": "Définir le mot de passe",
+	"account_password_set_done": "Mot de passe défini. Vous pouvez maintenant vous connecter aussi avec votre e-mail et votre mot de passe.",
+	"account_delete_needs_password": "Définissez d'abord un mot de passe : la suppression du compte le demande."
 }

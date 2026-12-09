@@ -1624,5 +1624,16 @@
 	"checkout_voucher_apply": "Apply",
 	"checkout_voucher_remove": "Remove the discount code",
 	"checkout_cancel": "Cancel",
-	"checkout_continue": "Continue to payment method"
+	"checkout_continue": "Continue to payment method",
+	"auth_continue_with_google": "Continue with Google",
+	"auth_or": "or",
+	"auth_google_error_cancelled": "Google sign-in was cancelled.",
+	"auth_google_error_expired": "That Google sign-in expired. Try again.",
+	"auth_google_error_failed": "Google couldn't sign you in. Try again.",
+	"auth_google_error_admin": "Admin accounts sign in with their password.",
+	"account_password_set_title": "Set a password",
+	"account_password_set_description": "You sign in with Google. Set a password to also sign in with your email and password, on devices where Google sign-in isn't available.",
+	"account_password_set_submit": "Set password",
+	"account_password_set_done": "Password set. You can now sign in with your email and password too.",
+	"account_delete_needs_password": "Set a password first: deleting your account asks for it."
 }

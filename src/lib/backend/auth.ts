@@ -40,7 +40,7 @@ import {
 	signAccessToken,
 	verifyAccessToken,
 } from "./jwt.ts";
-import { isoTime } from "./store.ts";
+import { userView } from "./user-view.ts";
 
 const MIN_PASSWORD_LENGTH = 8;
 const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
@@ -131,29 +131,6 @@ function emailContent(kind: EmailTokenKind, url: string) {
 				: m.backend_email_confirm_subject(),
 		text: emailText(content),
 		html: emailHtml(content),
-	};
-}
-
-function userView(user: BackendUser) {
-	const created = isoTime(user.created_at);
-	const confirmed =
-		user.email_confirmed_at === null ? null : isoTime(user.email_confirmed_at);
-	return {
-		id: user.id,
-		aud: "authenticated",
-		role: "authenticated",
-		email: user.email,
-		email_confirmed_at: confirmed,
-		phone: "",
-		confirmed_at: confirmed,
-		last_sign_in_at:
-			user.last_sign_in_at === null ? null : isoTime(user.last_sign_in_at),
-		app_metadata: { provider: "email", providers: ["email"] },
-		user_metadata: {},
-		identities: [],
-		created_at: created,
-		updated_at: isoTime(user.updated_at),
-		is_anonymous: false,
 	};
 }
 
@@ -399,7 +376,8 @@ export class BackendAuth {
 		this.#dummyHash ??= hashPassword("built-in backend timing filler");
 		const valid = await globalThis.Bun.password.verify(
 			password,
-			user?.password_hash ?? (await this.#dummyHash),
+			// An account with no password still costs a hash, and matches nothing.
+			user?.password_hash || (await this.#dummyHash),
 		);
 		if (!(user && valid)) {
 			return authError(400, "invalid_credentials", "Invalid login credentials");
@@ -532,9 +510,14 @@ export class BackendAuth {
 	}
 
 	#signedIn(user: BackendUser, issued: IssuedSession): Response {
+		return json(200, this.session(user, issued));
+	}
+
+	/** GoTrue's answer to a sign-in: the tokens and the user. */
+	session(user: BackendUser, issued: IssuedSession) {
 		const nowSeconds = Math.floor(this.now() / 1000);
 		this.accounts.touchSignIn(user.id);
-		return json(200, {
+		return {
 			access_token: signAccessToken(
 				this.#signingKey,
 				{ sub: user.id, email: user.email, session_id: issued.sessionId },
@@ -545,7 +528,7 @@ export class BackendAuth {
 			expires_at: nowSeconds + ACCESS_TOKEN_SECONDS,
 			refresh_token: issued.refreshToken,
 			user: userView({ ...user, last_sign_in_at: this.now() }),
-		});
+		};
 	}
 
 	/** The bearer's claims, or GoTrue's refusal. */

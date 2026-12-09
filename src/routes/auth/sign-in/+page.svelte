@@ -16,6 +16,8 @@
 	import { page } from "$app/state";
 	import { signIn } from "../auth.remote.ts";
 	import { hostOf, targetOf } from "../backend-target.ts";
+	import GoogleButton from "../google-button.svelte";
+	import { googleErrorMessage } from "../google-error.ts";
 
 	let { data } = $props();
 
@@ -33,7 +35,10 @@
 			customAllowed: data.customBackendsAllowed,
 		}),
 	);
-	const formIssue = $derived(signIn.fields.issues()?.[0]?.message);
+	const formIssue = $derived(
+		signIn.fields.issues()?.[0]?.message ??
+			googleErrorMessage(page.url.searchParams.get("google_error")),
+	);
 	const emailIssue = $derived(signIn.fields.email.issues()?.[0]?.message);
 	const passwordIssue = $derived(signIn.fields.password.issues()?.[0]?.message);
 	const signUpHref = $derived(
@@ -52,7 +57,10 @@
 			>{m.auth_sign_in_description()}</Card.Description
 		>
 	</Card.Header>
-	<Card.Content>
+	<Card.Content class="flex flex-col gap-6">
+		{#if data.googleSignIn && target.kind === "server"}
+			<GoogleButton {redirectTo} />
+		{/if}
 		<form {...signIn}>
 			<Field.FieldGroup>
 				{#if justRegistered}

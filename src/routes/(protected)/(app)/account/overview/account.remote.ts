@@ -9,6 +9,42 @@ import { USER_DATA_STORE } from "#lib/userdata/tokens.js";
 import { resolve } from "$app/paths";
 import { form, getRequestEvent } from "$app/server";
 
+/**
+ * A first password for a built-in account made through Google, which has
+ * none: changing one that exists goes through "Forgot password".
+ */
+export const setPassword = form(
+	v.object({
+		_password: v.pipe(
+			v.string(),
+			v.minLength(8, () => m.auth_error_password_short()),
+			v.maxLength(1024),
+		),
+	}),
+	async (data) => {
+		const { locals } = getRequestEvent();
+		const builtIn = locals.services.get(BUILT_IN_BACKEND);
+		if (
+			!(
+				locals.session &&
+				builtIn.ownsSession(locals) &&
+				!builtIn.hasPassword(locals.session.user.id)
+			)
+		) {
+			error(404, m.error_not_found());
+		}
+		try {
+			await locals.nuvio.updatePassword(data._password);
+		} catch (cause) {
+			if (!(cause instanceof NuvioApiError)) {
+				throw cause;
+			}
+			invalid(m.error_default());
+		}
+		return { done: true };
+	},
+);
+
 /** The built-in backend's accounts only: the official API has no self-service deletion. */
 export const deleteAccount = form(
 	v.object({

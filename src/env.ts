@@ -83,6 +83,16 @@ export const variables = defineEnvVars({
 			return url.origin;
 		},
 	},
+	NUVIO_GOOGLE_CLIENT_ID: {
+		description:
+			"The OAuth client ID of a Google Cloud 'Web application' client: with NUVIO_GOOGLE_CLIENT_SECRET, puts 'Continue with Google' on the sign-in and sign-up pages of the built-in backend. Its authorized redirect URI is <NUVIO_PUBLIC_URL>/auth/google/callback. Unset means no Google sign-in.",
+		schema: (value: string | undefined) => value?.trim() ?? "",
+	},
+	NUVIO_GOOGLE_CLIENT_SECRET: {
+		description:
+			"The secret of the Google OAuth client in NUVIO_GOOGLE_CLIENT_ID. Unset means no Google sign-in.",
+		schema: (value: string | undefined) => value?.trim() ?? "",
+	},
 	NUVIO_DATA_DIR: {
 		description:
 			"Directory holding the admin database (sign-in metrics + instance lock).",

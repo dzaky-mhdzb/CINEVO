@@ -132,16 +132,25 @@ generate vouchers. Viewers use `http://localhost:3000`.
 Everything is set through environment variables (`.env` when running from
 source). The ones CINEVO adds or relies on:
 
-| Variable                | What it does                                                                     |
-| ----------------------- | -------------------------------------------------------------------------------- |
-| `NUVIO_DEFAULT_BACKEND` | `builtin`: use this server's own account backend.                                |
-| `NUVIO_SEED_ACCOUNT`    | `<username or email>:<password>`, created at boot if missing.                    |
-| `NUVIO_ADMIN_EMAILS`    | Admin accounts, comma separated. A username `admin` is `admin@cinevo.local`.     |
-| `NUVIO_ADMIN_PORT`      | Serves the admin dashboard on its own port. Unset: `/admin` on the site's port.  |
-| `NUVIO_PINNED_ADDONS`   | Addons every profile gets, always on. Keep URLs carrying a debrid key in `.env`. |
-| `NUVIO_PUBLIC_URL`      | The site's public address, for links in emails.                                  |
-| `NUVIO_DATA_DIR`        | Where the SQLite database lives. Default `data`; put it on a volume.             |
-| `PORT`                  | The site's port. Default `3000`.                                                 |
+| Variable                                                | What it does                                                                     |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `NUVIO_DEFAULT_BACKEND`                                 | `builtin`: use this server's own account backend.                                |
+| `NUVIO_SEED_ACCOUNT`                                    | `<username or email>:<password>`, created at boot if missing.                    |
+| `NUVIO_ADMIN_EMAILS`                                    | Admin accounts, comma separated. A username `admin` is `admin@cinevo.local`.     |
+| `NUVIO_ADMIN_PORT`                                      | Serves the admin dashboard on its own port. Unset: `/admin` on the site's port.  |
+| `NUVIO_PINNED_ADDONS`                                   | Addons every profile gets, always on. Keep URLs carrying a debrid key in `.env`. |
+| `NUVIO_PUBLIC_URL`                                      | The site's public address, for links in emails.                                  |
+| `NUVIO_GOOGLE_CLIENT_ID` / `NUVIO_GOOGLE_CLIENT_SECRET` | "Continue with Google" on sign-in and sign-up (see below).                       |
+| `NUVIO_DATA_DIR`                                        | Where the SQLite database lives. Default `data`; put it on a volume.             |
+| `PORT`                                                  | The site's port. Default `3000`.                                                 |
+
+**Google sign-in.** In the Google Cloud Console, create an OAuth client of type
+"Web application" with `<NUVIO_PUBLIC_URL>/auth/google/callback` as its
+authorized redirect URI, then set both variables. A Google account signs in to
+the account with the same address (linking it), or gets a new one with the same
+trial as a sign-up. Such an account has no password until it sets one under
+Account; admin addresses can't use Google, and the invite-only lock still
+applies.
 
 The data directory holds every account, session, profile, library and voucher.
 Back it up, and run one server per data directory.

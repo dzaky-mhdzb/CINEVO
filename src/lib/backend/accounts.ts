@@ -41,6 +41,14 @@ CREATE TABLE IF NOT EXISTS backend_email_tokens (
 	expires_at  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS backend_email_tokens_user ON backend_email_tokens (user_id, kind);
+CREATE TABLE IF NOT EXISTS backend_identities (
+	provider    TEXT NOT NULL,
+	subject     TEXT NOT NULL,
+	user_id     TEXT NOT NULL REFERENCES backend_users (id) ON DELETE CASCADE,
+	created_at  INTEGER NOT NULL,
+	PRIMARY KEY (provider, subject)
+);
+CREATE INDEX IF NOT EXISTS backend_identities_user ON backend_identities (user_id);
 `;
 
 /** Columns added after the first release: users that existed then were never asked to confirm. */
@@ -74,6 +82,12 @@ const EMAIL_TOKEN_MS: Record<EmailTokenKind, number> = {
 };
 
 export type EmailTokenKind = "recovery" | "signup";
+
+/** An outside sign-in provider an account can be linked to. */
+export type IdentityProvider = "google";
+
+/** What an account made through a provider holds instead of a password hash: no password matches it. */
+export const NO_PASSWORD = "";
 
 export interface BackendUser {
 	id: string;
@@ -321,6 +335,39 @@ export class BackendAccounts {
 			for (const id of userIds) {
 				update.run(ms, this.now(), id);
 			}
+		})();
+	}
+
+	/** The account a provider's subject is linked to, whatever its email is now. */
+	userByIdentity(
+		provider: IdentityProvider,
+		subject: string,
+	): BackendUser | null {
+		return this.#db()
+			.query<BackendUser, [string, string]>(
+				`SELECT u.* FROM backend_identities i JOIN backend_users u ON u.id = i.user_id
+				 WHERE i.provider = ? AND i.subject = ?`,
+			)
+			.get(provider, subject);
+	}
+
+	/**
+	 * Links the subject to the account; the provider vouched for the address,
+	 * so it counts as confirmed too.
+	 */
+	linkIdentity(
+		provider: IdentityProvider,
+		subject: string,
+		userId: string,
+	): void {
+		const db = this.#db();
+		db.transaction(() => {
+			db.query(
+				"INSERT INTO backend_identities (provider, subject, user_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+			).run(provider, subject, userId, this.now());
+			db.query(
+				"UPDATE backend_users SET email_confirmed_at = COALESCE(email_confirmed_at, ?) WHERE id = ?",
+			).run(this.now(), userId);
 		})();
 	}
 

@@ -1624,5 +1624,16 @@
 	"checkout_voucher_apply": "Aplicar",
 	"checkout_voucher_remove": "Quitar el código de descuento",
 	"checkout_cancel": "Cancelar",
-	"checkout_continue": "Continuar al método de pago"
+	"checkout_continue": "Continuar al método de pago",
+	"auth_continue_with_google": "Continuar con Google",
+	"auth_or": "o",
+	"auth_google_error_cancelled": "Se canceló el inicio de sesión con Google.",
+	"auth_google_error_expired": "Ese inicio de sesión con Google caducó. Inténtalo de nuevo.",
+	"auth_google_error_failed": "Google no pudo iniciar tu sesión. Inténtalo de nuevo.",
+	"auth_google_error_admin": "Las cuentas de administrador inician sesión con su contraseña.",
+	"account_password_set_title": "Crear una contraseña",
+	"account_password_set_description": "Inicias sesión con Google. Crea una contraseña para iniciar sesión también con tu correo y contraseña, en dispositivos donde no está disponible el inicio de sesión con Google.",
+	"account_password_set_submit": "Guardar contraseña",
+	"account_password_set_done": "Contraseña guardada. Ahora también puedes iniciar sesión con tu correo y contraseña.",
+	"account_delete_needs_password": "Primero crea una contraseña: eliminar la cuenta la pide."
 }
