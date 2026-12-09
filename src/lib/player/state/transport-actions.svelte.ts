@@ -1,3 +1,7 @@
+import {
+	fullscreenMode,
+	type VideoWithNativeFullscreen,
+} from "#lib/player/fullscreen.js";
 import type { PlayerTransportState } from "./transport-state.svelte.ts";
 
 /**
@@ -57,13 +61,20 @@ export function createPlayerTransportActions(deps: {
 
 	async function toggleFullscreen() {
 		const target = deps.fullscreenTarget();
-		if (!target) {
+		const video: VideoWithNativeFullscreen | null = deps.video();
+		const mode = fullscreenMode(target, video);
+		if (mode === "video") {
+			// iPhone: the native player, left through its own Done button.
+			video?.webkitEnterFullscreen?.();
+			return;
+		}
+		if (mode !== "element") {
 			return;
 		}
 		if (document.fullscreenElement) {
 			await document.exitFullscreen();
 		} else {
-			await target.requestFullscreen();
+			await target?.requestFullscreen();
 		}
 	}
 
