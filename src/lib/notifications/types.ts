@@ -5,8 +5,15 @@ export interface AdminNotification {
 }
 
 export interface AdminNotifier {
-	/** `adminUrl` is the admin page's address, for the email's button. */
-	notify: (notification: AdminNotification, adminUrl: string) => Promise<void>;
+	/**
+	 * `adminUrl` is the admin page's address, for the email's button; `site` the
+	 * site's public origin, which the email names.
+	 */
+	notify: (
+		notification: AdminNotification,
+		adminUrl: string,
+		site: string,
+	) => Promise<void>;
 }
 
 export interface MailMessage {

@@ -114,6 +114,7 @@ vi.mock("$app/env/private", () => ({
 	NUVIO_ADMIN_PORT: null,
 	NUVIO_ADMIN_PUBLIC_URL: null,
 	NUVIO_DATA_DIR: "data",
+	NUVIO_PUBLIC_URL: null,
 }));
 vi.mock("#lib/nuvio/index.js", () => ({
 	NuvioApiError,
@@ -539,6 +540,7 @@ describe("backends", () => {
 				url: "https://backend.example",
 			},
 			expect.stringContaining("admin?tab=backends"),
+			expect.stringMatching(/^https?:\/\//),
 		);
 	});
 

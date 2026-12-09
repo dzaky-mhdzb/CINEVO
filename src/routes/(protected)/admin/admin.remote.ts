@@ -14,10 +14,13 @@ import {
 	emailText,
 } from "#lib/notifications/email.js";
 import { passwordChange, smtpSettingsSchema } from "#lib/notifications/smtp.js";
+import { sitePort, siteUrl } from "#lib/server/admin-port.js";
 import { requireAdmin } from "#lib/server/guards.js";
 import { ADMIN_NOTIFICATIONS } from "#lib/services/admin-notifier.service.js";
 import { DATABASE, LOGGER } from "#lib/services/index.js";
 import { MAILER_SERVICE } from "#lib/services/mailer.service.js";
+import { dev } from "$app/env";
+import { NUVIO_ADMIN_PORT, NUVIO_PUBLIC_URL } from "$app/env/private";
 import { resolve } from "$app/paths";
 import { form } from "$app/server";
 
@@ -88,6 +91,16 @@ export const saveSmtpSettings = form(smtpSettingsSchema, (data) => {
 
 const EMAIL = v.pipe(v.string(), v.email());
 
+/** The site's public origin, as seen from the dashboard (which may sit on a host of its own). */
+function siteOrigin(admin: URL): string {
+	if (NUVIO_PUBLIC_URL) {
+		return new URL(NUVIO_PUBLIC_URL).origin;
+	}
+	return NUVIO_ADMIN_PORT === null
+		? admin.origin
+		: new URL(siteUrl(admin, sitePort(dev))).origin;
+}
+
 export const sendTestEmail = form(
 	v.object({
 		// Empty: the acting admin's own address, which may not take mail
@@ -109,6 +122,7 @@ export const sendTestEmail = form(
 		const content: EmailContent = {
 			preview: `Your ${APP_NAME} server can send email.`,
 			topic: "Admin",
+			site: siteOrigin(event.url),
 			heading: "SMTP works",
 			paragraphs: [
 				`This is a test email from your ${APP_NAME} server. Admin notifications will reach you the same way.`,

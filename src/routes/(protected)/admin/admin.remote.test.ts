@@ -52,6 +52,11 @@ vi.mock("$app/server", () => ({
 	form: (_schema: unknown, fn: unknown) => fn,
 }));
 vi.mock("$app/paths", () => ({ resolve: (path: string) => `/${path}` }));
+vi.mock("$app/env", () => ({ dev: false }));
+vi.mock("$app/env/private", () => ({
+	NUVIO_ADMIN_PORT: 3001,
+	NUVIO_PUBLIC_URL: "https://site.example.com",
+}));
 
 vi.mock("#lib/server/guards.js", () => ({
 	requireAdmin: () => guard(),
@@ -192,6 +197,17 @@ describe("SMTP settings", () => {
 					'href="https://nuvio.example.com/admin?tab=notifications"',
 				),
 			}),
+		);
+	});
+
+	it("names the site in the test email, not the dashboard's host", async () => {
+		await sendTestEmail({});
+		const [message] = mailer.deliver.mock.calls.at(-1) as unknown as [
+			{ html: string },
+		];
+		expect(message.html).toContain(">site.example.com</a>");
+		expect(message.html).toContain(
+			'src="https://site.example.com/icon-192.png"',
 		);
 	});
 

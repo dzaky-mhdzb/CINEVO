@@ -4,6 +4,12 @@ import { APP_NAME } from "#lib/core/brand.js";
 export interface EmailContent {
 	/** The inbox preview line. */
 	preview: string;
+	/**
+	 * The site's public origin: where the logo is served, and the host named in
+	 * the top line. Defaults to the button's origin, which for an admin email is
+	 * the dashboard's own host, so admin emails pass the site's.
+	 */
+	site?: string;
 	/** What the email is about, shown next to the name in its top line ("Account"). */
 	topic?: string;
 	heading: string;
@@ -35,17 +41,14 @@ const TEXT = "#ededed";
 const SECONDARY = "#a1a1a6";
 const MUTED = "#85858b";
 
-/**
- * The site the email links to: where the logo is served, and the host named in
- * its top line. The host is a link of its own, styled muted: Gmail turns bare
- * domain text into a blue underlined link otherwise.
- */
+/** The site the email is from: `site`, else the origin the button links to. */
 function siteOf(content: EmailContent): URL | null {
-	if (!content.action) {
+	const origin = content.site ?? content.action?.url;
+	if (!origin) {
 		return null;
 	}
 	try {
-		return new URL(content.action.url);
+		return new URL(origin);
 	} catch {
 		return null;
 	}
@@ -58,6 +61,8 @@ function slateLine(content: EmailContent, site: URL | null): string {
 	const host = site
 		? `<td align="right" style="font-family:${MONO};font-size:12px;line-height:16px;color:${MUTED}"><a href="${escapeHtml(site.origin)}" style="color:${MUTED};text-decoration:none">${escapeHtml(site.host)}</a></td>`
 		: "";
+	// The host is a link of its own, styled muted: Gmail turns bare domain text
+	// into a blue underlined link otherwise.
 	return `<tr><td style="padding:0 0 16px;border-bottom:1px solid ${HAIRLINE}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 <td style="font-family:${MONO};font-size:12px;line-height:16px;color:${MUTED}">${name}</td>${host}

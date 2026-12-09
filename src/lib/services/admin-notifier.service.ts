@@ -54,10 +54,12 @@ function fold(email: string): string {
 export function notificationEmail(
 	notification: AdminNotification,
 	adminUrl: string,
+	site: string,
 ): { subject: string; text: string; html: string } {
 	const content: EmailContent = {
 		preview: `Someone signed in through ${notification.url}`,
 		topic: "Admin",
+		site,
 		heading: "A new custom backend is in use",
 		paragraphs: [
 			`Someone signed in to your ${APP_NAME} server through a backend it hadn't seen before.`,
@@ -88,6 +90,7 @@ export class AdminNotifierService implements AdminNotifier {
 	async notify(
 		notification: AdminNotification,
 		adminUrl: string,
+		site: string,
 	): Promise<void> {
 		let recipients: string[];
 		try {
@@ -109,7 +112,7 @@ export class AdminNotifierService implements AdminNotifier {
 			});
 			return;
 		}
-		const email = notificationEmail(notification, adminUrl);
+		const email = notificationEmail(notification, adminUrl, site);
 		await Promise.all(
 			recipients.map((to) => this.mailer.send({ to, ...email })),
 		);

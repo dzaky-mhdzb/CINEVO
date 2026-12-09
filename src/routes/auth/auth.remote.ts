@@ -47,7 +47,11 @@ import {
 	SESSION,
 } from "#lib/services/index.js";
 import { NUVIO_SYNC } from "#lib/userdata/tokens.js";
-import { NUVIO_ADMIN_PORT, NUVIO_ADMIN_PUBLIC_URL } from "$app/env/private";
+import {
+	NUVIO_ADMIN_PORT,
+	NUVIO_ADMIN_PUBLIC_URL,
+	NUVIO_PUBLIC_URL,
+} from "$app/env/private";
 import { resolve } from "$app/paths";
 import { form, getRequestEvent } from "$app/server";
 
@@ -228,6 +232,7 @@ async function noteCustomBackend(url: string, key: string): Promise<void> {
 				.notify(
 					{ kind: "custom_backend_seen", backendId: seen.id, url },
 					`${adminHome(event.url)}${adminTabSearch("backends")}`,
+					NUVIO_PUBLIC_URL ?? event.url.origin,
 				);
 		}
 	} catch (error) {
