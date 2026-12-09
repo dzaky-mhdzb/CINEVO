@@ -27,7 +27,8 @@ describe("emailHtml", () => {
 		const html = emailHtml({ ...CONTENT, topic: "Admin" });
 		expect(html).toContain('src="https://nuvio.example.com/icon-192.png"');
 		expect(html).toContain("CINEVO · Admin");
-		expect(html).toContain(">nuvio.example.com</td>");
+		expect(html).toContain('href="https://nuvio.example.com"');
+		expect(html).toContain(">nuvio.example.com</a>");
 	});
 
 	it("leaves out the detail and the button when there are none", () => {

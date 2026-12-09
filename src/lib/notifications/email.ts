@@ -35,7 +35,11 @@ const TEXT = "#ededed";
 const SECONDARY = "#a1a1a6";
 const MUTED = "#85858b";
 
-/** The site the email links to: where the logo is served, and the host named in its top line. */
+/**
+ * The site the email links to: where the logo is served, and the host named in
+ * its top line. The host is a link of its own, styled muted: Gmail turns bare
+ * domain text into a blue underlined link otherwise.
+ */
 function siteOf(content: EmailContent): URL | null {
 	if (!content.action) {
 		return null;
@@ -52,7 +56,7 @@ function slateLine(content: EmailContent, site: URL | null): string {
 		? `${APP_NAME} · ${escapeHtml(content.topic)}`
 		: APP_NAME;
 	const host = site
-		? `<td align="right" style="font-family:${MONO};font-size:12px;line-height:16px;color:${MUTED}">${escapeHtml(site.host)}</td>`
+		? `<td align="right" style="font-family:${MONO};font-size:12px;line-height:16px;color:${MUTED}"><a href="${escapeHtml(site.origin)}" style="color:${MUTED};text-decoration:none">${escapeHtml(site.host)}</a></td>`
 		: "";
 	return `<tr><td style="padding:0 0 16px;border-bottom:1px solid ${HAIRLINE}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
