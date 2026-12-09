@@ -1,114 +1,194 @@
+<!-- markdownlint-disable MD033 MD041 -->
+
+<div align="center">
+
+<img src="static/logo.webp" alt="CINEVO" width="96">
+
 # CINEVO
+
+**Watch anytime, anywhere.**
 
 A self-hosted streaming web app: your own server, your own accounts, and a
 player that streams right in the browser tab.
 
-CINEVO runs its own account backend, so viewers sign up on your server : no
-third-party account needed. You decide who gets in and for how long: new
-accounts start with no access, and access is granted and extended with voucher
-codes you generate from the admin dashboard.
-
 [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
+[![SvelteKit](https://img.shields.io/badge/SvelteKit-Svelte%205-ff3e00?logo=svelte&logoColor=white)](https://svelte.dev)
+[![Bun](https://img.shields.io/badge/runtime-Bun-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
+
+[**Live site**](https://cinevo.my.id) · [Docs](docs/introduction.md) ·
+[Self-host](#quick-start) · [Deploy on a VPS](docs/deploy-vps.md)
+
+</div>
 
 <!-- Regenerate with `bun run graphics`; do not edit by hand. -->
-<!-- markdownlint-disable MD033 -->
-
 <img alt="CINEVO: watch anytime, anywhere" src="docs/images/feature-web.webp">
 
-<!-- markdownlint-enable MD033 -->
+## What is CINEVO?
+
+CINEVO is a streaming front end you run on your own server. Viewers sign up on
+your instance (no third-party account), browse catalogs from Stremio-protocol
+addons, and watch in the browser, on a phone, or installed as an app. You decide
+who gets in and for how long, from an admin dashboard that lives on a port of
+its own.
+
+## Highlights
+
+- **Plays in the tab**: HLS and direct streams, subtitles, audio tracks, skip
+  intro, auto-next, and casting to a TV.
+- **Your own accounts**: sign up with a username, an email or Google; access is
+  granted with voucher codes or a trial you set.
+- **Admin dashboard** on its own port and its own sign-in: users, vouchers,
+  addons, activity and maintenance mode.
+- **Watch party**: friends watch in sync from a link, no account needed.
+- **Offline**: install it as an app and download titles for the plane.
+- **Profiles and themes**: per-profile library and progress, PINs, light and
+  dark, accent colours.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp">
+        <img alt="Home" src="docs/images/home.webp">
+      </picture>
+      <p align="center"><b>Home</b></p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/detail-dark.webp">
+        <img alt="Title detail" src="docs/images/detail.webp">
+      </picture>
+      <p align="center"><b>Title detail</b></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/player-dark.webp">
+        <img alt="Player" src="docs/images/player.webp">
+      </picture>
+      <p align="center"><b>Player</b></p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/sources-panel-dark.webp">
+        <img alt="Source picker" src="docs/images/sources-panel.webp">
+      </picture>
+      <p align="center"><b>Source picker</b></p>
+    </td>
+  </tr>
+</table>
+
+More in [docs/showcase.md](docs/showcase.md).
 
 ## Disclaimer
 
 CINEVO hosts no media. All catalogs, metadata, streams and subtitles come from
-**addons** (the Stremio addon protocol) which **the server's admin installs and
+**addons** (the Stremio addon protocol), which **the server's admin installs and
 is responsible for**. The app is a shell around whatever those addons return; it
 does not endorse, index, or verify any addon or its content. Use only addons you
 have the right to use in your jurisdiction.
 
 ## Features
 
-### Accounts and access
+<details>
+<summary><b>Accounts and access</b></summary>
 
-- **Built-in accounts** : viewers sign up and sign in on your server, with a
+- **Built-in accounts**: viewers sign up and sign in on your server with a
   username or an email. No outside account service.
-- **No free trial by default**: a new account waits for a voucher, so nobody
-  farms free time with new accounts. The admin can set a trial instead.
-- **Add days to everyone** with an active access period, in one action.
-- **Access periods** : each account has days left, an end date, or no end at
-  all. The days left are shown in the account and settings pages.
-- **Vouchers** : the admin generates codes (`XXXX-XXXX-XXXX`) worth a number of
-  days; a viewer redeems one from their account to extend access.
-- **Expired, not locked out** : when access runs out the viewer can still sign
-  in, but everything to watch is replaced with a "your access has ended" screen
-  and a box to enter a voucher.
+- **Continue with Google**, optional: a Google account links to the account with
+  the same address, or creates one.
+- **Access periods**: each account has days left, an end date, or no end at all,
+  shown on the account and settings pages.
+- **Vouchers** (`XXXX-XXXX-XXXX`) add days to an account. A code can serve
+  several people and can expire on a date.
+- **No free trial by default**, so nobody farms free time with new accounts. The
+  admin can set one.
+- **Expired, not locked out**: an account whose access ran out can still sign
+  in, and sees a box to enter a voucher instead of the catalog.
 
-### Admin dashboard
+</details>
+
+<details>
+<summary><b>Admin dashboard</b></summary>
 
 - On **a port of its own** (`NUVIO_ADMIN_PORT`), with **its own sign-in and
-  session**, separate from the site's: signing in as admin never touches the
-  account you watch with.
-- **Users** : add, edit, suspend, delete, and set each account's access period.
-- **Vouchers** : generate in batches, copy, filter used / unused, delete unused.
-- **Addons** : the default addons every profile gets, in order.
-- **Dashboard** : who is active, sign-ins, new accounts, plays and the most
+  session**: signing in as admin never touches the account you watch with.
+- **Dashboard**: who is active, sign-ins, new accounts, plays and the most
   watched titles.
-- **Settings** : invite-only lock with an allowlist, and SMTP for password reset
-  and email confirmation mails.
+- **Users**: add, edit, suspend, delete, set access periods, or add days to
+  everyone at once.
+- **Vouchers**: generate in batches with a use count and an expiry date, copy,
+  filter, delete unused ones.
+- **Addons**: the default addons every profile gets, in order.
+- **Settings**: an invite-only lock with an allowlist, SMTP for password reset
+  and confirmation mails, and a **maintenance switch** that holds everyone but
+  admins on a maintenance page.
 
-### Browse
+</details>
 
-- **Home** : a rotating hero spotlight, continue watching, your library, and a
-  row per catalog the addons expose.
-- **Discover** : every catalog from every addon, filtered by genre, paginated.
-- **Search** : fans out across every addon that serves a search catalog, and
-  remembers your recent queries.
-- **Detail pages** : synopsis, cast, IMDb rating, trailer, season and episode
-  carousel, and a _where to watch_ row listing the official streaming, rent and
-  buy options for your region.
+<details>
+<summary><b>Browse</b></summary>
 
-### Watch
+- **Home**: a rotating hero, continue watching, your library, and a row per
+  addon catalog.
+- **Discover**: every catalog from every addon, filtered by type and genre.
+- **Search** across every addon that serves a search catalog, with recent
+  queries.
+- **Detail pages**: synopsis, cast, IMDb rating, trailer, seasons and episodes,
+  and where to watch it officially in your region.
+- **Calendar**: upcoming and recent episodes of the series in your library.
 
-- **Source picker** with quality, codec, size and release details parsed out of
-  each stream's label, and an auto-pick that honours your preferred resolution.
+</details>
+
+<details>
+<summary><b>Watch</b></summary>
+
+- **Source picker** with quality, codec, size and release details parsed from
+  each stream, and an auto-pick that honours your preferred resolution.
 - **HLS and direct playback**, with audio-track switching on either.
-- **Subtitles** from addons, converted in the browser, with size, colour,
-  background and an auto-selected preferred language.
-- **Skip intro / outro** via [TheIntroDB](https://theintrodb.org).
-- **Auto-play next episode**, with an end-of-episode panel.
-- **Cast to a TV** (Chromecast on Chrome/Edge, AirPlay in Safari).
-- **Play in an external player** : Android's chooser, VLC on iOS, or copy the
-  link on desktop.
-- **Playback diagnostics** : a stream the browser can't decode (HEVC/AV1 video,
-  Dolby/DTS audio) raises a clear banner instead of a black screen.
-- **Keyboard shortcuts** : see below.
+- **Subtitles** from addons, with size, colour, background and a preferred
+  language.
+- **Skip intro and outro** via [TheIntroDB](https://theintrodb.org), and
+  **auto-play next episode**.
+- **Cast to a TV** (Chromecast on Chrome and Edge, AirPlay in Safari), or open
+  the stream in an external player.
+- **Playback diagnostics**: a stream the browser can't decode raises a clear
+  banner instead of a black screen.
 
-### Library and profiles
+</details>
 
-- **Profiles**, with avatars and an optional PIN.
-- Library, continue watching and history, kept per profile on the server and
-  kept in step across open tabs.
-- **Collections** : your own folders of titles, separate from the library.
-- **Watch stats** and a full, editable history under Account.
-- **Themes** : light / dark / system, a dim or AMOLED dark style, and accent
+<details>
+<summary><b>Watch party</b></summary>
+
+Start a party from the player and send the link. Guests type a name and join,
+with no account, addon or debrid service, and follow your play, pause and seek
+in sync. You can let guests control playback too. See
+[docs/watch-party.md](docs/watch-party.md).
+
+</details>
+
+<details>
+<summary><b>Library, profiles and offline</b></summary>
+
+- **Profiles** with avatars and an optional PIN.
+- Library, continue watching and history per profile, kept on the server and in
+  step across open tabs.
+- **Collections**: your own folders of titles.
+- **Watch stats** and an editable history.
+- **Install as an app** (Chromium, Safari) and **download titles** to watch
+  offline. See [docs/downloads.md](docs/downloads.md).
+- **Themes**: light, dark or system, a dim or AMOLED dark style, and accent
   colours.
-- **Accessible by default** : every route is checked against WCAG 2 A/AA (axe).
+- **Accessible**: every route is checked against WCAG 2 A/AA with axe.
 
-## Getting started
+</details>
 
-### Run from source
-
-You need [Bun](https://bun.sh).
-
-```bash
-bun install
-cp .env.example .env    # then edit it, see Configuration
-bun run build
-bun run start           # the site on :3000, the admin dashboard on NUVIO_ADMIN_PORT
-```
+## Quick start
 
 ### Docker
-
-Build the image from this repository:
 
 ```bash
 docker build -t cinevo .
@@ -121,13 +201,27 @@ docker run -p 3000:3000 -p 3001:3001 \
   cinevo
 ```
 
-Open `http://localhost:3001/admin`, sign in as `admin` with the password from
-`NUVIO_SEED_ACCOUNT` (change it afterwards), add the default addons, and
-generate vouchers. Viewers use `http://localhost:3000`.
+1. Open `http://localhost:3001/admin` and sign in as `admin` with the password
+   from `NUVIO_SEED_ACCOUNT`. Change it afterwards.
+2. Add the default addons and generate vouchers.
+3. Viewers use `http://localhost:3000`.
 
-`compose.yaml` builds the same image, with an optional Redis cache.
+`compose.yaml` builds the same image, with an optional Redis cache. To put it on
+the internet, follow [Deploy on a VPS](docs/deploy-vps.md) (Docker and a
+Cloudflare Tunnel).
 
-### Configuration
+### From source
+
+You need [Bun](https://bun.sh).
+
+```bash
+bun install
+cp .env.example .env    # then edit it, see Configuration
+bun run build
+bun run start           # the site on :3000, the admin dashboard on NUVIO_ADMIN_PORT
+```
+
+## Configuration
 
 Everything is set through environment variables (`.env` when running from
 source). The ones CINEVO adds or relies on:
@@ -144,30 +238,49 @@ source). The ones CINEVO adds or relies on:
 | `NUVIO_DATA_DIR`                                        | Where the SQLite database lives. Default `data`; put it on a volume.             |
 | `PORT`                                                  | The site's port. Default `3000`.                                                 |
 
-**Google sign-in.** In the Google Cloud Console, create an OAuth client of type
-"Web application" with `<NUVIO_PUBLIC_URL>/auth/google/callback` as its
-authorized redirect URI, then set both variables. A Google account signs in to
-the account with the same address (linking it), or gets a new one with the same
-trial as a sign-up. From then on that account signs in with Google only: its
-password, password reset and password change are turned off, and it confirms
-deleting itself with its email. Admin addresses can't use Google, and the
-invite-only lock still applies.
+`.env.example` lists every variable with a comment, and
+[docs/configuration.md](docs/configuration.md) explains them.
 
-Viewers who sign in with a password change it under Account → Overview.
+<details>
+<summary><b>Google sign-in</b></summary>
 
-The data directory holds every account, session, profile, library and voucher.
-Back it up, and run one server per data directory.
+In the Google Cloud Console, create an OAuth client of type "Web application"
+with `<NUVIO_PUBLIC_URL>/auth/google/callback` as its authorized redirect URI,
+then set both variables. A Google account signs in to the account with the same
+address (linking it), or gets a new one with the same trial as a sign-up. From
+then on that account signs in with Google only. Admin addresses can't use
+Google, and the invite-only lock still applies.
 
-Behind a reverse proxy that terminates HTTPS, set `PROTOCOL_HEADER` (for example
-`x-forwarded-proto`) and `HOST_HEADER` (`x-forwarded-host`). Running it on the
-public internet is on you: put it behind HTTPS, and keep the admin port off the
-open internet (a VPN, or a proxy rule that only lets you in).
+</details>
 
-`.env.example` lists every variable with a comment.
+**Keep in mind:**
 
-## Keyboard shortcuts
+- The data directory holds every account, session, profile, library and voucher.
+  Back it up, and run one server per data directory.
+- Behind a reverse proxy that terminates HTTPS, set `PROTOCOL_HEADER`
+  (`x-forwarded-proto`) and `HOST_HEADER` (`x-forwarded-host`).
+- Keep the admin port off the open internet: a VPN, Cloudflare Access, or a
+  proxy rule that only lets you in.
 
-In the player:
+## Documentation
+
+| Guide                                                  | What it covers                             |
+| ------------------------------------------------------ | ------------------------------------------ |
+| [Introduction](docs/introduction.md)                   | What CINEVO is, and what it is not         |
+| [Install](docs/install.md)                             | Docker, Compose, upgrading, without Docker |
+| [Deploy on a VPS](docs/deploy-vps.md)                  | Tunnel, Cloudflare Access, backups         |
+| [First run](docs/first-run.md)                         | From an empty server to the first viewer   |
+| [Admin dashboard](docs/admin.md)                       | Every tab, users and vouchers              |
+| [Addons](docs/addons.md)                               | Default and pinned addons                  |
+| [Player](docs/player.md)                               | Sources, subtitles, casting, diagnostics   |
+| [Watch party](docs/watch-party.md)                     | Hosting and joining                        |
+| [Downloads and offline](docs/downloads.md)             | Installing the app, offline viewing        |
+| [Profiles and settings](docs/profiles-and-settings.md) | Profiles, PINs, themes                     |
+| [Security](docs/security.md)                           | Sessions, the admin port, what to expose   |
+| [Troubleshooting](docs/troubleshooting.md)             | Common problems and fixes                  |
+
+<details>
+<summary><b>Keyboard shortcuts</b></summary>
 
 | Key                     | Action                  |
 | ----------------------- | ----------------------- |
@@ -182,20 +295,24 @@ In the player:
 | `E`                     | Episode list            |
 | `Esc`                   | Close the open panel    |
 
+</details>
+
 ## Development
 
 ```bash
 bun run dev          # dev server on :5173
 bun run type-check   # svelte-check + tsc
-bun run lint         # biome + tailwind class lint
+bun run lint         # every linter and formatter, fixing in place
 bun run test:unit    # vitest
+bun run test:e2e     # Playwright, against the production image
 bun run graphics     # re-render the image at the top of this README
 ```
 
 Built with SvelteKit and Svelte 5, Tailwind 4 and shadcn-svelte, compiled by
 `@sveltejs/adapter-bun` into a single server binary with SQLite (`bun:sqlite`)
-for storage. The technical notes in [`docs/`](docs/) are inherited from upstream
-and still use its name.
+for storage. See [docs/development.md](docs/development.md) and
+[CONTRIBUTING.md](CONTRIBUTING.md). The technical notes in `docs/` are inherited
+from upstream and some still use its name.
 
 ## Credits
 
