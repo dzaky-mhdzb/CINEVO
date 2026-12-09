@@ -575,6 +575,7 @@
     {detailHref}
     {minimized}
     loading={transport.loading}
+    {started}
     loadingLabel={convertingAudio
       ? m.player_audio_converted()
       : m.player_loading_stream()}

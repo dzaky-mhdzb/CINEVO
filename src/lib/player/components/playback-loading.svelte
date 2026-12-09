@@ -1,8 +1,9 @@
 <script lang="ts">
 	import type { Snippet } from "svelte";
-	import { Spinner } from "#lib/components/ui/spinner/index.js";
+	import { m } from "#lib/i18n/index.js";
 	import { cn } from "#lib/utils.js";
 	import LoadingMark from "./loading-mark.svelte";
+	import LoadingRing from "./loading-ring.svelte";
 
 	let {
 		backdrop = null,
@@ -62,14 +63,7 @@
 			     loading screen on its own. -->
       <LoadingMark />
     {/if}
-    {#if label}
-      <p
-        class="flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white/80 shadow-[inset_0_1px_0_rgb(255_255_255/0.15)] ring-1 ring-white/15 backdrop-blur-xl backdrop-saturate-150"
-      >
-        <Spinner class="size-3" />
-        {label}
-      </p>
-    {/if}
+    <LoadingRing label={label ?? m.player_loading_stream()} class="mt-2" />
     {@render children?.()}
   </div>
 

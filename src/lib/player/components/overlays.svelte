@@ -5,6 +5,7 @@
 	import type { AudioIssue } from "#lib/player/state/silent-audio.svelte.js";
 	import FatalErrorScreen from "./fatal-error-screen.svelte";
 	import PlayerInfoOverlay from "./info-overlay.svelte";
+	import LoadingRing from "./loading-ring.svelte";
 	import PlaybackLoading from "./playback-loading.svelte";
 	import SilentAudioBanner from "./silent-audio-banner.svelte";
 	import VideoDecodeBanner from "./video-decode-banner.svelte";
@@ -21,6 +22,7 @@
 		detailHref = "",
 		minimized,
 		loading,
+		started,
 		loadingLabel,
 		fatalError,
 		silentAudioIssue,
@@ -48,6 +50,8 @@
 		detailHref?: string;
 		minimized: boolean;
 		loading: boolean;
+		/** The first frame has played: a wait from here on is buffering. */
+		started: boolean;
 		loadingLabel: string;
 		fatalError: string | null;
 		silentAudioIssue: AudioIssue | null;
@@ -66,7 +70,15 @@
 	} = $props();
 </script>
 
-{#if loading && !fatalError}
+{#if loading && !fatalError && started}
+  <!-- Buffering after the first frame: only the ring, over the frozen picture,
+       with the controls still reachable underneath. -->
+  <div
+    class="pointer-events-none absolute inset-0 flex items-center justify-center"
+  >
+    <LoadingRing label={loadingLabel} />
+  </div>
+{:else if loading && !fatalError}
   <PlaybackLoading
     backdrop={poster}
     {logo}
