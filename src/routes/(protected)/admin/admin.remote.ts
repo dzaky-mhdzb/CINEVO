@@ -86,27 +86,46 @@ export const saveSmtpSettings = form(smtpSettingsSchema, (data) => {
 	services.get(LOGGER).warn("SMTP settings changed", { by: email });
 });
 
-export const sendTestEmail = form(v.object({}), async () => {
-	const { email, event } = requireAdmin();
-	const content: EmailContent = {
-		preview: "Your Nuvio server can send email.",
-		heading: "SMTP works",
-		paragraphs: [
-			`This is a test email from your ${APP_NAME} server. Admin notifications will reach you the same way.`,
-		],
-		action: {
-			label: "Open the admin page",
-			url: `${event.url.origin}${resolve("admin")}${adminTabSearch("notifications")}`,
-		},
-		footnote: `Sent from the Settings tab of your ${APP_NAME} server's admin page.`,
-	};
-	return await event.locals.services.get(MAILER_SERVICE).deliver({
-		to: email,
-		subject: `${APP_NAME}: test email`,
-		text: emailText(content),
-		html: emailHtml(content),
-	});
-});
+const EMAIL = v.pipe(v.string(), v.email());
+
+export const sendTestEmail = form(
+	v.object({
+		// Empty: the acting admin's own address, which may not take mail
+		// (a seeded `name@cinevo.local` account).
+		to: v.optional(
+			v.pipe(
+				v.string(),
+				v.trim(),
+				v.check(
+					(value) => value === "" || v.is(EMAIL, value),
+					() => m.common_email_invalid(),
+				),
+			),
+			"",
+		),
+	}),
+	async (data) => {
+		const { email, event } = requireAdmin();
+		const content: EmailContent = {
+			preview: "Your Nuvio server can send email.",
+			heading: "SMTP works",
+			paragraphs: [
+				`This is a test email from your ${APP_NAME} server. Admin notifications will reach you the same way.`,
+			],
+			action: {
+				label: "Open the admin page",
+				url: `${event.url.origin}${resolve("admin")}${adminTabSearch("notifications")}`,
+			},
+			footnote: `Sent from the Settings tab of your ${APP_NAME} server's admin page.`,
+		};
+		return await event.locals.services.get(MAILER_SERVICE).deliver({
+			to: data.to || email,
+			subject: `${APP_NAME}: test email`,
+			text: emailText(content),
+			html: emailHtml(content),
+		});
+	},
+);
 
 export const markNotificationRead = form(
 	v.object({ id: v.pipe(v.string(), v.toNumber(), v.integer()) }),

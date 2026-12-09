@@ -297,6 +297,18 @@
           class="flex flex-col gap-3 rounded-lg border border-foreground/10 p-4"
         >
           <span class="text-sm text-muted-foreground">{m.admin_smtp_test_description()}</span>
+          <Field.Field data-invalid={issue(sendTestEmail.fields.to) ? true : undefined}>
+            <Field.FieldLabel for="smtp-test-to">{m.admin_smtp_test_to()}</Field.FieldLabel>
+            <Input
+              id="smtp-test-to"
+              {...sendTestEmail.fields.to.as("email")}
+              autocomplete="email"
+              placeholder={m.admin_smtp_test_to_placeholder()}
+            />
+            {#if issue(sendTestEmail.fields.to)}
+              <Field.FieldError>{issue(sendTestEmail.fields.to)}</Field.FieldError>
+            {/if}
+          </Field.Field>
           <div>
             <Button type="submit" variant="outline" disabled={!smtp}>
               {m.admin_smtp_test()}

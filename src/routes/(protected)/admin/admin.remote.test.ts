@@ -194,6 +194,17 @@ describe("SMTP settings", () => {
 			}),
 		);
 	});
+
+	it("sends the test email to another address when one is given", async () => {
+		await sendTestEmail({ to: "inbox@example.com" });
+		expect(mailer.deliver).toHaveBeenCalledWith(
+			expect.objectContaining({ to: "inbox@example.com" }),
+		);
+		await sendTestEmail({ to: "" });
+		expect(mailer.deliver).toHaveBeenLastCalledWith(
+			expect.objectContaining({ to: "boss@example.com" }),
+		);
+	});
 });
 
 describe("notifications", () => {
