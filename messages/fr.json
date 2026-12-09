@@ -35,6 +35,7 @@
 	"backend_email_recovery_heading": "Réinitialisez votre mot de passe",
 	"backend_email_recovery_body": "Quelqu'un a demandé à réinitialiser le mot de passe de votre compte CINEVO. Si c'était vous, choisissez-en un nouveau : le lien ne sert qu'une fois, dans l'heure.",
 	"backend_email_recovery_action": "Choisir un nouveau mot de passe",
+	"backend_email_topic": "Compte",
 	"backend_email_recovery_footnote": "Vous n'avez rien demandé ? Ignorez cet e-mail : votre mot de passe ne change pas.",
 	"backend_email_confirm_subject": "Confirmez votre compte CINEVO",
 	"backend_email_confirm_heading": "Confirmez votre e-mail",

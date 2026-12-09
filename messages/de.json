@@ -35,6 +35,7 @@
 	"backend_email_recovery_heading": "Setze dein Passwort zurück",
 	"backend_email_recovery_body": "Jemand hat das Zurücksetzen des Passworts deines CINEVO-Kontos angefordert. Warst du das, wähle ein neues: Der Link ist eine Stunde lang gültig und funktioniert nur einmal.",
 	"backend_email_recovery_action": "Neues Passwort wählen",
+	"backend_email_topic": "Konto",
 	"backend_email_recovery_footnote": "Nicht angefordert? Ignoriere diese E-Mail: Dein Passwort bleibt, wie es ist.",
 	"backend_email_confirm_subject": "Bestätige dein CINEVO-Konto",
 	"backend_email_confirm_heading": "Bestätige deine E-Mail",

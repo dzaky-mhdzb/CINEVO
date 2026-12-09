@@ -23,6 +23,13 @@ describe("emailHtml", () => {
 		);
 	});
 
+	it("takes the logo and the host from the site the button links to", () => {
+		const html = emailHtml({ ...CONTENT, topic: "Admin" });
+		expect(html).toContain('src="https://nuvio.example.com/icon-192.png"');
+		expect(html).toContain("CINEVO · Admin");
+		expect(html).toContain(">nuvio.example.com</td>");
+	});
+
 	it("leaves out the detail and the button when there are none", () => {
 		const html = emailHtml({
 			...CONTENT,
@@ -31,6 +38,7 @@ describe("emailHtml", () => {
 		});
 		expect(html).not.toContain("<a ");
 		expect(html).not.toContain("evil.example");
+		expect(html).not.toContain("<img");
 	});
 });
 

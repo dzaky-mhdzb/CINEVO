@@ -107,7 +107,8 @@ export const sendTestEmail = form(
 	async (data) => {
 		const { email, event } = requireAdmin();
 		const content: EmailContent = {
-			preview: "Your Nuvio server can send email.",
+			preview: `Your ${APP_NAME} server can send email.`,
+			topic: "Admin",
 			heading: "SMTP works",
 			paragraphs: [
 				`This is a test email from your ${APP_NAME} server. Admin notifications will reach you the same way.`,

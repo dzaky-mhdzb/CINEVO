@@ -35,6 +35,7 @@
 	"backend_email_recovery_heading": "Restablece tu contraseña",
 	"backend_email_recovery_body": "Alguien pidió restablecer la contraseña de tu cuenta de CINEVO. Si fuiste tú, elige una nueva: el enlace solo se puede usar una vez y caduca en una hora.",
 	"backend_email_recovery_action": "Elegir una contraseña nueva",
+	"backend_email_topic": "Cuenta",
 	"backend_email_recovery_footnote": "¿No lo pediste? Ignora este correo: tu contraseña no cambia.",
 	"backend_email_confirm_subject": "Confirma tu cuenta de CINEVO",
 	"backend_email_confirm_heading": "Confirma tu correo",

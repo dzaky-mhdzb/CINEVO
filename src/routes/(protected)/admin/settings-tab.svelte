@@ -280,7 +280,7 @@
               id="smtp-from"
               {...fields.from.as("email", smtp?.from ?? "")}
               autocomplete="off"
-              placeholder="nuvio@example.com"
+              placeholder="noreply@example.com"
             />
             {#if issue(fields.from)}
               <Field.FieldError>{issue(fields.from)}</Field.FieldError>

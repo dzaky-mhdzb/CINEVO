@@ -57,6 +57,7 @@ export function notificationEmail(
 ): { subject: string; text: string; html: string } {
 	const content: EmailContent = {
 		preview: `Someone signed in through ${notification.url}`,
+		topic: "Admin",
 		heading: "A new custom backend is in use",
 		paragraphs: [
 			`Someone signed in to your ${APP_NAME} server through a backend it hadn't seen before.`,

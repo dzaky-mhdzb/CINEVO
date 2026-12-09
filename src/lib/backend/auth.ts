@@ -110,6 +110,7 @@ function emailContent(kind: EmailTokenKind, url: string) {
 		kind === "recovery"
 			? {
 					preview: m.backend_email_recovery_body(),
+					topic: m.backend_email_topic(),
 					heading: m.backend_email_recovery_heading(),
 					paragraphs: [m.backend_email_recovery_body()],
 					action: { label: m.backend_email_recovery_action(), url },
@@ -117,6 +118,7 @@ function emailContent(kind: EmailTokenKind, url: string) {
 				}
 			: {
 					preview: m.backend_email_confirm_body(),
+					topic: m.backend_email_topic(),
 					heading: m.backend_email_confirm_heading(),
 					paragraphs: [m.backend_email_confirm_body()],
 					action: { label: m.backend_email_confirm_action(), url },

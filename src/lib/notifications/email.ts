@@ -1,7 +1,11 @@
+import { APP_NAME } from "#lib/core/brand.js";
+
 /** What an email says, once: `emailHtml` and `emailText` both render it. */
 export interface EmailContent {
 	/** The inbox preview line. */
 	preview: string;
+	/** What the email is about, shown next to the name in its top line ("Account"). */
+	topic?: string;
 	heading: string;
 	paragraphs: string[];
 	/** A value shown on its own, monospaced (a URL, an address). */
@@ -23,19 +27,57 @@ const FONT =
 	"-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 
+// One graphite ramp. The only colour in the email is the logo itself.
+const PAGE = "#141415";
+const RAISED = "#19191b";
+const HAIRLINE = "rgba(237,237,237,0.08)";
+const TEXT = "#ededed";
+const SECONDARY = "#a1a1a6";
+const MUTED = "#85858b";
+
+/** The site the email links to: where the logo is served, and the host named in its top line. */
+function siteOf(content: EmailContent): URL | null {
+	if (!content.action) {
+		return null;
+	}
+	try {
+		return new URL(content.action.url);
+	} catch {
+		return null;
+	}
+}
+
+function slateLine(content: EmailContent, site: URL | null): string {
+	const name = content.topic
+		? `${APP_NAME} · ${escapeHtml(content.topic)}`
+		: APP_NAME;
+	const host = site
+		? `<td align="right" style="font-family:${MONO};font-size:12px;line-height:16px;color:${MUTED}">${escapeHtml(site.host)}</td>`
+		: "";
+	return `<tr><td style="padding:0 0 16px;border-bottom:1px solid ${HAIRLINE}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td style="font-family:${MONO};font-size:12px;line-height:16px;color:${MUTED}">${name}</td>${host}
+</tr></table>
+</td></tr>`;
+}
+
 // Tables and inline styles only: that is all mail clients reliably render.
 export function emailHtml(content: EmailContent): string {
+	const site = siteOf(content);
+	const logo = site
+		? `<tr><td style="padding:0 0 40px"><img src="${escapeHtml(`${site.origin}/icon-192.png`)}" width="40" height="40" alt="${APP_NAME}" style="display:block;border:0;border-radius:10px"></td></tr>`
+		: "";
 	const paragraphs = content.paragraphs
 		.map(
 			(text) =>
-				`<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:#d4d4d8">${escapeHtml(text)}</p>`,
+				`<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:${SECONDARY}">${escapeHtml(text)}</p>`,
 		)
 		.join("");
-	const detail = content.detail
-		? `<div style="margin:0 0 24px;padding:12px 14px;border-radius:10px;background:#0b0b10;border:1px solid #27272f;font-family:${MONO};font-size:13px;line-height:20px;color:#f4f4f5;word-break:break-all">${escapeHtml(content.detail)}</div>`
-		: "";
 	const action = content.action
-		? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 8px"><tr><td style="border-radius:999px;background:#2563eb"><a href="${escapeHtml(content.action.url)}" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:999px">${escapeHtml(content.action.label)}</a></td></tr></table>`
+		? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 0"><tr><td style="border-radius:10px;background:${TEXT}"><a href="${escapeHtml(content.action.url)}" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:15px;line-height:20px;font-weight:600;color:${PAGE};text-decoration:none;border-radius:10px">${escapeHtml(content.action.label)}</a></td></tr></table>`
+		: "";
+	const detail = content.detail
+		? `<div style="margin:32px 0 0;padding:12px 16px;border-radius:8px;background:${RAISED};border:1px solid ${HAIRLINE};font-family:${MONO};font-size:12px;line-height:20px;color:${SECONDARY};word-break:break-all">${escapeHtml(content.detail)}</div>`
 		: "";
 	return `<!doctype html>
 <html lang="en">
@@ -46,20 +88,20 @@ export function emailHtml(content: EmailContent): string {
 <meta name="supported-color-schemes" content="dark">
 <title>${escapeHtml(content.heading)}</title>
 </head>
-<body style="margin:0;padding:0;background:#09090b">
+<body style="margin:0;padding:0;background:${PAGE};-webkit-text-size-adjust:100%">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(content.preview)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090b">
-<tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;font-family:${FONT}">
-<tr><td style="padding:0 4px 20px;font-size:20px;font-weight:800;letter-spacing:-0.5px;color:#ffffff">nuvio</td></tr>
-<tr><td style="border-radius:16px;overflow:hidden;background:#16161d;border:1px solid #27272f">
-<div style="height:4px;background:#6d28d9;background-image:linear-gradient(90deg,#06b6d4,#2563eb,#7c3aed,#db2777)"></div>
-<div style="padding:28px 28px 20px">
-<h1 style="margin:0 0 16px;font-size:22px;line-height:30px;font-weight:700;color:#ffffff">${escapeHtml(content.heading)}</h1>
-${paragraphs}${detail}${action}
-</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PAGE}">
+<tr><td align="center" style="padding:48px 24px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;font-family:${FONT}">
+${logo}
+${slateLine(content, site)}
+<tr><td style="padding:32px 0 0">
+<h1 style="margin:0 0 16px;font-size:28px;line-height:36px;font-weight:500;color:${TEXT}">${escapeHtml(content.heading)}</h1>
+${paragraphs}${action}${detail}
 </td></tr>
-<tr><td style="padding:20px 4px 0;font-size:12px;line-height:18px;color:#71717a">${escapeHtml(content.footnote)}</td></tr>
+<tr><td style="padding:40px 0 0">
+<div style="border-top:1px solid ${HAIRLINE};padding:16px 0 0;font-size:12px;line-height:20px;color:${MUTED}">${escapeHtml(content.footnote)}</div>
+</td></tr>
 </table>
 </td></tr>
 </table>
