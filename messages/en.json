@@ -1631,9 +1631,13 @@
 	"auth_google_error_expired": "That Google sign-in expired. Try again.",
 	"auth_google_error_failed": "Google couldn't sign you in. Try again.",
 	"auth_google_error_admin": "Admin accounts sign in with their password.",
-	"account_password_set_title": "Set a password",
-	"account_password_set_description": "You sign in with Google. Set a password to also sign in with your email and password, on devices where Google sign-in isn't available.",
-	"account_password_set_submit": "Set password",
-	"account_password_set_done": "Password set. You can now sign in with your email and password too.",
-	"account_delete_needs_password": "Set a password first: deleting your account asks for it."
+	"auth_error_use_google": "This account signs in with Google. Use “Continue with Google”.",
+	"account_signin_google": "You sign in with Google. This account can't sign in with a password.",
+	"account_password_description": "Your other devices are signed out when it changes.",
+	"account_password_current": "Current password",
+	"account_password_changed": "Password changed. Your other devices are signed out.",
+	"account_password_same": "Pick a password different from the current one.",
+	"account_delete_confirm_description_google": "Type your email address to confirm. Everything goes, and it can't be brought back.",
+	"account_delete_email_required": "Type your email address.",
+	"account_delete_wrong_email": "That's not your email address."
 }

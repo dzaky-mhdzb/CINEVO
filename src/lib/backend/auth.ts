@@ -19,6 +19,7 @@ import {
 	type IssuedSession,
 } from "./accounts.ts";
 import {
+	googleOnly,
 	invalidEmail,
 	mailUnavailable,
 	rateLimited,
@@ -93,8 +94,10 @@ const updateSchema = v.object({
 	phone: v.optional(v.never()),
 	data: v.optional(v.never()),
 });
-const passwordSchema = v.object({
-	password: v.pipe(v.string(), v.maxLength(1024)),
+// An account linked to Google has no password to give: it confirms with its address.
+const deleteSchema = v.object({
+	password: v.optional(v.pipe(v.string(), v.maxLength(1024)), ""),
+	email: v.optional(v.pipe(v.string(), v.maxLength(254)), ""),
 });
 
 const SETTINGS = {
@@ -373,6 +376,9 @@ export class BackendAuth {
 			return authError(403, "access_denied", "Not allowed on this instance");
 		}
 		const user = this.accounts.userByEmail(email);
+		if (user && this.accounts.hasIdentity(user.id)) {
+			return googleOnly();
+		}
 		this.#dummyHash ??= hashPassword("built-in backend timing filler");
 		const valid = await globalThis.Bun.password.verify(
 			password,
@@ -413,7 +419,8 @@ export class BackendAuth {
 			return mailUnavailable();
 		}
 		const user = this.accounts.userByEmail(email);
-		if (user && this.#mayUse(email)) {
+		// A Google account has no password to reset.
+		if (user && this.#mayUse(email) && !this.accounts.hasIdentity(user.id)) {
 			this.#mail(user, "recovery", links.resetPassword);
 		}
 		return json(200, {});
@@ -594,6 +601,9 @@ export class BackendAuth {
 		if (!user) {
 			return userNotFound();
 		}
+		if (this.accounts.hasIdentity(user.id)) {
+			return googleOnly();
+		}
 		const { password } = parsed.output;
 		if (password.length < MIN_PASSWORD_LENGTH) {
 			return authError(
@@ -630,7 +640,7 @@ export class BackendAuth {
 		if (!body.ok) {
 			return body.response;
 		}
-		const parsed = v.safeParse(passwordSchema, body.value);
+		const parsed = v.safeParse(deleteSchema, body.value);
 		if (!parsed.success) {
 			return authError(400, "validation_failed", "Password required");
 		}
@@ -641,12 +651,13 @@ export class BackendAuth {
 		if (!user) {
 			return userNotFound();
 		}
-		if (
-			!(await globalThis.Bun.password.verify(
-				parsed.output.password,
-				user.password_hash,
-			))
-		) {
+		const confirmed = this.accounts.hasIdentity(user.id)
+			? normalizeEmail(parsed.output.email) === user.email
+			: await globalThis.Bun.password.verify(
+					parsed.output.password,
+					user.password_hash,
+				);
+		if (!confirmed) {
 			return authError(400, "invalid_credentials", "Invalid login credentials");
 		}
 		this.policy.db().transaction(() => {

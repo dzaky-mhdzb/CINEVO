@@ -23,7 +23,13 @@ vi.mock("$app/server", () => ({
 
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
 import { NuvioApiError } from "#lib/nuvio/index.js";
-import { Container, LOGGER, Logger, SESSION } from "#lib/services/index.js";
+import {
+	Container,
+	LOGGER,
+	Logger,
+	RATE_LIMITER,
+	SESSION,
+} from "#lib/services/index.js";
 import { SESSION_STORE } from "#lib/services/session-store.service.js";
 import { USER_DATA_STORE } from "#lib/userdata/tokens.js";
 import * as remote from "./account.remote.ts";
@@ -33,6 +39,7 @@ type Handler = (
 	issue: Record<string, (message: string) => unknown>,
 ) => Promise<unknown>;
 const deleteAccount = remote.deleteAccount as unknown as Handler;
+const changePassword = remote.changePassword as unknown as Handler;
 
 const issue = new Proxy(
 	{},
@@ -41,7 +48,11 @@ const issue = new Proxy(
 
 const fakes = {
 	owns: vi.fn(() => true),
-	deleteAccount: vi.fn(async (_password: string) => undefined),
+	method: vi.fn((): "google" | "password" => "password"),
+	matches: vi.fn(async () => true),
+	attempt: vi.fn(() => true),
+	deleteAccount: vi.fn(async (_password: string, _email?: string) => undefined),
+	updatePassword: vi.fn(async (_password: string) => ({})),
 	deleteUser: vi.fn(),
 	deleteAllForUser: vi.fn(),
 	clear: vi.fn(),
@@ -49,10 +60,18 @@ const fakes = {
 
 function signedIn(): void {
 	event.locals = {
-		session: { accountKey: "custom-abc", trusted: true },
-		nuvio: { deleteAccount: fakes.deleteAccount },
+		session: { accountKey: "custom-abc", trusted: true, user: { id: "u1" } },
+		nuvio: {
+			deleteAccount: fakes.deleteAccount,
+			updatePassword: fakes.updatePassword,
+		},
 		services: new Container("test")
-			.provide(BUILT_IN_BACKEND, { ownsSession: fakes.owns } as never)
+			.provide(BUILT_IN_BACKEND, {
+				ownsSession: fakes.owns,
+				signInMethod: fakes.method,
+				passwordMatches: fakes.matches,
+			} as never)
+			.provide(RATE_LIMITER, { attempt: fakes.attempt } as never)
 			.provide(USER_DATA_STORE, { deleteUser: fakes.deleteUser } as never)
 			.provide(SESSION_STORE, {
 				deleteAllForUser: fakes.deleteAllForUser,
@@ -67,6 +86,9 @@ beforeEach(() => {
 		fake.mockClear();
 	}
 	fakes.owns.mockReturnValue(true);
+	fakes.method.mockReturnValue("password");
+	fakes.matches.mockResolvedValue(true);
+	fakes.attempt.mockReturnValue(true);
 	signedIn();
 });
 
@@ -75,7 +97,7 @@ describe("deleteAccount", () => {
 		await expect(
 			deleteAccount({ _password: "correct horse" }, issue),
 		).rejects.toMatchObject({ status: 303, location: "auth/sign-in" });
-		expect(fakes.deleteAccount).toHaveBeenCalledWith("correct horse");
+		expect(fakes.deleteAccount).toHaveBeenCalledWith("correct horse", "");
 		expect(fakes.deleteUser).toHaveBeenCalledWith("custom-abc");
 		expect(fakes.deleteAllForUser).toHaveBeenCalledWith("custom-abc");
 		expect(fakes.clear).toHaveBeenCalled();
@@ -98,5 +120,59 @@ describe("deleteAccount", () => {
 		).rejects.toMatchObject({ payload: { field: "_password" } });
 		expect(fakes.deleteUser).not.toHaveBeenCalled();
 		expect(fakes.clear).not.toHaveBeenCalled();
+	});
+});
+
+describe("deleteAccount for a Google account", () => {
+	it("confirms with the email instead of a password", async () => {
+		fakes.method.mockReturnValue("google");
+		await expect(
+			deleteAccount({ _password: "", _email: " me@gmail.com " }, issue),
+		).rejects.toMatchObject({ status: 303 });
+		expect(fakes.deleteAccount).toHaveBeenCalledWith("", "me@gmail.com");
+	});
+
+	it("words a wrong email on the email field", async () => {
+		fakes.method.mockReturnValue("google");
+		fakes.deleteAccount.mockRejectedValueOnce(
+			new NuvioApiError(400, { code: "invalid_credentials" }, "Invalid"),
+		);
+		await expect(
+			deleteAccount({ _password: "", _email: "not@me.com" }, issue),
+		).rejects.toMatchObject({ payload: { field: "_email" } });
+		expect(fakes.deleteUser).not.toHaveBeenCalled();
+	});
+});
+
+describe("changePassword", () => {
+	it("checks the current password, then sets the new one", async () => {
+		await expect(
+			changePassword({ _current: "old horse", _password: "new horse" }, issue),
+		).resolves.toEqual({ changed: true });
+		expect(fakes.matches).toHaveBeenCalledWith("u1", "old horse");
+		expect(fakes.updatePassword).toHaveBeenCalledWith("new horse");
+	});
+
+	it("refuses a wrong current password on its field", async () => {
+		fakes.matches.mockResolvedValueOnce(false);
+		await expect(
+			changePassword({ _current: "guess", _password: "new horse" }, issue),
+		).rejects.toMatchObject({ payload: { field: "_current" } });
+		expect(fakes.updatePassword).not.toHaveBeenCalled();
+	});
+
+	it("stops guessing after a few tries", async () => {
+		fakes.attempt.mockReturnValueOnce(false);
+		await expect(
+			changePassword({ _current: "guess", _password: "new horse" }, issue),
+		).rejects.toMatchObject({ message: "invalid" });
+		expect(fakes.matches).not.toHaveBeenCalled();
+	});
+
+	it("is a 404 for an account that signs in with Google", async () => {
+		fakes.method.mockReturnValue("google");
+		await expect(
+			changePassword({ _current: "x", _password: "new horse" }, issue),
+		).rejects.toMatchObject({ status: 404 });
 	});
 });

@@ -6,9 +6,10 @@ export const load: PageServerLoad = ({ locals }) => {
 	const builtInAccount = builtIn.ownsSession(locals);
 	return {
 		builtInAccount,
-		// An account made with "Continue with Google" has none until it sets one.
-		hasPassword:
-			!(builtInAccount && locals.session) ||
-			builtIn.hasPassword(locals.session.user.id),
+		// "google": signs in with Google only, so no password to change.
+		signInMethod:
+			builtInAccount && locals.session
+				? builtIn.signInMethod(locals.session.user.id)
+				: null,
 	};
 };

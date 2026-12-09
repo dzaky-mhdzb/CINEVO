@@ -1631,9 +1631,13 @@
 	"auth_google_error_expired": "Diese Google-Anmeldung ist abgelaufen. Versuch es noch einmal.",
 	"auth_google_error_failed": "Google konnte dich nicht anmelden. Versuch es noch einmal.",
 	"auth_google_error_admin": "Admin-Konten melden sich mit ihrem Passwort an.",
-	"account_password_set_title": "Passwort festlegen",
-	"account_password_set_description": "Du meldest dich mit Google an. Lege ein Passwort fest, um dich auch mit E-Mail und Passwort anzumelden, auf Geräten ohne Google-Anmeldung.",
-	"account_password_set_submit": "Passwort festlegen",
-	"account_password_set_done": "Passwort festgelegt. Du kannst dich jetzt auch mit E-Mail und Passwort anmelden.",
-	"account_delete_needs_password": "Lege zuerst ein Passwort fest: Das Löschen des Kontos fragt danach."
+	"auth_error_use_google": "Dieses Konto meldet sich mit Google an. Nutze „Weiter mit Google“.",
+	"account_signin_google": "Du meldest dich mit Google an. Dieses Konto kann sich nicht mit einem Passwort anmelden.",
+	"account_password_description": "Deine anderen Geräte werden abgemeldet, wenn es sich ändert.",
+	"account_password_current": "Aktuelles Passwort",
+	"account_password_changed": "Passwort geändert. Deine anderen Geräte sind abgemeldet.",
+	"account_password_same": "Wähle ein anderes Passwort als das aktuelle.",
+	"account_delete_confirm_description_google": "Gib zur Bestätigung deine E-Mail-Adresse ein. Alles wird gelöscht und lässt sich nicht wiederherstellen.",
+	"account_delete_email_required": "Gib deine E-Mail-Adresse ein.",
+	"account_delete_wrong_email": "Das ist nicht deine E-Mail-Adresse."
 }

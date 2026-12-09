@@ -229,10 +229,19 @@ export class BuiltInBackend implements LocalBackend {
 		);
 	}
 
-	/** False for an account made through a provider that never set a password. */
-	hasPassword(userId: string): boolean {
+	/** How the account signs in: an account linked to Google does so through Google only. */
+	signInMethod(userId: string): "google" | "password" {
+		return this.#accounts.hasIdentity(userId) ? "google" : "password";
+	}
+
+	/** Whether `password` is the account's own; never true for one with no password. */
+	async passwordMatches(userId: string, password: string): Promise<boolean> {
 		const hash = this.#accounts.userById(userId)?.password_hash;
-		return hash !== undefined && hash !== NO_PASSWORD;
+		return (
+			hash !== undefined &&
+			hash !== NO_PASSWORD &&
+			(await globalThis.Bun.password.verify(password, hash))
+		);
 	}
 
 	summary(origin: string, adminEmail: string): BuiltInSummary {

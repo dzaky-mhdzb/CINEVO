@@ -280,11 +280,14 @@ export class NuvioClient {
 		});
 	}
 
-	/** The built-in backend's own: the official API has no self-service deletion. */
-	async deleteAccount(password: string): Promise<void> {
+	/**
+	 * The built-in backend's own: the official API has no self-service
+	 * deletion. An account that signs in with Google confirms with its email.
+	 */
+	async deleteAccount(password: string, email = ""): Promise<void> {
 		await this.http<void>(`${this.baseUrl}/auth/v1/user`, {
 			method: "DELETE",
-			body: JSON.stringify({ password }),
+			body: JSON.stringify(email ? { password, email } : { password }),
 		});
 		this.setSession(null);
 	}

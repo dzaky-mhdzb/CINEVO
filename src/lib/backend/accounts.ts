@@ -351,6 +351,17 @@ export class BackendAccounts {
 			.get(provider, subject);
 	}
 
+	/** Whether the account is linked to a provider: it then signs in through that provider only. */
+	hasIdentity(userId: string): boolean {
+		return (
+			this.#db()
+				.query<{ found: number }, [string]>(
+					"SELECT 1 AS found FROM backend_identities WHERE user_id = ? LIMIT 1",
+				)
+				.get(userId) !== null
+		);
+	}
+
 	/**
 	 * Links the subject to the account; the provider vouched for the address,
 	 * so it counts as confirmed too.

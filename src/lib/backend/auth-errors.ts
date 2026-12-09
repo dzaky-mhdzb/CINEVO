@@ -38,3 +38,8 @@ export function userNotFound(): Response {
 		"User from sub claim in JWT does not exist",
 	);
 }
+
+/** An account linked to Google signs in through Google only: no password, no reset. */
+export function googleOnly(): Response {
+	return authError(400, "google_account", "This account signs in with Google");
+}

@@ -2,18 +2,14 @@
 
 ## Open
 
-- [ ] **Google sign-in: try it with a real Google client.** "Continue with
-      Google" (`src/routes/auth/google/`, `#lib/server/google-oauth.ts`,
-      `#lib/backend/external-sign-in.ts`) is unit-tested with faked ID tokens,
-      and on a dev server with a fake client the redirect to Google and every
-      refusal path (cancelled, wrong or replayed state, a code Google rejects)
-      came back to the sign-in page with their message. Not done yet: a real
-      round trip. Needs an OAuth client ("Web application", redirect URI
-      `https://cinevo.my.id/auth/google/callback`) and `NUVIO_GOOGLE_CLIENT_ID`
-      / `NUVIO_GOOGLE_CLIENT_SECRET` in the VPS `.env`. Then check: a new Gmail
-      signs up with the trial, an existing account with the same address is
-      linked, "Set a password" under Account, and no e2e spec covers the flow
-      (Google can't be scripted; e2e needs Docker).
+- [ ] **Google sign-in: try the Google-only rule on the live site.** A
+      Google-linked account refuses the password grant (`google_account`), gets
+      no reset email, can't change its password, and confirms deleting itself
+      with its email; password accounts change their password under Account →
+      Overview (current password checked, 5 tries per 15 minutes). Unit-tested,
+      and checked at 375 px on a dev server with a hand-linked account. Not
+      tried: the same on cinevo.my.id with a real Google login, and no e2e spec
+      covers either (Google can't be scripted; e2e needs Docker).
 - [ ] **Phone audio: confirm the stereo dubs on a real phone.** A lossy track
       mastered hot decodes past full scale, and a phone clips it; Chrome's own
       fold of 5.1 to stereo made it worse (the center, surrounds and LFE added

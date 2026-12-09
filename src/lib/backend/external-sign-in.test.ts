@@ -49,7 +49,7 @@ describe("externalSignIn", () => {
 		expect(user.email).toBe("new@example.com");
 		expect(user.email_confirmed_at).not.toBeNull();
 		expect(access_token).toBeTruthy();
-		expect(setup.backend.hasPassword(user.id)).toBe(false);
+		expect(setup.backend.signInMethod(user.id)).toBe("google");
 		expect(setup.backend.user(user.id)?.expiresAt).toBe(
 			setup.clock.at + 3 * DAY_MS,
 		);
@@ -76,17 +76,22 @@ describe("externalSignIn", () => {
 		expect(again.ok && again.session.user.id).toBe(first.session.user.id);
 	});
 
-	it("links an existing password account with the same address, keeping its password", async () => {
+	it("links an existing password account with the same address, which then signs in with Google only", async () => {
 		await setup
 			.client()
 			.signUp({ email: "mine@example.com", password: PASSWORD });
+		expect((await passwordGrant("mine@example.com")).status).toBe(200);
 		const outcome = google("mine@example.com");
 		if (!outcome.ok) {
 			throw new Error(outcome.reason);
 		}
 		expect(setup.backend.users()).toHaveLength(1);
-		expect(setup.backend.hasPassword(outcome.session.user.id)).toBe(true);
-		expect((await passwordGrant("mine@example.com")).status).toBe(200);
+		expect(setup.backend.signInMethod(outcome.session.user.id)).toBe("google");
+		const refused = await passwordGrant("mine@example.com");
+		expect(refused.status).toBe(400);
+		expect(await refused.json()).toMatchObject({
+			error_code: "google_account",
+		});
 	});
 
 	it("refuses an admin's address", () => {
@@ -118,14 +123,14 @@ describe("externalSignIn", () => {
 	});
 });
 
-describe("an account with no password", () => {
+describe("an account that signs in with Google", () => {
 	it("matches no password, not even an empty one", async () => {
 		google("nopass@example.com");
 		expect((await passwordGrant("nopass@example.com")).status).toBe(400);
 		expect((await passwordGrant("nopass@example.com", "")).status).toBe(400);
 	});
 
-	it("sets a first password, then signs in with it", async () => {
+	it("can't set a password", async () => {
 		const outcome = google("later@example.com");
 		if (!outcome.ok) {
 			throw new Error(outcome.reason);
@@ -133,20 +138,53 @@ describe("an account with no password", () => {
 		const response = await bearer(outcome.session.access_token, "PUT", {
 			password: PASSWORD,
 		});
-		expect(response.status).toBe(200);
-		expect(setup.backend.hasPassword(outcome.session.user.id)).toBe(true);
-		expect((await passwordGrant("later@example.com")).status).toBe(200);
+		expect(response.status).toBe(400);
+		expect(
+			await setup.backend.passwordMatches(outcome.session.user.id, PASSWORD),
+		).toBe(false);
 	});
 
-	it("can't be deleted without a password", async () => {
+	it("gets no reset email", async () => {
+		setup.makeDefault();
+		google("forgot@example.com");
+		const response = await setup.request("auth/v1/recover", {
+			method: "POST",
+			headers: {
+				apikey: setup.backend.publishableKey(),
+				"content-type": "application/json",
+			},
+			body: JSON.stringify({ email: "forgot@example.com" }),
+		});
+		expect(response.status).toBe(200);
+		expect(setup.mail.sent).toHaveLength(0);
+	});
+
+	it("is deleted with its email as the confirmation", async () => {
 		const outcome = google("keep@example.com");
 		if (!outcome.ok) {
 			throw new Error(outcome.reason);
 		}
-		const response = await bearer(outcome.session.access_token, "DELETE", {
-			password: "",
-		});
-		expect(response.status).toBe(400);
+		const token = outcome.session.access_token;
+		expect(
+			(await bearer(token, "DELETE", { password: "", email: "other@x.com" }))
+				.status,
+		).toBe(400);
 		expect(setup.backend.users()).toHaveLength(1);
+		expect(
+			(await bearer(token, "DELETE", { email: "Keep@Example.com" })).status,
+		).toBe(204);
+		expect(setup.backend.users()).toHaveLength(0);
+	});
+});
+
+describe("a password account", () => {
+	it("checks its own password", async () => {
+		await setup
+			.client()
+			.signUp({ email: "pw@example.com", password: PASSWORD });
+		const id = setup.backend.users()[0]?.id as string;
+		expect(setup.backend.signInMethod(id)).toBe("password");
+		expect(await setup.backend.passwordMatches(id, PASSWORD)).toBe(true);
+		expect(await setup.backend.passwordMatches(id, "wrong horse")).toBe(false);
 	});
 });

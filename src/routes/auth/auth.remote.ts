@@ -258,6 +258,9 @@ function refusal(
 	if (error.code === "user_banned") {
 		return m.auth_error_suspended();
 	}
+	if (error.code === "google_account") {
+		return m.auth_error_use_google();
+	}
 	return password(m.auth_error_invalid_credentials());
 }
 

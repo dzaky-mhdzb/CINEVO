@@ -148,9 +148,12 @@ source). The ones CINEVO adds or relies on:
 "Web application" with `<NUVIO_PUBLIC_URL>/auth/google/callback` as its
 authorized redirect URI, then set both variables. A Google account signs in to
 the account with the same address (linking it), or gets a new one with the same
-trial as a sign-up. Such an account has no password until it sets one under
-Account; admin addresses can't use Google, and the invite-only lock still
-applies.
+trial as a sign-up. From then on that account signs in with Google only: its
+password, password reset and password change are turned off, and it confirms
+deleting itself with its email. Admin addresses can't use Google, and the
+invite-only lock still applies.
+
+Viewers who sign in with a password change it under Account → Overview.
 
 The data directory holds every account, session, profile, library and voucher.
 Back it up, and run one server per data directory.
