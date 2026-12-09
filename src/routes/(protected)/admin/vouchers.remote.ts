@@ -1,6 +1,12 @@
+import { error } from "@sveltejs/kit";
 import * as v from "valibot";
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
-import { MAX_VOUCHER_BATCH, MAX_VOUCHER_DAYS } from "#lib/backend/vouchers.js";
+import {
+	MAX_VOUCHER_BATCH,
+	MAX_VOUCHER_DAYS,
+	MAX_VOUCHER_USES,
+} from "#lib/backend/vouchers.js";
+import { m } from "#lib/i18n/index.js";
 import { MAX_DISCOUNT_PERCENT } from "#lib/payments/packages.js";
 import { requireAdmin } from "#lib/server/guards.js";
 import { command } from "$app/server";
@@ -25,16 +31,22 @@ export const generateVouchers = command(
 			}),
 		]),
 		note: v.pipe(v.string(), v.trim(), v.maxLength(120)),
+		maxUses: whole(MAX_VOUCHER_USES),
+		// The end of the day the admin picked, in their own time zone.
+		expiresAt: v.nullable(v.pipe(v.number(), v.integer())),
 	}),
-	({ count, grant, note }) => {
+	({ count, grant, note, maxUses, expiresAt }) => {
 		const { event, email } = requireAdmin();
+		if (expiresAt !== null && expiresAt <= Date.now()) {
+			error(400, m.admin_vouchers_expiry_past());
+		}
 		return event.locals.services
 			.get(BUILT_IN_BACKEND)
 			.vouchers.generate(
 				count,
 				grant.kind === "days" ? grant.days : { percent: grant.percent },
 				email,
-				note === "" ? null : note,
+				{ note: note === "" ? null : note, maxUses, expiresAt },
 			);
 	},
 );

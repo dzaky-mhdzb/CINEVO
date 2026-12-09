@@ -1,6 +1,7 @@
 import { error } from "@sveltejs/kit";
 import * as v from "valibot";
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
+import type { RedeemRefusal } from "#lib/backend/vouchers.js";
 import { m } from "#lib/i18n/index.js";
 import { RATE_LIMITER } from "#lib/services/index.js";
 import { command, getRequestEvent } from "$app/server";
@@ -12,6 +13,15 @@ const WINDOW_MS = 15 * 60 * 1000;
 type Outcome =
 	| { ok: true; days: number; expiresAt: number }
 	| { ok: false; message: string };
+
+const REFUSALS: Record<RedeemRefusal, () => string> = {
+	invalid: m.voucher_invalid,
+	expired: m.voucher_expired,
+	full: m.voucher_used_up,
+	used: m.voucher_already_used,
+	unlimited: m.voucher_unlimited,
+	discount: m.voucher_discount,
+};
 
 /** Adds a voucher's days to the signed-in account's access period. */
 export const redeemVoucher = command(
@@ -41,14 +51,6 @@ export const redeemVoucher = command(
 		if (outcome.ok) {
 			return outcome;
 		}
-		return {
-			ok: false,
-			message:
-				outcome.reason === "unlimited"
-					? m.voucher_unlimited()
-					: outcome.reason === "discount"
-						? m.voucher_discount()
-						: m.voucher_invalid(),
-		};
+		return { ok: false, message: REFUSALS[outcome.reason]() };
 	},
 );

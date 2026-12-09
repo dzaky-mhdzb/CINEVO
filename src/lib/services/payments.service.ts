@@ -1,4 +1,5 @@
 import type { BackendPayments, PaymentOrder } from "#lib/backend/payments.js";
+import type { DiscountRefusal } from "#lib/backend/vouchers.js";
 import { pooledMap } from "#lib/core/pool.js";
 import {
 	type BinderPayConfig,
@@ -50,15 +51,31 @@ export interface GatewayView {
 }
 
 /**
- * `voucher`: the code takes nothing off (unknown, used, or someone else's);
- * `voucher_days`: it is a days code, redeemed on its own.
+ * `voucher`: the code takes nothing off (unknown, or its last use taken
+ * mid-checkout); `voucher_days`: it is a days code, redeemed on its own;
+ * `voucher_expired` / `voucher_full` / `voucher_used`: past its end, every
+ * use taken, or this buyer's own use already spent.
  */
+export type VoucherRefusal =
+	| "voucher"
+	| "voucher_days"
+	| "voucher_expired"
+	| "voucher_full"
+	| "voucher_used";
+
 export type CheckoutRefusal =
 	| "disabled"
 	| "package"
 	| "gateway"
-	| "voucher"
-	| "voucher_days";
+	| VoucherRefusal;
+
+const VOUCHER_REFUSALS: Record<DiscountRefusal, VoucherRefusal> = {
+	invalid: "voucher",
+	days: "voucher_days",
+	expired: "voucher_expired",
+	full: "voucher_full",
+	used: "voucher_used",
+};
 
 /** What a package costs this buyer, before they go to pay. */
 export type Quote =
@@ -71,7 +88,7 @@ export type Quote =
 			/** The code in its canonical form, and its percent; null for none. */
 			voucher: { code: string; percent: number } | null;
 	  }
-	| { ok: false; reason: "package" | "voucher" | "voucher_days" };
+	| { ok: false; reason: "package" | VoucherRefusal };
 
 export type CheckoutOutcome =
 	| { ok: true; orderId: string; paymentUrl: string }
@@ -259,10 +276,7 @@ export class PaymentsService implements DisposableService {
 		}
 		const discount = this.orders().discountFor(userId, voucher);
 		if (!discount.ok) {
-			return {
-				ok: false,
-				reason: discount.reason === "days" ? "voucher_days" : "voucher",
-			};
+			return { ok: false, reason: VOUCHER_REFUSALS[discount.reason] };
 		}
 		return {
 			ok: true,

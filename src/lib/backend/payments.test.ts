@@ -135,7 +135,6 @@ describe("BackendPayments", () => {
 				1,
 				{ percent: 20 },
 				"admin",
-				null,
 			) as [string];
 			expect(
 				setup.backend.payments.discountFor(id, code.toLowerCase()),
@@ -146,7 +145,7 @@ describe("BackendPayments", () => {
 			// Someone else can't take it while the checkout is open.
 			expect(setup.backend.payments.discountFor(other, code)).toEqual({
 				ok: false,
-				reason: "invalid",
+				reason: "full",
 			});
 			expect(
 				setup.backend.payments.create(order(other, "other@example.com", code)),
@@ -156,7 +155,7 @@ describe("BackendPayments", () => {
 			// Paid: used up, by the buyer too.
 			expect(setup.backend.payments.discountFor(id, code)).toEqual({
 				ok: false,
-				reason: "invalid",
+				reason: "used",
 			});
 			expect(holder(code)).toBe("buyer@example.com");
 		});
@@ -167,7 +166,6 @@ describe("BackendPayments", () => {
 				1,
 				{ percent: 50 },
 				"admin",
-				null,
 			) as [string];
 			// The buyer went back and opened a second checkout with it.
 			const first = place(order(id, "buyer@example.com", code));
@@ -182,16 +180,57 @@ describe("BackendPayments", () => {
 			});
 		});
 
+		it("serves several buyers up to its limit, and gives a slot back unpaid", async () => {
+			const first = await account("first@example.com");
+			const second = await account("second@example.com");
+			const third = await account("third@example.com");
+			const [code] = setup.backend.vouchers.generate(
+				1,
+				{ percent: 10 },
+				"admin",
+				{ maxUses: 2, expiresAt: null },
+			) as [string];
+			const held = place(order(first, "first@example.com", code));
+			place(order(second, "second@example.com", code));
+			expect(setup.backend.payments.discountFor(third, code)).toEqual({
+				ok: false,
+				reason: "full",
+			});
+			expect(
+				setup.backend.payments.create(order(third, "third@example.com", code)),
+			).toBeNull();
+			setup.backend.payments.close(held.orderId, "expired");
+			expect(setup.backend.payments.discountFor(third, code)).toMatchObject({
+				ok: true,
+			});
+		});
+
+		it("refuses an expired discount code, even to the buyer holding it", async () => {
+			const id = await account("buyer@example.com");
+			const [code] = setup.backend.vouchers.generate(
+				1,
+				{ percent: 10 },
+				"admin",
+				{ maxUses: 5, expiresAt: setup.clock.at + 1000 },
+			) as [string];
+			place(order(id, "buyer@example.com", code));
+			setup.clock.at += 1000;
+			expect(setup.backend.payments.discountFor(id, code)).toEqual({
+				ok: false,
+				reason: "expired",
+			});
+			expect(
+				setup.backend.payments.create(order(id, "buyer@example.com", code)),
+			).toBeNull();
+		});
+
 		it("keeps days codes and discount codes apart", async () => {
 			const id = await account("buyer@example.com");
-			const [days] = setup.backend.vouchers.generate(1, 7, "admin", null) as [
-				string,
-			];
+			const [days] = setup.backend.vouchers.generate(1, 7, "admin") as [string];
 			const [discount] = setup.backend.vouchers.generate(
 				1,
 				{ percent: 10 },
 				"admin",
-				null,
 			) as [string];
 			expect(setup.backend.payments.discountFor(id, days)).toEqual({
 				ok: false,

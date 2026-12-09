@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DatabaseService } from "#lib/services/database.service.js";
 import { accessOf, DAY_MS, DEFAULT_TRIAL_DAYS } from "./accounts.ts";
 import { ADMIN_EMAIL, testBackend } from "./test-backend.ts";
-import { normalizeVoucherCode } from "./vouchers.ts";
+import { migrateVouchers, normalizeVoucherCode } from "./vouchers.ts";
 
 let setup: ReturnType<typeof testBackend>;
 
@@ -196,7 +196,7 @@ describe("vouchers", () => {
 	it("extends from the current end, once", async () => {
 		const { id } = await signUp("buyer@example.com");
 		const end = setup.backend.user(id)?.expiresAt as number;
-		const [code] = setup.backend.vouchers.generate(1, 30, "admin", null);
+		const [code] = setup.backend.vouchers.generate(1, 30, "admin");
 		expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
 
 		expect(
@@ -205,7 +205,7 @@ describe("vouchers", () => {
 		expect(setup.backend.user(id)?.expiresAt).toBe(end + 30 * DAY_MS);
 		expect(setup.backend.vouchers.redeem(id, code as string)).toEqual({
 			ok: false,
-			reason: "invalid",
+			reason: "used",
 		});
 		const [used] = setup.backend.vouchers.list();
 		expect(used?.redeemedEmail).toBe("buyer@example.com");
@@ -217,7 +217,9 @@ describe("vouchers", () => {
 		const { id } = await signUp("late@example.com");
 		setup.clock.at += 10 * DAY_MS;
 		expect(setup.backend.accessOf(id)).toBe("expired");
-		const [code] = setup.backend.vouchers.generate(1, 7, "admin", "promo");
+		const [code] = setup.backend.vouchers.generate(1, 7, "admin", {
+			note: "promo",
+		});
 		setup.backend.vouchers.redeem(id, code as string);
 		expect(setup.backend.user(id)?.expiresAt).toBe(setup.clock.at + 7 * DAY_MS);
 		expect(setup.backend.accessOf(id)).toBe("active");
@@ -226,7 +228,7 @@ describe("vouchers", () => {
 	it("leaves an account with no end, and its code, alone", async () => {
 		const { id } = await signUp("forever@example.com");
 		await setup.backend.updateUser(id, { expiresAt: null });
-		const [code] = setup.backend.vouchers.generate(1, 30, "admin", null);
+		const [code] = setup.backend.vouchers.generate(1, 30, "admin");
 		expect(setup.backend.vouchers.redeem(id, code as string)).toEqual({
 			ok: false,
 			reason: "unlimited",
@@ -235,15 +237,84 @@ describe("vouchers", () => {
 		expect(setup.backend.vouchers.delete(code as string)).toBe(true);
 	});
 
+	it("serves up to its limit of people, once each", async () => {
+		const first = (await signUp("first@example.com")).id;
+		const second = (await signUp("second@example.com")).id;
+		const third = (await signUp("third@example.com")).id;
+		const [code] = setup.backend.vouchers.generate(1, 5, "admin", {
+			maxUses: 2,
+			expiresAt: null,
+		}) as [string];
+		expect(setup.backend.vouchers.redeem(first, code)).toMatchObject({
+			ok: true,
+		});
+		expect(setup.backend.vouchers.redeem(first, code)).toEqual({
+			ok: false,
+			reason: "used",
+		});
+		expect(setup.backend.vouchers.redeem(second, code)).toMatchObject({
+			ok: true,
+		});
+		expect(setup.backend.vouchers.redeem(third, code)).toEqual({
+			ok: false,
+			reason: "full",
+		});
+		const [listed] = setup.backend.vouchers.list();
+		expect(listed).toMatchObject({
+			maxUses: 2,
+			expiresAt: null,
+			redeemedEmail: "second@example.com",
+		});
+		expect(listed?.uses.map((use) => use.email)).toEqual([
+			"first@example.com",
+			"second@example.com",
+		]);
+		expect(setup.backend.vouchers.delete(code)).toBe(false);
+	});
+
+	it("stops working at its end", async () => {
+		const { id } = await signUp("late-code@example.com");
+		const [code] = setup.backend.vouchers.generate(1, 5, "admin", {
+			maxUses: 10,
+			expiresAt: setup.clock.at + DAY_MS,
+		}) as [string];
+		setup.clock.at += DAY_MS;
+		expect(setup.backend.vouchers.redeem(id, code)).toEqual({
+			ok: false,
+			reason: "expired",
+		});
+		// Nobody used it: it can still be withdrawn.
+		expect(setup.backend.vouchers.delete(code)).toBe(true);
+	});
+
+	it("moves an older code's single use into the uses table", async () => {
+		const { id } = await signUp("legacy@example.com");
+		const [code] = setup.backend.vouchers.generate(1, 5, "admin") as [string];
+		// How a release before multi-use kept a redeemed code.
+		setup.db
+			.query(
+				"UPDATE backend_vouchers SET redeemed_by = ?, redeemed_email = ?, redeemed_at = ? WHERE code = ?",
+			)
+			.run(id, "legacy@example.com", setup.clock.at, code);
+		migrateVouchers(setup.db);
+		migrateVouchers(setup.db);
+		const [listed] = setup.backend.vouchers.list();
+		expect(listed?.uses).toEqual([
+			{ email: "legacy@example.com", at: setup.clock.at },
+		]);
+		expect(setup.backend.vouchers.redeem(id, code)).toEqual({
+			ok: false,
+			reason: "used",
+		});
+	});
+
 	it("refuses a code nobody made", async () => {
 		const { id } = await signUp("guess@example.com");
 		expect(setup.backend.vouchers.redeem(id, "ABCD-EFGH-JKMN")).toEqual({
 			ok: false,
 			reason: "invalid",
 		});
-		expect(setup.backend.vouchers.generate(3, 1, "admin", null)).toHaveLength(
-			3,
-		);
+		expect(setup.backend.vouchers.generate(3, 1, "admin")).toHaveLength(3);
 	});
 });
 

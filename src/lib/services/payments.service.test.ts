@@ -138,11 +138,8 @@ describe("PaymentsService", () => {
 			1,
 			{ percent: 25 },
 			"admin",
-			null,
 		) as [string];
-		const [days] = setup.backend.vouchers.generate(1, 7, "admin", null) as [
-			string,
-		];
+		const [days] = setup.backend.vouchers.generate(1, 7, "admin") as [string];
 		expect(payments.quote(id, "7d", null)).toEqual({
 			ok: true,
 			price: 14_000,

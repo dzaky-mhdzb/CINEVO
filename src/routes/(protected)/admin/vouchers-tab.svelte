@@ -5,6 +5,11 @@
 	import TrashIcon from "@lucide/svelte/icons/trash-2";
 	import { toast } from "svelte-sonner";
 	import IconChip from "#lib/admin/icon-chip.svelte";
+	import {
+		MAX_VOUCHER_BATCH,
+		MAX_VOUCHER_DAYS,
+		MAX_VOUCHER_USES,
+	} from "#lib/backend/voucher-limits.js";
 	import type { Voucher } from "#lib/backend/vouchers.js";
 	import { Badge } from "#lib/components/ui/badge/index.js";
 	import { Button } from "#lib/components/ui/button/index.js";
@@ -32,6 +37,33 @@
 			timeStyle: "short",
 		}),
 	);
+	const day = $derived(
+		new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium" }),
+	);
+
+	/** `YYYY-MM-DD` in the admin's own time zone, what a date input speaks. */
+	function localDay(date: Date): string {
+		const pad = (value: number) => String(value).padStart(2, "0");
+		return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+	}
+
+	// Set once in the browser: the server's "today" may be another day.
+	let today = $state<string | undefined>(undefined);
+	$effect(() => {
+		today = localDay(new Date());
+	});
+
+	/** How many names a multi-use code lists before "+N more". */
+	const SHOWN_USERS = 3;
+
+	function status(voucher: Voucher, now: number) {
+		const used = voucher.uses.length;
+		return {
+			used,
+			expired: voucher.expiresAt !== null && voucher.expiresAt <= now,
+			full: used >= voucher.maxUses,
+		};
+	}
 
 	function displayName(email: string): string {
 		const suffix = `@${LOCAL_EMAIL_DOMAIN}`;
@@ -51,6 +83,9 @@
 	let days = $state(30);
 	let percent = $state(20);
 	let note = $state("");
+	let maxUses = $state(1);
+	/** A date input's `YYYY-MM-DD`; empty: the codes never expire. */
+	let expires = $state("");
 	let generating = $state(false);
 	/** The batch just made, kept on screen to copy until the next one. */
 	let fresh = $state<string[]>([]);
@@ -66,6 +101,10 @@
 						? { kind, days: Number(days) }
 						: { kind, percent: Number(percent) },
 				note,
+				maxUses: Number(maxUses),
+				// The end of the picked day, in the admin's own time zone.
+				expiresAt:
+					expires === "" ? null : new Date(`${expires}T23:59:59.999`).getTime(),
 			});
 			note = "";
 			await refreshAll();
@@ -110,8 +149,8 @@
 			filter === "all"
 				? true
 				: filter === "used"
-					? voucher.redeemedAt !== null
-					: voucher.redeemedAt === null,
+					? voucher.uses.length > 0
+					: voucher.uses.length === 0,
 		),
 	);
 </script>
@@ -123,8 +162,8 @@
       <Card.Description>{m.admin_vouchers_description()}</Card.Description>
     </Card.Header>
     <Card.Content class="flex flex-col gap-6">
-      <form onsubmit={generate} class="grid grid-cols-2 gap-4 sm:grid-cols-[7rem_8rem_1fr_auto] sm:items-end">
-        <div class="col-span-2 flex w-fit gap-1 rounded-lg bg-muted p-1 sm:col-span-4" role="radiogroup" aria-label={m.admin_vouchers_kind()}>
+      <form onsubmit={generate} class="grid grid-cols-2 gap-4 lg:grid-cols-[6rem_7rem_8rem_10rem_1fr_auto] lg:items-end">
+        <div class="col-span-2 flex w-fit gap-1 rounded-lg bg-muted p-1 lg:col-span-6" role="radiogroup" aria-label={m.admin_vouchers_kind()}>
           {#each [["days", m.admin_vouchers_kind_days], ["discount", m.admin_vouchers_kind_discount]] as const as [value, label] (value)}
             <button
               type="button"
@@ -141,12 +180,12 @@
         </div>
         <Field.Field>
           <Field.FieldLabel for="voucher-count">{m.admin_vouchers_count()}</Field.FieldLabel>
-          <Input id="voucher-count" type="number" min={1} max={100} step={1} bind:value={count} required />
+          <Input id="voucher-count" type="number" min={1} max={MAX_VOUCHER_BATCH} step={1} bind:value={count} required />
         </Field.Field>
         {#if kind === "days"}
           <Field.Field>
             <Field.FieldLabel for="voucher-days">{m.admin_vouchers_days()}</Field.FieldLabel>
-            <Input id="voucher-days" type="number" min={1} max={3650} step={1} bind:value={days} required />
+            <Input id="voucher-days" type="number" min={1} max={MAX_VOUCHER_DAYS} step={1} bind:value={days} required />
           </Field.Field>
         {:else}
           <Field.Field>
@@ -154,7 +193,15 @@
             <Input id="voucher-percent" type="number" min={1} max={MAX_DISCOUNT_PERCENT} step={1} bind:value={percent} required />
           </Field.Field>
         {/if}
-        <Field.Field class="col-span-2 sm:col-span-1">
+        <Field.Field>
+          <Field.FieldLabel for="voucher-max-uses">{m.admin_vouchers_max_uses()}</Field.FieldLabel>
+          <Input id="voucher-max-uses" type="number" min={1} max={MAX_VOUCHER_USES} step={1} bind:value={maxUses} required />
+        </Field.Field>
+        <Field.Field>
+          <Field.FieldLabel for="voucher-expires">{m.admin_vouchers_expires()}</Field.FieldLabel>
+          <Input id="voucher-expires" type="date" min={today} bind:value={expires} />
+        </Field.Field>
+        <Field.Field class="col-span-2 lg:col-span-1">
           <Field.FieldLabel for="voucher-note">{m.admin_vouchers_note()}</Field.FieldLabel>
           <Input
             id="voucher-note"
@@ -164,7 +211,7 @@
             autocomplete="off"
           />
         </Field.Field>
-        <Button type="submit" disabled={generating} class="col-span-2 sm:col-span-1">
+        <Button type="submit" disabled={generating} class="col-span-2 lg:col-span-1">
           <TicketIcon class="size-4" aria-hidden="true" />
           {m.admin_vouchers_generate()}
         </Button>
@@ -216,11 +263,13 @@
         <p class="text-sm text-muted-foreground">{m.admin_vouchers_empty()}</p>
       {:else}
         <div class="-mx-6 overflow-x-auto px-6">
-          <table class="w-full min-w-160 text-sm">
+          <table class="w-full min-w-200 text-sm">
             <thead>
               <tr class="border-b border-foreground/10 text-left text-xs text-muted-foreground">
                 <th class="py-2 pr-4 font-medium">{m.admin_vouchers_col_code()}</th>
                 <th class="py-2 pr-4 font-medium">{m.admin_vouchers_col_days()}</th>
+                <th class="py-2 pr-4 font-medium">{m.admin_vouchers_col_uses()}</th>
+                <th class="py-2 pr-4 font-medium">{m.admin_vouchers_col_expires()}</th>
                 <th class="py-2 pr-4 font-medium">{m.admin_vouchers_col_status()}</th>
                 <th class="py-2 pr-4 font-medium">{m.admin_vouchers_col_created()}</th>
                 <th class="py-2"><span class="sr-only">{m.common_delete()}</span></th>
@@ -228,12 +277,13 @@
             </thead>
             <tbody class="divide-y divide-foreground/10">
               {#each shown as voucher (voucher.code)}
-                {@const used = voucher.redeemedAt !== null}
+                {@const state = status(voucher, Date.now())}
+                {@const usable = !(state.expired || state.full)}
                 <tr>
                   <td class="py-3 pr-4">
                     <span class="flex items-center gap-1">
-                      <span class="font-mono tracking-wider {used ? 'text-muted-foreground line-through' : ''}">{voucher.code}</span>
-                      {#if !used}
+                      <span class="font-mono tracking-wider {usable ? '' : 'text-muted-foreground line-through'}">{voucher.code}</span>
+                      {#if usable}
                         <Button
                           variant="ghost"
                           size="icon"
@@ -259,8 +309,12 @@
                       ? m.admin_vouchers_day_count({ count: voucher.days })
                       : m.admin_vouchers_percent_off({ percent: voucher.percent })}
                   </td>
+                  <td class="py-3 pr-4 tabular-nums">{state.used} / {voucher.maxUses}</td>
+                  <td class="py-3 pr-4 {state.expired ? 'text-destructive' : 'text-muted-foreground'}">
+                    {voucher.expiresAt === null ? m.admin_vouchers_never() : day.format(voucher.expiresAt)}
+                  </td>
                   <td class="py-3 pr-4">
-                    {#if used}
+                    {#if voucher.maxUses === 1 && state.used === 1}
                       <span class="flex flex-col">
                         <Badge variant="secondary">
                           {m.admin_vouchers_used_by({ name: voucher.redeemedEmail ? displayName(voucher.redeemedEmail) : "?" })}
@@ -270,12 +324,33 @@
                         </span>
                       </span>
                     {:else}
-                      <Badge variant="outline">{m.admin_vouchers_unused()}</Badge>
+                      <span class="flex flex-col items-start">
+                        {#if state.expired}
+                          <Badge variant="destructive">{m.admin_vouchers_expired()}</Badge>
+                        {:else if state.full}
+                          <Badge variant="secondary">{m.admin_vouchers_used_up()}</Badge>
+                        {:else if state.used === 0}
+                          <Badge variant="outline">{m.admin_vouchers_unused()}</Badge>
+                        {:else}
+                          <Badge variant="secondary">
+                            {m.admin_vouchers_uses_count({ count: state.used, max: voucher.maxUses })}
+                          </Badge>
+                        {/if}
+                        {#if state.used > 0}
+                          {@const names = voucher.uses.map((use) => (use.email ? displayName(use.email) : "?"))}
+                          <span class="pt-1 text-xs text-muted-foreground" title={names.join(", ")}>
+                            {names.slice(0, SHOWN_USERS).join(", ")}
+                            {#if names.length > SHOWN_USERS}
+                              {m.admin_vouchers_more({ count: names.length - SHOWN_USERS })}
+                            {/if}
+                          </span>
+                        {/if}
+                      </span>
                     {/if}
                   </td>
                   <td class="py-3 pr-4 text-muted-foreground">{dateTime.format(voucher.createdAt)}</td>
                   <td class="py-3 text-right">
-                    {#if !used}
+                    {#if state.used === 0}
                       <Button
                         variant="ghost"
                         size="icon"

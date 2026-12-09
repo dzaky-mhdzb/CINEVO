@@ -120,7 +120,7 @@ export class BackendPayments {
 
 	/** The discount `input` gives `userId` on a checkout. Reads only. */
 	discountFor(userId: string, input: string): DiscountLookup {
-		return lookupDiscount(this.#db(), userId, input);
+		return lookupDiscount(this.#db(), userId, input, this.now());
 	}
 
 	/**
@@ -267,8 +267,11 @@ export class BackendPayments {
 		const db = this.#db();
 		return db.transaction((): boolean => {
 			const order = db
-				.query<{ voucher_code: string | null }, [string]>(
-					"SELECT voucher_code FROM backend_payments WHERE order_id = ? AND status = 'pending'",
+				.query<
+					{ voucher_code: string | null; user_id: string | null },
+					[string]
+				>(
+					"SELECT voucher_code, user_id FROM backend_payments WHERE order_id = ? AND status = 'pending'",
 				)
 				.get(orderId);
 			if (!order) {
@@ -278,8 +281,8 @@ export class BackendPayments {
 				status,
 				orderId,
 			);
-			if (order.voucher_code !== null) {
-				releaseDiscount(db, order.voucher_code);
+			if (order.voucher_code !== null && order.user_id !== null) {
+				releaseDiscount(db, order.voucher_code, order.user_id);
 			}
 			return true;
 		})();

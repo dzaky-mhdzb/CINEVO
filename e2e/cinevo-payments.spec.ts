@@ -276,9 +276,7 @@ test("a package opens the order to confirm, where a discount code comes off the 
 
 	await order.getByLabel("Discount code (optional)").fill("ABCD-EFGH-JKMN");
 	await order.getByRole("button", { name: "Apply" }).click();
-	await expect(
-		order.getByText("That code isn't valid, or it has already been used."),
-	).toBeVisible();
+	await expect(order.getByText("That code isn't valid.")).toBeVisible();
 
 	await order.getByLabel("Discount code (optional)").fill(code.toLowerCase());
 	await order.getByRole("button", { name: "Apply" }).click();
@@ -336,7 +334,9 @@ test("with payment off the service is free, and on again it is paid as before", 
 			user.getByRole("heading", { name: "Activate your account" }),
 		).toBeHidden({ timeout: 15_000 });
 		await user.goto("/account");
-		await expect(user.getByText("Free for now")).toBeVisible();
+		// No access period to show, nothing to redeem.
+		await expect(user.getByText("Access period")).toBeHidden();
+		await expect(user.getByText("Voucher code")).toBeHidden();
 		await expect(user.getByText("Buy watch time")).toBeHidden();
 	} finally {
 		await toggle.click();

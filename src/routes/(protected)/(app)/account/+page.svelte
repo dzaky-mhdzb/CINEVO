@@ -89,11 +89,11 @@
       {/if}
     </div>
   </div>
-  {#if data.access}
+  {#if data.access && !data.access.free}
+    <!-- Free for now: no period runs, nothing to buy or redeem. -->
     <AccessCard
       expiresAt={data.access.expiresAt}
       neverActive={data.access.neverActive}
-      free={data.access.free}
       packages={data.packages}
     />
   {/if}

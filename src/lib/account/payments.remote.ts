@@ -4,7 +4,10 @@ import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
 import { APP_NAME } from "#lib/core/brand.js";
 import { m } from "#lib/i18n/index.js";
 import { RATE_LIMITER } from "#lib/services/index.js";
-import { PAYMENTS } from "#lib/services/payments.service.js";
+import {
+	PAYMENTS,
+	type VoucherRefusal,
+} from "#lib/services/payments.service.js";
 import { NUVIO_PUBLIC_URL } from "$app/env/private";
 import { resolve } from "$app/paths";
 import { command, getRequestEvent, query } from "$app/server";
@@ -37,10 +40,20 @@ const order = v.object({
 	),
 });
 
-function voucherProblem(reason: "voucher" | "voucher_days"): string {
-	return reason === "voucher_days"
-		? m.payments_voucher_days()
-		: m.voucher_invalid();
+const VOUCHER_PROBLEMS: Record<VoucherRefusal, () => string> = {
+	voucher: m.voucher_invalid,
+	voucher_days: m.payments_voucher_days,
+	voucher_expired: m.voucher_expired,
+	voucher_full: m.voucher_used_up,
+	voucher_used: m.voucher_already_used,
+};
+
+function isVoucherRefusal(reason: string): reason is VoucherRefusal {
+	return Object.hasOwn(VOUCHER_PROBLEMS, reason);
+}
+
+function voucherProblem(reason: VoucherRefusal): string {
+	return VOUCHER_PROBLEMS[reason]();
 }
 
 type Priced =
@@ -114,7 +127,7 @@ export const buyPackage = command(
 		if (outcome.ok) {
 			return { ok: true, url: outcome.paymentUrl };
 		}
-		if (outcome.reason === "voucher" || outcome.reason === "voucher_days") {
+		if (isVoucherRefusal(outcome.reason)) {
 			return { ok: false, message: voucherProblem(outcome.reason) };
 		}
 		return {

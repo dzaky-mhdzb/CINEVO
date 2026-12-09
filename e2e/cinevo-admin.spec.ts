@@ -131,12 +131,10 @@ test("a new account waits for a voucher, days add up, and a viewer can't reach t
 	});
 	await expect(user.getByText("2 days left")).toBeVisible();
 
-	// A code works once.
+	// A code works once per person.
 	await user.getByLabel("Voucher code").fill(code);
 	await user.getByRole("button", { name: "Redeem" }).click();
-	await expect(
-		user.getByText("That code isn't valid, or it has already been used."),
-	).toBeVisible();
+	await expect(user.getByText("You've already used that code.")).toBeVisible();
 
 	await admin.reload();
 	await expect(
