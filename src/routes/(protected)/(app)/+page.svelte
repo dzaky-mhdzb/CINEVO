@@ -14,6 +14,7 @@
 	import type { HomeRow } from "#lib/addons/catalog-queries.js";
 	import type { MetaPreview } from "#lib/addons/index.js";
 	import QueryError from "#lib/components/feedback/query-error.svelte";
+	import ScrollRail from "#lib/components/layout/scroll-rail.svelte";
 	import ContinueWatchingCard from "#lib/components/media/continue-watching-card.svelte";
 	import MediaHero, {
 		heroIcon,
@@ -778,13 +779,11 @@
     {#if resume.length > 0}
       <section class="flex flex-col gap-3">
         <h2 class="text-xl font-semibold tracking-tight">{m.home_continue_watching()}</h2>
-        <div
-          class="no-scrollbar -mx-2 max-sm:-mx-6 flex gap-4 overflow-x-auto scroll-smooth px-2 max-sm:px-6 pt-1 pb-2"
-        >
+        <ScrollRail label={m.home_continue_watching()} trackClass="gap-4 pt-1 pb-2">
           {#each resume as item (`${item.type}:${item.videoId}`)}
             <ContinueWatchingCard {item} onClear={dismiss} />
           {/each}
-        </div>
+        </ScrollRail>
       </section>
     {/if}
 
