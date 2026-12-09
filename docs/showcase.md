@@ -61,7 +61,6 @@ History and stats come from what you actually watched.
 
 ![Settings](images/settings.webp)
 
-![Addons](images/addons.webp)
 
 Addons are per profile. Install one by URL or pick from the catalog.
 
