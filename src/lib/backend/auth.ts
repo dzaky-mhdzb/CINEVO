@@ -176,14 +176,20 @@ export class BackendAuth {
 	/** Anonymous without a token, or with the publishable key as one (what supabase-js sends). */
 	caller(request: Request, publishableKey: string): Caller {
 		const token = bearerOf(request);
-		if (token === null || safeEqual(token, publishableKey)) {
-			return { kind: "anonymous" };
-		}
-		const verified = verifyAccessToken(
-			this.#signingKey,
-			token,
-			Math.floor(this.now() / 1000),
-		);
+		return token === null || safeEqual(token, publishableKey)
+			? { kind: "anonymous" }
+			: this.#bearer(token);
+	}
+
+	/** Refused from now on: a bad signature or an ended session, not a merely expired token. */
+	revoked(token: string): boolean {
+		const caller = this.#bearer(token);
+		return caller.kind === "invalid" && caller.reason !== "expired";
+	}
+
+	#bearer(token: string): Caller {
+		const now = Math.floor(this.now() / 1000);
+		const verified = verifyAccessToken(this.#signingKey, token, now);
 		if (!verified.ok) {
 			return { kind: "invalid", reason: verified.reason };
 		}

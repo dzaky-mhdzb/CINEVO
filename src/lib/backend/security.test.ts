@@ -157,6 +157,24 @@ describe("access tokens", () => {
 		await user.signOut();
 		expect((await profilesWith(token)).status).toBe(401);
 	});
+
+	it("tells the app which tokens are revoked, but not a merely expired one", async () => {
+		const token = user.session?.access_token as string;
+		expect(setup.backend.tokenRevoked(token)).toBe(false);
+		setup.clock.at += 3601 * 1000;
+		expect(setup.backend.tokenRevoked(token)).toBe(false);
+		setup.clock.at -= 3601 * 1000;
+		expect(setup.backend.tokenRevoked("not-a-jwt")).toBe(true);
+		const forged = signAccessToken(
+			deriveSigningKey("another secret"),
+			claims,
+			Math.floor(setup.clock.at / 1000),
+		);
+		expect(setup.backend.tokenRevoked(forged)).toBe(true);
+		// An admin's password reset ends every session of the account.
+		await setup.backend.updateUser(claims.sub, { password: "a new password" });
+		expect(setup.backend.tokenRevoked(token)).toBe(true);
+	});
 });
 
 describe("isolation", () => {

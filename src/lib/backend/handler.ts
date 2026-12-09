@@ -192,6 +192,11 @@ export class BuiltInBackend implements LocalBackend {
 		}
 	}
 
+	/** Whether an access token this backend issued will be refused from now on (see `BackendAuth.revoked`). */
+	tokenRevoked(accessToken: string): boolean {
+		return this.#auth.revoked(accessToken);
+	}
+
 	/** Whether the request's session signed in through this backend. */
 	ownsSession(locals: Pick<App.Locals, "session" | "nuvio">): boolean {
 		return (

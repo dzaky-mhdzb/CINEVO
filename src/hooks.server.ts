@@ -327,6 +327,42 @@ function blockedOnBuiltIn(services: Container, stored: StoredSession): boolean {
 	return access === null || access === "suspended";
 }
 
+/**
+ * The built-in backend ended this session on its side (a password change, a
+ * sign-out from another device): its token is refused from now on, so every
+ * load would fail with a 500 until the access token runs out. Ends it here
+ * too, on its next request. Only this session: the account's others are
+ * checked on their own.
+ */
+function revokedOnBuiltIn(services: Container, stored: StoredSession): boolean {
+	const builtIn = services.get(BUILT_IN_BACKEND);
+	const revoked =
+		stored.backend !== null &&
+		builtIn.owns(stored.backend) &&
+		builtIn.tokenRevoked(stored.access_token);
+	if (!revoked) {
+		return false;
+	}
+	services.get(LOGGER).info("Signed out a session the built-in backend ended", {
+		email: stored.user.email,
+	});
+	services.get(SESSION).clear();
+	return true;
+}
+
+/** Whether the stored session ended since it was signed in, and was signed out here for it. */
+function endedSince(
+	services: Container,
+	db: Database | null,
+	policy: BackendPolicy,
+	stored: StoredSession,
+): boolean {
+	return (
+		evictIfNotAllowed(services, db, policy, stored) ||
+		revokedOnBuiltIn(services, stored)
+	);
+}
+
 let builtInDefaultChecked = false;
 
 /**
@@ -451,7 +487,7 @@ export const appHandle: Handle = async ({ event, resolve }) => {
 
 	const db = services.get(DATABASE).tryConnect();
 	const policy = policyOrDefault(db);
-	if (stored && evictIfNotAllowed(services, db, policy, stored)) {
+	if (stored && endedSince(services, db, policy, stored)) {
 		stored = null;
 	}
 	if (stored) {
