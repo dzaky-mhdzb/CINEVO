@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prepareTransmux } from "./transmux-session.ts";
 
+vi.mock("$app/paths", () => ({ resolve: (path: string) => `/${path}` }));
+
 const source = vi.hoisted(() => ({
 	tracks: [] as {
 		id: number;

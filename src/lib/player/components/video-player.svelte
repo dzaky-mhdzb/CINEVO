@@ -10,11 +10,11 @@
 		readChapters,
 		segmentChapters,
 	} from "#lib/player/chapters.js";
+	import { directSource } from "#lib/player/direct-source.js";
 	import { fileTextTracks } from "#lib/player/file-subtitles.js";
 	import { handlePlayerKey } from "#lib/player/keymap.js";
 	import type { MkvTextTrack } from "#lib/player/mkv-text.js";
 	import { stepRate } from "#lib/player/rates.js";
-	import { readableHere } from "#lib/player/read-probe.js";
 	import { createPlayerBroadcastSync } from "#lib/player/state/broadcast.svelte.js";
 	import { createPlayerController } from "#lib/player/state/controller.svelte.js";
 	import { createPlaybackDiagnostics } from "#lib/player/state/diagnostics.svelte.js";
@@ -273,11 +273,15 @@
 			return;
 		}
 		const controller = new AbortController();
-		// Only from a host that lets this page read it : asked once, shared
-		// with the other readers (see `readableHere`).
-		void readableHere(current, location.href)
-			.then((readable) =>
-				readable ? readChapters(rangeReader(current, controller.signal)) : [],
+		// Only from a host that lets this page read it (the file's, or the CDN
+		// a resolver link lands on), never the pass-through : asked once,
+		// shared with the other readers (see `directSource`).
+		void directSource
+			.source(current, location.href)
+			.then((source) =>
+				source.proxied
+					? []
+					: readChapters(rangeReader(source.url, controller.signal)),
 			)
 			.then((found) => {
 				if (!controller.signal.aborted) {

@@ -267,12 +267,25 @@ export async function safeFetch(
 	rawUrl: string,
 	fetchImpl: typeof fetch,
 	init: RequestInit = {},
+	options: SafeFetchOptions = {},
+): Promise<Response> {
+	return (await safeFetchFollowed(rawUrl, fetchImpl, init, options)).response;
+}
+
+/**
+ * {@link safeFetch}, also naming the URL the redirect chain ended on: where a
+ * resolver link (Torrentio's `/resolve/…`) actually points.
+ */
+export async function safeFetchFollowed(
+	rawUrl: string,
+	fetchImpl: typeof fetch,
+	init: RequestInit = {},
 	{
 		allowHttp = false,
 		allowPrivate = false,
 		maxRedirects = 4,
 	}: SafeFetchOptions = {},
-): Promise<Response> {
+): Promise<{ url: string; response: Response }> {
 	let target = rawUrl;
 	let request = init;
 	for (let hop = 0; hop <= maxRedirects; hop += 1) {
@@ -284,7 +297,7 @@ export async function safeFetch(
 		});
 		const location = response.headers.get("location");
 		if (response.status < 300 || response.status >= 400 || !location) {
-			return response;
+			return { url: target, response };
 		}
 		const next = new URL(location, target);
 		// Credentials stay with the host they were meant for, as a browser does.

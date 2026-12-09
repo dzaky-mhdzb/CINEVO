@@ -16,14 +16,13 @@ import {
 	StreamTarget,
 	UrlSource,
 } from "mediabunny";
-import { proxiedUrl } from "#lib/downloads/files.js";
 import { m } from "#lib/i18n/index.js";
 import { preferredTrackIndex } from "#lib/player/audio-language.js";
+import { directSource, sourceFetch } from "#lib/player/direct-source.js";
 import { downmixToStereo, StereoLimiter } from "#lib/player/downmix.js";
 import type { AudioTrackOption } from "#lib/player/media.js";
 import { MkvTextTracks } from "#lib/player/mkv-text-tracks.js";
 import * as mse from "#lib/player/mse.js";
-import { readableHere } from "#lib/player/read-probe.js";
 import {
 	aacChannelConfiguration,
 	audioTrackLabel,
@@ -160,8 +159,10 @@ export async function prepareTransmux(
 	if (!kind) {
 		return null;
 	}
+	// A `<video>` plays a file from another host whatever its CORS headers, but
+	// reading the bytes needs them: see `directSource` for where they come from.
 	const readable = await Promise.race([
-		readableSource(src),
+		directSource.source(src, location.href),
 		sleep(PREPARE_TIMEOUT_MS).then(() => null),
 	]);
 	if (!readable) {
@@ -172,9 +173,13 @@ export async function prepareTransmux(
 	const subtitles = new MkvTextTracks();
 	const input = new Input({
 		source: new UrlSource(readable.url, {
-			// The pass-through is signed-in only; the stream host gets no cookies.
 			requestInit: { credentials: readable.proxied ? "same-origin" : "omit" },
-			fetchFn: subtitles.fetch as typeof fetch,
+			fetchFn: sourceFetch({
+				src,
+				first: readable,
+				fetchFn: subtitles.fetch,
+				retry,
+			}),
 			getRetryDelay: (attempts) =>
 				retry.live ? Math.min(0.5 * 2 ** attempts, 8) : null,
 		}),
@@ -190,25 +195,6 @@ export async function prepareTransmux(
 	}
 	retry.live = true;
 	return new TransmuxSession(input, opened, subtitles);
-}
-
-/**
- * Where to read the file's bytes from. A `<video>` plays a file from another
- * host whether or not that host allows this page in (CORS), but reading the
- * bytes does need it, and most debrid hosts send no CORS headers. Those go
- * through the server's same-origin pass-through, which then carries the film:
- * only for a file this pipeline must take over (several audio tracks the
- * browser can't switch, or audio it can't decode), since `open` gives up on
- * any other before playback starts.
- */
-async function readableSource(
-	src: string,
-): Promise<{ url: string; proxied: boolean }> {
-	// Not readable here (CORS, or unreachable, which the pass-through reports
-	// too): through the pass-through.
-	return (await readableHere(src, location.href))
-		? { url: src, proxied: false }
-		: { url: proxiedUrl(src), proxied: true };
 }
 
 async function opensNatively(input: Input): Promise<boolean> {
