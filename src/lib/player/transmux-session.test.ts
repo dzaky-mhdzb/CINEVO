@@ -24,6 +24,8 @@ const source = vi.hoisted(() => ({
 	format: "mp4" as "mp4" | "matroska",
 	// Each UrlSource the pipeline reads through: its URL and request options.
 	read: [] as { url: string; init: RequestInit | undefined }[],
+	/** How long the file's header takes to arrive, in ms. */
+	headerDelay: 0,
 }));
 /** A 2160p release's AAC 7.1 config: AAC LC, 48 kHz, layout in a PCE. */
 const PCE_7_1 = new Uint8Array([
@@ -45,9 +47,12 @@ vi.mock("#lib/i18n/index.js", () => ({
 }));
 vi.mock("mediabunny", () => ({
 	Input: class {
-		getPrimaryVideoTrack = async () => ({
-			getCodecParameterString: async () => "avc1.42001e",
-		});
+		getPrimaryVideoTrack = async () => {
+			if (source.headerDelay > 0) {
+				await new Promise((resolve) => setTimeout(resolve, source.headerDelay));
+			}
+			return { getCodecParameterString: async () => "avc1.42001e" };
+		};
 		getAudioTracks = async () => source.tracks;
 		getPrimaryAudioTrack = async () => source.tracks[0];
 		computeDuration = async () => 60;
@@ -78,6 +83,7 @@ describe("direct-file audio selection", () => {
 		source.dispose.mockClear();
 		source.format = "mp4";
 		source.read = [];
+		source.headerDelay = 0;
 		vi.stubGlobal("location", {
 			href: "https://cinevo.test/player",
 			origin: "https://cinevo.test",
@@ -161,6 +167,31 @@ describe("direct-file audio selection", () => {
 		);
 		expect(session).toBeNull();
 		expect(source.read).toEqual([]);
+	});
+
+	it("waits for a debrid CDN that is slow to send a cold file", async () => {
+		source.headerDelay = 20_000;
+		const prepared = prepareTransmux(
+			"https://example.test/multi.mp4",
+			"probe",
+			{ languages: [], track: null },
+		);
+		await vi.advanceTimersByTimeAsync(20_000);
+		const session = await prepared;
+		expect(session?.audioTracks).toHaveLength(2);
+		session?.dispose();
+	});
+
+	it("gives up on a host that never sends the file", async () => {
+		source.headerDelay = 120_000;
+		const prepared = prepareTransmux(
+			"https://example.test/multi.mp4",
+			"probe",
+			{ languages: [], track: null },
+		);
+		await vi.advanceTimersByTimeAsync(45_000);
+		expect(await prepared).toBeNull();
+		expect(source.dispose).toHaveBeenCalledOnce();
 	});
 
 	it("keeps a playable single-track file on native playback", async () => {

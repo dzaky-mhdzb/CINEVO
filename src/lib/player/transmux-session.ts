@@ -38,8 +38,17 @@ registerDtsDecoder();
 
 /** How far past the playhead the pipeline runs before it waits. */
 const AHEAD_SECONDS = 30;
-/** A host that never answers must not hold the banner or the error back forever. */
-const PREPARE_TIMEOUT_MS = 15_000;
+/**
+ * A host that never answers must not hold the banner or the error back
+ * forever. Finding where to read the file (a resolver link minting a CDN
+ * link, then a probe of it) and opening it are timed apart: a debrid CDN can
+ * take 10 s to send a cold file's first bytes, and opening a Matroska file
+ * reads its start and its end, so one 15 s budget for both gave up on a
+ * two-language film and left it on its first audio track. The file plays as
+ * is meanwhile, so the longer wait holds nothing back.
+ */
+const SOURCE_TIMEOUT_MS = 20_000;
+const OPEN_TIMEOUT_MS = 45_000;
 const ENCODED_CODEC_STRING = { aac: "mp4a.40.2", opus: "opus" } as const;
 type EncodedCodec = keyof typeof ENCODED_CODEC_STRING;
 
@@ -163,7 +172,7 @@ export async function prepareTransmux(
 	// reading the bytes needs them: see `directSource` for where they come from.
 	const readable = await Promise.race([
 		directSource.source(src, location.href),
-		sleep(PREPARE_TIMEOUT_MS).then(() => null),
+		sleep(SOURCE_TIMEOUT_MS).then(() => null),
 	]);
 	if (!readable) {
 		return null;
@@ -187,7 +196,7 @@ export async function prepareTransmux(
 	});
 	const opened = await Promise.race([
 		open(input, reason, preference, kind).catch(() => null),
-		sleep(PREPARE_TIMEOUT_MS).then(() => null),
+		sleep(OPEN_TIMEOUT_MS).then(() => null),
 	]);
 	if (!opened) {
 		input.dispose();
