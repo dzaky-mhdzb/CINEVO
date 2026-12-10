@@ -40,6 +40,103 @@ export function bufferedAhead(
 	return 0;
 }
 
+/** The buffered range holding `time`, with the keyframe tolerance. */
+export function rangeAt(
+	ranges: readonly TimeRange[],
+	time: number,
+): TimeRange | null {
+	return (
+		ranges.find(
+			(range) => range.start <= time + START_TOLERANCE && range.end >= time,
+		) ?? null
+	);
+}
+
+/** Within a hair of the film's end: nothing left to fetch past it. */
+const END_TOLERANCE = 0.5;
+
+/**
+ * What a seek to `target` asks of the pipeline, which keeps what it buffered
+ * before (a seek back into it plays at once) and writes the range starting at
+ * `pipelineFrom`:
+ * - `target` is in no range: restart there;
+ * - `target` is in an earlier range the pipeline no longer writes: restart at
+ *   that range's end, so playback runs on past it without refetching it;
+ * - `target` is in the pipeline's own range (or a range reaching the end of
+ *   the film): nothing to do.
+ */
+export function seekRestart(
+	ranges: readonly TimeRange[],
+	target: number,
+	pipelineFrom: number | null,
+	duration: number,
+): number | null {
+	const range = rangeAt(ranges, target);
+	if (!range) {
+		return target;
+	}
+	const writing =
+		pipelineFrom !== null &&
+		range.start <= pipelineFrom + START_TOLERANCE &&
+		range.end >= pipelineFrom;
+	if (writing || range.end >= duration - END_TOLERANCE) {
+		return null;
+	}
+	return range.end;
+}
+
+/**
+ * Where the pipeline's output ran into media kept from before: its range now
+ * reaches past where that media started (`keptFrom`, noted when it started).
+ * The end of that media is where to carry on, instead of rewriting it. `null`
+ * while it hasn't got there.
+ */
+export function mergedInto(
+	range: TimeRange | null,
+	keptFrom: number,
+): number | null {
+	return range && range.end > keptFrom ? range.end : null;
+}
+
+/** Where the first range starting past `time` begins; infinity for none. */
+export function nextRangeStart(
+	ranges: readonly TimeRange[],
+	time: number,
+): number {
+	let next = Number.POSITIVE_INFINITY;
+	for (const range of ranges) {
+		if (range.start > time && range.start < next) {
+			next = range.start;
+		}
+	}
+	return next;
+}
+
+/**
+ * The spans to drop when the buffer is full: what lies more than `behind`
+ * seconds behind the playhead, and media kept past the pipeline's own range
+ * (`pipelineEnd`), which it will rewrite when it gets there anyway.
+ */
+export function evictable(
+	ranges: readonly TimeRange[],
+	currentTime: number,
+	pipelineEnd: number,
+	behind: number,
+): TimeRange[] {
+	const spans: TimeRange[] = [];
+	const cutoff = currentTime - behind;
+	if (ranges.some((range) => range.start < cutoff)) {
+		spans.push({ start: 0, end: cutoff });
+	}
+	if (ranges.some((range) => range.end > pipelineEnd + END_TOLERANCE)) {
+		spans.push({
+			start: pipelineEnd + END_TOLERANCE,
+			end: Number.POSITIVE_INFINITY,
+		});
+	}
+	return spans;
+}
+
 /**
  * The playhead sits in a hole with media buffered further on: what a managed
  * source (WebKit's `ManagedMediaSource`) leaves when it evicts the range just

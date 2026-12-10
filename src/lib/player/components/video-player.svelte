@@ -10,6 +10,11 @@
 		readChapters,
 		segmentChapters,
 	} from "#lib/player/chapters.js";
+	import {
+		onPlayerLog,
+		playerDebugEnabled,
+		playerLog,
+	} from "#lib/player/debug-log.js";
 	import { directSource } from "#lib/player/direct-source.js";
 	import { fileTextTracks } from "#lib/player/file-subtitles.js";
 	import { handlePlayerKey } from "#lib/player/keymap.js";
@@ -214,6 +219,40 @@
 	});
 
 	let shortcutsOpen = $state(false);
+
+	// `?playerdebug=1`: how long each seek takes, shown over the picture
+	// (see `debug-log.ts`). Off by default, and nothing is measured then.
+	let debugLines = $state.raw<readonly string[]>([]);
+	$effect(() => {
+		if (!playerDebugEnabled()) {
+			return;
+		}
+		return onPlayerLog((lines) => {
+			debugLines = lines;
+		});
+	});
+	$effect(() => {
+		const el = video;
+		if (!(el && playerDebugEnabled())) {
+			return;
+		}
+		let began = 0;
+		const onSeekStart = () => {
+			began = performance.now();
+		};
+		const onSeekEnd = () => {
+			playerLog(media.fixActive ? "seeked (fix)" : "seeked (native)", {
+				at: el.currentTime,
+				ms: performance.now() - began,
+			});
+		};
+		el.addEventListener("seeking", onSeekStart);
+		el.addEventListener("seeked", onSeekEnd);
+		return () => {
+			el.removeEventListener("seeking", onSeekStart);
+			el.removeEventListener("seeked", onSeekEnd);
+		};
+	});
 
 	// The in-browser fix for a file this browser can't play as is. The swap
 	// shows the stream loader, which says so when the audio is being converted.
@@ -518,6 +557,16 @@
     !panels.panelOpen &&
     (transport.controlsVisible = false)}
 >
+  {#if debugLines.length > 0 && !minimized}
+    <ol
+      aria-hidden="true"
+      class="pointer-events-none absolute top-16 left-2 z-40 max-w-[90%] rounded-md bg-black/75 p-2 font-mono text-[10px] leading-snug text-lime-300"
+    >
+      {#each debugLines as line, index (index)}
+        <li>{line}</li>
+      {/each}
+    </ol>
+  {/if}
   <!-- svelte-ignore a11y_media_has_caption -->
   <video
     bind:this={video}

@@ -3,7 +3,11 @@ import {
 	aacChannelConfiguration,
 	audioTrackLabel,
 	bufferedAhead,
+	evictable,
 	foldsDown,
+	mergedInto,
+	nextRangeStart,
+	seekRestart,
 	stalledOnGap,
 	transmuxMime,
 } from "./transmux.ts";
@@ -66,6 +70,92 @@ describe("aacChannelConfiguration", () => {
 	it("is null when the config ends early", () => {
 		expect(aacChannelConfiguration(bytes())).toBeNull();
 		expect(aacChannelConfiguration(bytes(0x11))).toBeNull();
+	});
+});
+
+describe("seekRestart", () => {
+	const KEPT = { start: 100, end: 160 };
+	const PIPELINE = { start: 300, end: 330 };
+	const ranges = [KEPT, PIPELINE];
+
+	it("restarts at a target nothing holds", () => {
+		expect(seekRestart(ranges, 200, 300, 600)).toBe(200);
+	});
+
+	it("leaves a target in the pipeline's own range alone", () => {
+		expect(seekRestart(ranges, 320, 300, 600)).toBeNull();
+	});
+
+	it("plays a kept range at once and carries on from its end", () => {
+		expect(seekRestart(ranges, 120, 300, 600)).toBe(160);
+	});
+
+	it("needs nothing past a kept range that reaches the end", () => {
+		expect(seekRestart([{ start: 550, end: 599.8 }], 560, 300, 600)).toBeNull();
+	});
+
+	it("restarts when no pipeline runs yet", () => {
+		expect(seekRestart([KEPT], 120, null, 600)).toBe(160);
+	});
+});
+
+describe("mergedInto", () => {
+	it("is null while the output hasn't reached kept media", () => {
+		expect(mergedInto({ start: 30, end: 95 }, 100)).toBeNull();
+	});
+
+	it("names the end of kept media the output ran into", () => {
+		expect(mergedInto({ start: 30, end: 160 }, 100)).toBe(160);
+	});
+
+	it("is null with no range, or no kept media ahead", () => {
+		expect(mergedInto(null, 100)).toBeNull();
+		expect(
+			mergedInto({ start: 30, end: 600 }, Number.POSITIVE_INFINITY),
+		).toBeNull();
+	});
+});
+
+describe("nextRangeStart", () => {
+	const ranges = [
+		{ start: 0, end: 50 },
+		{ start: 300, end: 330 },
+		{ start: 100, end: 160 },
+	];
+
+	it("finds the nearest range starting past a time", () => {
+		expect(nextRangeStart(ranges, 50)).toBe(100);
+		expect(nextRangeStart(ranges, 120)).toBe(300);
+	});
+
+	it("is infinity past every range", () => {
+		expect(nextRangeStart(ranges, 300)).toBe(Number.POSITIVE_INFINITY);
+	});
+});
+
+describe("evictable", () => {
+	it("drops what lies well behind the playhead", () => {
+		expect(evictable([{ start: 0, end: 100 }], 90, 100, 10)).toEqual([
+			{ start: 0, end: 80 },
+		]);
+	});
+
+	it("drops kept media past the pipeline's range", () => {
+		expect(
+			evictable(
+				[
+					{ start: 85, end: 120 },
+					{ start: 400, end: 460 },
+				],
+				90,
+				120,
+				10,
+			),
+		).toEqual([{ start: 120.5, end: Number.POSITIVE_INFINITY }]);
+	});
+
+	it("has nothing to drop when the buffer is all just ahead", () => {
+		expect(evictable([{ start: 85, end: 120 }], 90, 120, 10)).toEqual([]);
 	});
 });
 

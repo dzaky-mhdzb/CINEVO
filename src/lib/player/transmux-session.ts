@@ -1,15 +1,10 @@
 import { registerAc3Decoder } from "@mediabunny/ac3";
 import { registerDtsDecoder } from "@mediabunny/dts";
 import {
-	AudioSample,
 	Conversion,
 	EncodedPacketSink,
-	getFirstEncodableAudioCodec,
 	Input,
-	type InputAudioTrack,
-	type InputVideoTrack,
 	MATROSKA,
-	type MediaCodec,
 	MP4,
 	Mp4OutputFormat,
 	Output,
@@ -17,27 +12,49 @@ import {
 	UrlSource,
 } from "mediabunny";
 import { m } from "#lib/i18n/index.js";
-import { preferredTrackIndex } from "#lib/player/audio-language.js";
+import { playerLog } from "#lib/player/debug-log.js";
 import { directSource, sourceFetch } from "#lib/player/direct-source.js";
-import { downmixToStereo, StereoLimiter } from "#lib/player/downmix.js";
 import type { AudioTrackOption } from "#lib/player/media.js";
 import { MkvTextTracks } from "#lib/player/mkv-text-tracks.js";
 import * as mse from "#lib/player/mse.js";
 import {
-	aacChannelConfiguration,
 	audioTrackLabel,
 	bufferedAhead,
-	foldsDown,
+	evictable,
+	mergedInto,
+	nextRangeStart,
+	rangeAt,
+	seekRestart,
 	timeRanges,
-	transmuxMime,
 } from "#lib/player/transmux.js";
+import {
+	type AudioPlan,
+	type AudioPreference,
+	type Opened,
+	openPlan,
+	stereoFolder,
+	type TransmuxReason,
+} from "#lib/player/transmux-plan.js";
 
 // Both decoders run their WASM in a worker of their own.
 registerAc3Decoder();
 registerDtsDecoder();
 
+export type {
+	AudioPreference,
+	TransmuxReason,
+} from "#lib/player/transmux-plan.js";
+
 /** How far past the playhead the pipeline runs before it waits. */
 const AHEAD_SECONDS = 30;
+/**
+ * How long a seek settles before the pipeline restarts for it: tapping skip
+ * five times used to start (and drop) five downloads, each from the keyframe
+ * before its target, up to 10 MB apiece on a 2160p release.
+ */
+const SEEK_SETTLE_MS = 300;
+/** Media kept this far behind the playhead when the buffer fills up. */
+const KEEP_BEHIND_SECONDS = 10;
 /**
  * A host that never answers must not hold the banner or the error back
  * forever. Finding where to read the file (a resolver link minting a CDN
@@ -49,46 +66,20 @@ const AHEAD_SECONDS = 30;
  */
 const SOURCE_TIMEOUT_MS = 20_000;
 const OPEN_TIMEOUT_MS = 45_000;
-const ENCODED_CODEC_STRING = { aac: "mp4a.40.2", opus: "opus" } as const;
-type EncodedCodec = keyof typeof ENCODED_CODEC_STRING;
 
 /**
- * Why the player asks : `probe` (every direct file, as playback starts : fix
- * when the browser can't decode its audio or switch its tracks), `silent` (it plays without
- * sound), `container` (`<video>` refused the file outright), or `subtitles`
- * (the viewer picked one of the file's own subtitles, which `<video>` can't
- * show from a Matroska file).
+ * How much of the file's bytes stay in memory (mediabunny's default is
+ * 64 MiB, about two minutes of a 2160p release): a seek back past what the
+ * media buffer kept reads them from here, not from the network again. Sized to
+ * the device's memory where the browser says (Chromium's `deviceMemory`).
  */
-export type TransmuxReason = "probe" | "silent" | "container" | "subtitles";
-
-/** The audio track to start on : an explicit index, else the first in a wanted language. */
-export interface AudioPreference {
-	languages: string[];
-	track: number | null;
+function fileCacheBytes(): number {
+	const memory = (globalThis.navigator as { deviceMemory?: number } | undefined)
+		?.deviceMemory;
+	const mib =
+		memory === undefined ? 128 : memory >= 4 ? 192 : memory >= 2 ? 96 : 64;
+	return mib * 1024 * 1024;
 }
-
-interface AudioPlan {
-	track: InputAudioTrack;
-	mime: string;
-	/** MSE takes it as is : packets go through untouched. */
-	copy: boolean;
-	/**
-	 * `<video>` would play this track as well on its own, in whatever
-	 * container: it decodes the codec, and the track needs no fold to stereo.
-	 */
-	native: boolean;
-}
-
-interface Opened {
-	video: InputVideoTrack;
-	audio: AudioPlan[];
-	encoded: EncodedCodec | null;
-	active: number;
-	duration: number;
-	/** The MSE to play it through (see `mse.ts`). */
-	kind: mse.MseKind;
-}
-
 interface Attachment {
 	el: HTMLVideoElement;
 	mediaSource: MediaSource;
@@ -98,48 +89,6 @@ interface Attachment {
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/**
- * Where the re-encoded audio's peaks are held, about -2 dBFS. A lossy encoder
- * overshoots its input's peaks, so a signal limited right at full scale (or at
- * -0.9 dB, as before) still decodes past it and clips in the phone's decoder.
- */
-const ENCODE_CEILING = 0.8;
-
-/**
- * The audio `process` step for one conversion : any channel count to stereo,
- * limited so a loud scene reaches the encoder without clipping. Stereo tracks
- * go through the limiter too: a decoded AC-3 / E-AC-3 track can sit past full
- * scale on its own, no fold-down needed, and only the fold used to be limited,
- * so a 2.0 track (the usual dub on a multi-language release) still crackled.
- */
-function stereoFolder(): (sample: AudioSample) => AudioSample {
-	const limiter = new StereoLimiter(ENCODE_CEILING);
-	return (sample) => {
-		const frames = sample.numberOfFrames;
-		const planes = Array.from(
-			{ length: sample.numberOfChannels },
-			(_, planeIndex) => {
-				const plane = new Float32Array(frames);
-				sample.copyTo(plane, { planeIndex, format: "f32-planar" });
-				return plane;
-			},
-		);
-		const stereo = downmixToStereo(planes);
-		limiter.process(
-			stereo.subarray(0, frames),
-			stereo.subarray(frames),
-			sample.sampleRate,
-		);
-		return new AudioSample({
-			data: stereo,
-			format: "f32-planar",
-			numberOfChannels: 2,
-			sampleRate: sample.sampleRate,
-			timestamp: sample.timestamp,
-		});
-	};
-}
 
 function ahead(el: HTMLVideoElement) {
 	return bufferedAhead(timeRanges(el.buffered), el.currentTime);
@@ -168,6 +117,7 @@ export async function prepareTransmux(
 	if (!kind) {
 		return null;
 	}
+	const began = performance.now();
 	// A `<video>` plays a file from another host whatever its CORS headers, but
 	// reading the bytes needs them: see `directSource` for where they come from.
 	const readable = await Promise.race([
@@ -175,14 +125,20 @@ export async function prepareTransmux(
 		sleep(SOURCE_TIMEOUT_MS).then(() => null),
 	]);
 	if (!readable) {
+		playerLog("fix: no readable source", {
+			ms: performance.now() - began,
+			reason,
+		});
 		return null;
 	}
+	const found = performance.now();
 	// A dead link fails at once while probing; a blip mid-film keeps retrying.
 	const retry: { live: boolean } = { live: false };
 	const subtitles = new MkvTextTracks();
 	const input = new Input({
 		source: new UrlSource(readable.url, {
 			requestInit: { credentials: "omit" },
+			maxCacheSize: fileCacheBytes(),
 			fetchFn: sourceFetch({
 				src,
 				first: readable,
@@ -195,9 +151,15 @@ export async function prepareTransmux(
 		formats: [MATROSKA, MP4],
 	});
 	const opened = await Promise.race([
-		open(input, reason, preference, kind).catch(() => null),
+		openPlan(input, reason, preference, kind).catch(() => null),
 		sleep(OPEN_TIMEOUT_MS).then(() => null),
 	]);
+	playerLog(opened ? "fix: opened" : "fix: not used", {
+		sourceMs: found - began,
+		openMs: performance.now() - found,
+		tracks: opened?.audio.length ?? 0,
+		reason,
+	});
 	if (!opened) {
 		input.dispose();
 		return null;
@@ -206,237 +168,15 @@ export async function prepareTransmux(
 	return new TransmuxSession(input, opened, subtitles);
 }
 
-async function opensNatively(input: Input): Promise<boolean> {
-	return (
-		(await input.getFormat()) !== MATROSKA ||
-		document.createElement("video").canPlayType("video/x-matroska") !== ""
-	);
-}
-
-async function encodableCodec(): Promise<EncodedCodec | null> {
-	const first = await getFirstEncodableAudioCodec(["aac", "opus"], {
-		numberOfChannels: 2,
-	});
-	return first === "aac" || first === "opus" ? first : null;
-}
-
-const AUDIO_CONTAINERS = ["audio/mp4", "audio/webm", "audio/ogg"];
-
-/** Whether `<video>` plays this audio codec by itself, whatever MSE accepts. */
-function decodesNatively(codecString: string | null): boolean {
-	if (!codecString) {
-		return false;
-	}
-	const probe = document.createElement("video");
-	return AUDIO_CONTAINERS.some(
-		(container) =>
-			probe.canPlayType(`${container}; codecs="${codecString}"`) !== "",
-	);
-}
-
-function bytesOf(source: AllowSharedBufferSource): Uint8Array {
-	return ArrayBuffer.isView(source)
-		? new Uint8Array(source.buffer, source.byteOffset, source.byteLength)
-		: new Uint8Array(source);
-}
-
-/**
- * AAC whose speaker layout sits in a program_config_element (channel
- * configuration 0, as in many 7.1 encodes): `isTypeSupported` says yes, but
- * Chrome's MSE fails the first append and the film never starts. Its decoder
- * plays it, so such a track is re-encoded whenever it can be; copied only
- * where nothing else could play it, as other browsers may take it.
- */
-async function copyRefused(
-	track: InputAudioTrack,
-	encoded: EncodedCodec | null,
-): Promise<boolean> {
-	if (track.codec !== "aac" || encoded === null) {
-		return false;
-	}
-	const description = (await track.getDecoderConfig())?.description;
-	return (
-		description !== undefined &&
-		aacChannelConfiguration(bytesOf(description)) === 0 &&
-		(await track.canDecode())
-	);
-}
-
-/**
- * How many channels this device plays out, as Web Audio reports it: 2 on a
- * phone, more on a computer wired to surround speakers. 2 when it can't tell.
- */
-function outputChannelCount(): number {
-	if (typeof AudioContext === "undefined") {
-		return 2;
-	}
-	try {
-		const context = new AudioContext();
-		const channels = context.destination.maxChannelCount;
-		void context.close().catch(() => undefined);
-		return channels;
-	} catch {
-		return 2;
-	}
-}
-
-/**
- * A phone or a tablet: a touch screen first, as the player's other touch
- * rules tell one (see `mobile.svelte.ts`). A lossy track decodes past full
- * scale wherever it was mastered hot, and a phone clips that where a computer's
- * mixer has the headroom, so a copied stereo dub crackled there although
- * nothing folds it.
- */
-function onPhone(): boolean {
-	return (
-		typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches
-	);
-}
-
-interface PlanContext {
-	videoCodec: string;
-	reason: TransmuxReason;
-	copyable: MediaCodec[];
-	encoded: EncodedCodec | null;
-	/** What the device plays out, from `outputChannelCount`. */
-	outputChannels: number;
-	/** Every track goes through the limiter, from `onPhone`. */
-	phone: boolean;
-	/** Whether this browser's MSE takes the MIME type. */
-	supports: (mime: string) => boolean;
-}
-
-/** The track decoded and re-encoded to stereo, when this browser can. */
-async function convertedPlan(
-	track: InputAudioTrack,
-	context: PlanContext,
-	fold: boolean,
-): Promise<AudioPlan | null> {
-	if (!(context.encoded && (await track.canDecode()))) {
-		return null;
-	}
-	const mime = transmuxMime(
-		context.videoCodec,
-		ENCODED_CODEC_STRING[context.encoded],
-	);
-	if (!context.supports(mime)) {
-		return null;
-	}
-	const native =
-		!fold && decodesNatively(await track.getCodecParameterString());
-	return { track, mime, copy: false, native };
-}
-
-async function planAudio(
-	track: InputAudioTrack,
-	context: PlanContext,
-): Promise<AudioPlan | null> {
-	const codecString = await track.getCodecParameterString();
-	const copyMime = codecString
-		? transmuxMime(context.videoCodec, codecString)
-		: null;
-	// A track that played silent is never trusted to play as is.
-	const copy: AudioPlan | null =
-		context.reason !== "silent" &&
-		track.codec &&
-		context.copyable.includes(track.codec) &&
-		copyMime &&
-		context.supports(copyMime)
-			? { track, mime: copyMime, copy: true, native: true }
-			: null;
-	const refused = copy !== null && (await copyRefused(track, context.encoded));
-	// Surround the browser would fold itself (see `foldsDown`) is folded here,
-	// and on a phone every track is limited (see `onPhone`).
-	const fold = foldsDown(
-		await track.getNumberOfChannels(),
-		context.outputChannels,
-	);
-	if (copy && !(fold || refused || context.phone)) {
-		return copy;
-	}
-	// A track that can't be re-encoded is still copied, as the browser's own
-	// fold (or a clipped peak) beats silence; a copy MSE refuses would only fail
-	// the append.
-	return (await convertedPlan(track, context, fold)) ?? (refused ? null : copy);
-}
-
-/** The plan to start on, and whether `<video>` alone would have played it. */
-function startingTrack(
-	audio: AudioPlan[],
-	primaryId: number | undefined,
-	preference: AudioPreference,
-) {
-	const primary = Math.max(
-		0,
-		audio.findIndex((plan) => plan.track.id === primaryId),
-	);
-	const wanted =
-		preference.track !== null && audio[preference.track]
-			? preference.track
-			: preferredTrackIndex(
-					audio.map((plan) => ({
-						language: plan.track.languageCode,
-						original: plan.track.disposition.original,
-					})),
-					preference.languages,
-				);
-	const active = wanted === -1 ? primary : wanted;
-	// Browsers without a track switcher play the file's first or default track.
-	const theirs = wanted === -1 || (active === primary && active === 0);
-	return { active, native: audio[active].native && theirs };
-}
-
-async function open(
-	input: Input,
-	reason: TransmuxReason,
-	preference: AudioPreference,
-	kind: mse.MseKind,
-): Promise<Opened | null> {
-	const video = await input.getPrimaryVideoTrack();
-	const videoCodec = await video?.getCodecParameterString();
-	if (!(video && videoCodec)) {
-		return null;
-	}
-	const context: PlanContext = {
-		videoCodec,
-		reason,
-		copyable: new Mp4OutputFormat().getSupportedCodecs(),
-		encoded: await encodableCodec(),
-		outputChannels: outputChannelCount(),
-		phone: onPhone(),
-		supports: (mime) => kind.ctor.isTypeSupported(mime),
-	};
-	const plans = await Promise.all(
-		(await input.getAudioTracks()).map((track) => planAudio(track, context)),
-	);
-	const audio = plans.filter((plan) => plan !== null);
-	if (audio.length === 0) {
-		return null;
-	}
-	const primary = await input.getPrimaryAudioTrack();
-	const { active, native } = startingTrack(audio, primary?.id, preference);
-	// Direct files need MSE for track selection when the native API is absent,
-	// and always when the element can't open the container (Matroska in WebKit,
-	// which stalls on it rather than failing).
-	if (reason === "probe" && native && (await opensNatively(input))) {
-		if (audio.length < 2) {
-			return null;
-		}
-		if ("audioTracks" in document.createElement("video")) {
-			return null;
-		}
-	}
-	const duration = await input.computeDuration();
-	return { video, audio, encoded: context.encoded, active, duration, kind };
-}
-
 /**
  * One file re-muxed into a `<video>` through MSE : video packets untouched,
  * each audio track copied when the browser decodes it, else decoded (in WASM
  * when the browser can't) and re-encoded to stereo; so is surround on a device
  * that plays out stereo, and every track on a phone. Runs `AHEAD_SECONDS` past
  * the playhead and restarts from the keyframe before any seek that leaves the
- * buffer.
+ * buffer, once the seeks settle (`SEEK_SETTLE_MS`). What it buffered before
+ * stays (see `seekRestart`): a seek back into it plays at once, and the
+ * pipeline carries on from its end.
  */
 export class TransmuxSession {
 	readonly audioTracks: AudioTrackOption[];
@@ -451,6 +191,15 @@ export class TransmuxSession {
 	/** The time the running pipeline was started for, until its data lands. */
 	#pendingTarget: number | null = null;
 	#attached: Attachment | null = null;
+	/** Where the running pipeline's output begins (its keyframe). */
+	#pipelineFrom: number | null = null;
+	/** Where its range ends, as of the last append. */
+	#pipelineEnd = 0;
+	/** Where the media kept ahead of it begins: it stops rewriting there. */
+	#keptFrom = Number.POSITIVE_INFINITY;
+	/** Set while a seek settles: the running pipeline holds its downloads. */
+	#seekTimer: ReturnType<typeof setTimeout> | undefined;
+	#restartedAt = 0;
 
 	constructor(input: Input, opened: Opened, subtitles: MkvTextTracks) {
 		this.#input = input;
@@ -491,8 +240,20 @@ export class TransmuxSession {
 		const mediaSource = new this.#opened.kind.ctor();
 		const objectUrl = URL.createObjectURL(mediaSource);
 		const onSeeking = () => {
-			if (el.currentTime !== this.#pendingTarget && ahead(el) === 0) {
-				void this.#restart(el.currentTime);
+			if (el.currentTime === this.#pendingTarget) {
+				return;
+			}
+			clearTimeout(this.#seekTimer);
+			this.#seekTimer = setTimeout(() => {
+				this.#seekTimer = undefined;
+				this.#seekTo(el);
+			}, SEEK_SETTLE_MS);
+		};
+		// Playback ran to the end of media kept from before, past which the
+		// pipeline isn't writing: carry on from there.
+		const onWaiting = () => {
+			if (!el.seeking && this.#pendingTarget === null) {
+				this.#seekTo(el);
 			}
 		};
 		const managed = mse.watchManaged(el, this.#opened.kind, () => {
@@ -513,6 +274,7 @@ export class TransmuxSession {
 				this.#attached = { el, mediaSource, buffer, mime, onFatal };
 				el.currentTime = startAt;
 				el.addEventListener("seeking", onSeeking);
+				el.addEventListener("waiting", onWaiting);
 				managed.watch(buffer);
 				void this.#restart(startAt);
 			},
@@ -524,6 +286,7 @@ export class TransmuxSession {
 			this.#subtitles.detach();
 			this.dispose();
 			el.removeEventListener("seeking", onSeeking);
+			el.removeEventListener("waiting", onWaiting);
 			URL.revokeObjectURL(objectUrl);
 			el.removeAttribute("src");
 			el.load();
@@ -536,7 +299,8 @@ export class TransmuxSession {
 			return;
 		}
 		this.#active = id;
-		void this.#restart(this.#attached.el.currentTime);
+		// What's buffered speaks the other language: none of it stays.
+		void this.#restart(this.#attached.el.currentTime, true);
 	}
 
 	dispose() {
@@ -546,20 +310,63 @@ export class TransmuxSession {
 		}
 		this.#disposed = true;
 		this.#generation += 1;
+		clearTimeout(this.#seekTimer);
 		void this.#conversion?.cancel().catch(() => undefined);
 		this.#conversion = null;
 		this.#attached = null;
 		this.#input.dispose();
 	}
 
-	/** Full : drop what's behind the playhead, then wait for it to advance. */
+	/**
+	 * Full : drop what's well behind the playhead and media kept past the
+	 * pipeline's range, then wait for the playhead to advance.
+	 */
 	async #evict({ el, buffer }: Attachment) {
-		const behind = el.currentTime - 10;
-		if (behind > 0) {
-			buffer.remove(0, behind);
+		const spans = evictable(
+			timeRanges(buffer.buffered),
+			el.currentTime,
+			this.#pipelineEnd,
+			KEEP_BEHIND_SECONDS,
+		);
+		for (const span of spans) {
+			buffer.remove(span.start, span.end);
+			// biome-ignore lint/performance/noAwaitInLoops: one removal at a time on one buffer
 			await idle(buffer);
 		}
 		await sleep(500);
+	}
+
+	/** Where a seek (or a stall) leaves the playhead, restart if it needs it. */
+	#seekTo(el: HTMLVideoElement) {
+		if (!this.#attached || this.#disposed) {
+			return;
+		}
+		const at = seekRestart(
+			timeRanges(el.buffered),
+			el.currentTime,
+			this.#pipelineFrom,
+			this.#opened.duration,
+		);
+		if (at !== null) {
+			playerLog("seek: restart", { to: el.currentTime, from: at });
+			void this.#restart(at);
+		}
+	}
+
+	/** After an append: follow the pipeline's range, and skip kept media. */
+	#track(buffer: SourceBuffer, mine: number) {
+		if (this.#pipelineFrom === null) {
+			return;
+		}
+		const range = rangeAt(timeRanges(buffer.buffered), this.#pipelineFrom);
+		if (range) {
+			this.#pipelineEnd = range.end;
+		}
+		const merged = mergedInto(range, this.#keptFrom);
+		if (merged !== null && mine === this.#generation) {
+			playerLog("seek: reached kept media", { skipTo: merged });
+			void this.#restart(merged);
+		}
 	}
 
 	/** False when the buffer was full : room was made, try again. */
@@ -582,9 +389,17 @@ export class TransmuxSession {
 			return false;
 		}
 		await idle(attached.buffer);
-		if (ahead(attached.el) > 0) {
+		if (mine !== this.#generation) {
+			return true;
+		}
+		if (this.#pendingTarget !== null && ahead(attached.el) > 0) {
+			playerLog("seek: playing", {
+				at: attached.el.currentTime,
+				ms: performance.now() - this.#restartedAt,
+			});
 			this.#pendingTarget = null;
 		}
+		this.#track(attached.buffer, mine);
 		return true;
 	}
 
@@ -597,8 +412,15 @@ export class TransmuxSession {
 		}
 	}
 
-	/** Stops the running pipeline and empties the buffer. False when superseded. */
-	async #reset({ mediaSource, buffer }: Attachment, mine: number) {
+	/**
+	 * Stops the running pipeline, and empties the buffer when `clear` (a new
+	 * audio track). False when superseded.
+	 */
+	async #reset(
+		{ mediaSource, buffer }: Attachment,
+		mine: number,
+		clear: boolean,
+	) {
 		const previous = this.#conversion;
 		this.#conversion = null;
 		await previous?.cancel().catch(() => undefined);
@@ -609,7 +431,7 @@ export class TransmuxSession {
 		if (mediaSource.readyState === "open") {
 			buffer.abort();
 		}
-		if (buffer.buffered.length > 0) {
+		if (clear && buffer.buffered.length > 0) {
 			buffer.remove(0, Number.POSITIVE_INFINITY);
 			await idle(buffer);
 		}
@@ -626,10 +448,12 @@ export class TransmuxSession {
 				new WritableStream({
 					write: async (chunk) => {
 						await this.#append(chunk.data, mine);
-						// Enough is buffered, or a managed source asked to pause.
+						// Enough is buffered, a seek is settling (its target may
+						// need none of this), or a managed source asked to pause.
 						while (
 							mine === this.#generation &&
-							(ahead(el) > AHEAD_SECONDS ||
+							(this.#seekTimer !== undefined ||
+								ahead(el) > AHEAD_SECONDS ||
 								mse.streamingPaused(this.#attached?.mediaSource, ahead(el)))
 						) {
 							// biome-ignore lint/performance/noAwaitInLoops: backpressure, polled until the playhead catches up
@@ -641,14 +465,17 @@ export class TransmuxSession {
 		});
 	}
 
-	async #restart(time: number) {
+	async #restart(time: number, clear = false) {
 		const attached = this.#attached;
 		if (!attached) {
 			return;
 		}
+		clearTimeout(this.#seekTimer);
+		this.#seekTimer = undefined;
 		const mine = ++this.#generation;
 		this.#pendingTarget = time;
-		if (!(await this.#reset(attached, mine))) {
+		this.#restartedAt = performance.now();
+		if (!(await this.#reset(attached, mine, clear))) {
 			return;
 		}
 		const key =
@@ -666,6 +493,13 @@ export class TransmuxSession {
 		}
 		// Fragments are written from 0; this puts them back on the file's clock.
 		attached.buffer.timestampOffset = start;
+		// Its output lands in (or after) whatever is buffered at `start`, and
+		// stops rewriting where the next media kept from before begins.
+		const ranges = timeRanges(attached.buffer.buffered);
+		this.#pipelineFrom = start;
+		this.#pipelineEnd = rangeAt(ranges, start)?.end ?? start;
+		this.#keptFrom = nextRangeStart(ranges, this.#pipelineEnd);
+		playerLog("seek: keyframe", { target: time, keyframe: start });
 		const conversion = await this.#convert(attached.el, plan, start, mine);
 		if (mine !== this.#generation) {
 			return;
