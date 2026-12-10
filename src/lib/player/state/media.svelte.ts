@@ -16,6 +16,8 @@ import type {
 interface MediaDeps {
 	src: () => string;
 	video: () => HTMLVideoElement | null;
+	/** Where playback should start: the resume position. */
+	startTime: () => number;
 	/** New source: the component clears its own playback flags here. */
 	onLoad: () => void;
 	onFatal: (message: string) => void;
@@ -141,7 +143,7 @@ interface AudioFix {
  * effect. One probe per source at a time.
  */
 function createSourceFix(
-	deps: Pick<MediaDeps, "src" | "video" | "audioPreference">,
+	deps: Pick<MediaDeps, "src" | "video" | "startTime" | "audioPreference">,
 ) {
 	let fix = $state.raw<AudioFix | null>(null);
 	let probing: { src: string; result: Promise<boolean> } | null = null;
@@ -163,7 +165,13 @@ function createSourceFix(
 			session.dispose();
 			return false;
 		}
-		fix = { src, session, resumeAt: el.currentTime };
+		// Before its metadata the element hasn't sought to the resume
+		// position yet: start the fix there, not from the top and then seek.
+		const resumeAt =
+			el.readyState >= HTMLMediaElement.HAVE_METADATA
+				? el.currentTime
+				: Math.max(el.currentTime, deps.startTime());
+		fix = { src, session, resumeAt };
 		return true;
 	}
 

@@ -173,7 +173,7 @@ export async function prepareTransmux(
 	const subtitles = new MkvTextTracks();
 	const input = new Input({
 		source: new UrlSource(readable.url, {
-			requestInit: { credentials: readable.proxied ? "same-origin" : "omit" },
+			requestInit: { credentials: "omit" },
 			fetchFn: sourceFetch({
 				src,
 				first: readable,

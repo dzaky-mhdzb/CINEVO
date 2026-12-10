@@ -39,9 +39,12 @@ export function createPlayerLoadLifecycle(deps: {
 		}
 	}
 
-	// The resume position can land after metadata did (the page seeds
-	// `startTime` from a streamed load / the sync store): seek once when it
-	// turns positive, unless the viewer is already past the opening seconds.
+	// The resume position can land after metadata did, even after playback
+	// started (the page seeds `startTime` from a streamed load / the sync
+	// store): seek once when it turns positive, unless the viewer is already
+	// past it. Only the opening seconds used to count, so a position that
+	// arrived late played the film from the top, and the next save overwrote
+	// the real one.
 	$effect(() => {
 		const startTime = deps.startTime();
 		const video = deps.video();
@@ -54,7 +57,7 @@ export function createPlayerLoadLifecycle(deps: {
 			return;
 		}
 		seeded = true;
-		if (video.currentTime < 5) {
+		if (video.currentTime < startTime) {
 			video.currentTime = startTime;
 		}
 	});

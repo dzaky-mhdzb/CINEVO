@@ -41,7 +41,19 @@
 	// `?drawer=1` stands in for the sources / episodes drawer being open over the
 	// player, which must keep the pause-triggered info overlay down.
 	const drawerOpen = $derived(Boolean(page.url.searchParams.get("drawer")));
-	const start = $derived(Number(page.url.searchParams.get("start") ?? "0"));
+	// `?startafter=<ms>` hands `start` over that late, as the watch route's
+	// streamed resume position does.
+	let lateStart = $state(!page.url.searchParams.has("startafter"));
+	onMount(() => {
+		const delay = Number(page.url.searchParams.get("startafter") ?? "0");
+		const timer = setTimeout(() => {
+			lateStart = true;
+		}, delay);
+		return () => clearTimeout(timer);
+	});
+	const start = $derived(
+		lateStart ? Number(page.url.searchParams.get("start") ?? "0") : 0,
+	);
 	// `?external=<url>` surfaces the fatal screen's external-player handoff.
 	const externalUrl = $derived(page.url.searchParams.get("external"));
 	// `breakvideo` also flags the codec as risky so the watchdog's short fuse

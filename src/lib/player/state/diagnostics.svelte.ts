@@ -14,6 +14,8 @@ import { createVideoDecodeWatch } from "./video-decode.svelte.ts";
 export function createPlaybackDiagnostics(deps: {
 	src: () => string;
 	video: () => HTMLVideoElement | null;
+	/** Where playback should start: the resume position. */
+	startTime: () => number;
 	transport: PlayerTransportState;
 	audioRisky: () => boolean;
 	videoRisky: () => boolean;
@@ -28,6 +30,7 @@ export function createPlaybackDiagnostics(deps: {
 	const media = createPlayerMedia({
 		src: deps.src,
 		video: deps.video,
+		startTime: deps.startTime,
 		onLoad: deps.onLoad,
 		onFatal: deps.onFatal,
 		audioPreference: deps.audioPreference,

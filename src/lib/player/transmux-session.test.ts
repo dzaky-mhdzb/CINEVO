@@ -147,7 +147,7 @@ describe("direct-file audio selection", () => {
 		session?.dispose();
 	});
 
-	it("reads a host that refuses CORS through the server's pass-through", async () => {
+	it("leaves a host that refuses CORS to native playback, never through the server", async () => {
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async () => {
@@ -159,14 +159,8 @@ describe("direct-file audio selection", () => {
 			"probe",
 			{ languages: [], track: null },
 		);
-		expect(source.read).toEqual([
-			{
-				url: `/api/downloads/proxy?url=${encodeURIComponent("https://debrid.test/a b.mkv?token=x")}`,
-				init: { credentials: "same-origin" },
-			},
-		]);
-		expect(session?.audioTracks).toHaveLength(2);
-		session?.dispose();
+		expect(session).toBeNull();
+		expect(source.read).toEqual([]);
 	});
 
 	it("keeps a playable single-track file on native playback", async () => {

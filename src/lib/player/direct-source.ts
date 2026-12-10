@@ -1,4 +1,3 @@
-import { proxiedUrl } from "#lib/downloads/files.js";
 import { resolve } from "$app/paths";
 import { readableHere } from "./read-probe.ts";
 
@@ -12,13 +11,13 @@ import { readableHere } from "./read-probe.ts";
  *    no CORS headers, so the browser can't follow the chain itself. The server
  *    follows it once (`/api/downloads/resolve`) and the bytes then come
  *    straight from the CDN;
- * 3. the server's pass-through (`/api/downloads/proxy`), which carries the
- *    whole film over the server's own bandwidth: the last resort.
+ *
+ * Neither: `null`, and the film plays as `<video>` takes it. The server's
+ * pass-through used to carry it then, but that put the whole film (and every
+ * seek) through the VPS's own upload: playback crawled.
  */
 export interface StreamSource {
 	url: string;
-	/** Through the pass-through: same-origin, signed-in. */
-	proxied: boolean;
 }
 
 type Readable = (src: string, base: string) => Promise<boolean>;
@@ -29,23 +28,23 @@ export function createDirectSource(deps: {
 	readable: Readable;
 	landing: Landing;
 }) {
-	const known = new Map<string, Promise<StreamSource>>();
+	const known = new Map<string, Promise<StreamSource | null>>();
 
-	async function find(src: string, base: string): Promise<StreamSource> {
+	async function find(src: string, base: string): Promise<StreamSource | null> {
 		if (await deps.readable(src, base)) {
-			return { url: src, proxied: false };
+			return { url: src };
 		}
 		const href = new URL(src, base).href;
 		const landed = await deps.landing(href).catch(() => null);
 		if (landed && landed !== href && (await deps.readable(landed, base))) {
-			return { url: landed, proxied: false };
+			return { url: landed };
 		}
-		return { url: proxiedUrl(src), proxied: true };
+		return null;
 	}
 
 	return {
 		/** Asked once per URL, shared by every reader. */
-		source(src: string, base: string): Promise<StreamSource> {
+		source(src: string, base: string): Promise<StreamSource | null> {
 			let answer = known.get(src);
 			if (answer === undefined) {
 				answer = find(src, base);
@@ -57,7 +56,7 @@ export function createDirectSource(deps: {
 		 * Asked again, after the URL handed out stopped answering: a CDN link
 		 * minted for this film expires, and the resolver mints a fresh one.
 		 */
-		refresh(src: string, base: string): Promise<StreamSource> {
+		refresh(src: string, base: string): Promise<StreamSource | null> {
 			const answer = find(src, base);
 			known.set(src, answer);
 			return answer;
@@ -75,8 +74,8 @@ type Fetcher = (
 
 /**
  * A long read's fetch (the in-browser audio fix's), from `first` and from a
- * freshly minted link once a direct one stops answering mid-film. The
- * pass-through is signed-in only; a stream host gets no cookies.
+ * freshly minted link once a direct one stops answering mid-film. A stream
+ * host gets no cookies.
  */
 export function sourceFetch(options: {
 	src: string;
@@ -88,26 +87,27 @@ export function sourceFetch(options: {
 }): typeof fetch {
 	const { src, fetchFn, retry, sources = directSource } = options;
 	let current = options.first;
-	let refreshing: Promise<StreamSource> | null = null;
+	let refreshing: Promise<StreamSource | null> | null = null;
 	const read = (source: StreamSource, init?: RequestInit) =>
-		fetchFn(source.url, {
-			...init,
-			credentials: source.proxied ? "same-origin" : "omit",
-		});
+		fetchFn(source.url, { ...init, credentials: "omit" });
 	return (async (_input: RequestInfo | URL, init?: RequestInit) => {
 		const used = current;
 		const response = await read(used, init);
-		if (used.proxied || !retry.live || !EXPIRED.has(response.status)) {
+		if (!(retry.live && EXPIRED.has(response.status))) {
 			return response;
 		}
-		void response.body?.cancel().catch(() => undefined);
 		// Several reads run at once: they share one new link.
 		if (current === used) {
 			refreshing ??= sources.refresh(src, location.href).finally(() => {
 				refreshing = null;
 			});
-			current = await refreshing;
+			const fresh = await refreshing;
+			if (!fresh) {
+				return response;
+			}
+			current = fresh;
 		}
+		void response.body?.cancel().catch(() => undefined);
 		return await read(current, init);
 	}) as typeof fetch;
 }

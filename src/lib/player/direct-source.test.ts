@@ -6,7 +6,6 @@ vi.mock("$app/paths", () => ({ resolve: (path: string) => `/${path}` }));
 const PAGE = "https://cinevo.my.id/player/series/tt1";
 const RESOLVER = "https://torrentio.example/resolve/torbox/key/hash/1/film.mkv";
 const CDN = "https://nexus-1.cdn.example/dl/token/film.mkv";
-const PROXIED = `/api/downloads/proxy?url=${encodeURIComponent(RESOLVER)}`;
 
 function sources(options: {
 	readable: (url: string) => boolean;
@@ -24,38 +23,29 @@ function sources(options: {
 describe("createDirectSource", () => {
 	it("reads a host that lets the page in itself, without resolving", async () => {
 		const { direct, landing } = sources({ readable: () => true });
-		expect(await direct.source(RESOLVER, PAGE)).toEqual({
-			url: RESOLVER,
-			proxied: false,
-		});
+		expect(await direct.source(RESOLVER, PAGE)).toEqual({ url: RESOLVER });
 		expect(landing).not.toHaveBeenCalled();
 	});
 
 	it("reads the CDN a closed resolver link lands on", async () => {
 		const { direct, landing } = sources({ readable: (url) => url === CDN });
-		expect(await direct.source(RESOLVER, PAGE)).toEqual({
-			url: CDN,
-			proxied: false,
-		});
+		expect(await direct.source(RESOLVER, PAGE)).toEqual({ url: CDN });
 		expect(landing).toHaveBeenCalledWith(RESOLVER);
 	});
 
-	it("falls back to the pass-through when the landing is closed too", async () => {
+	it("gives up, never through the server, when the landing is closed too", async () => {
 		const { direct } = sources({ readable: () => false });
-		expect(await direct.source(RESOLVER, PAGE)).toEqual({
-			url: PROXIED,
-			proxied: true,
-		});
+		expect(await direct.source(RESOLVER, PAGE)).toBeNull();
 	});
 
-	it("falls back to the pass-through when resolving fails", async () => {
+	it("gives up when resolving fails", async () => {
 		const { direct } = sources({
 			readable: (url) => url === CDN,
 			landing: async () => {
 				throw new TypeError("Failed to fetch");
 			},
 		});
-		expect((await direct.source(RESOLVER, PAGE)).proxied).toBe(true);
+		expect(await direct.source(RESOLVER, PAGE)).toBeNull();
 	});
 
 	it("does not count a chain that ends where it began as a landing", async () => {
@@ -63,7 +53,7 @@ describe("createDirectSource", () => {
 			readable: () => false,
 			landing: async (src) => src,
 		});
-		expect((await direct.source(RESOLVER, PAGE)).proxied).toBe(true);
+		expect(await direct.source(RESOLVER, PAGE)).toBeNull();
 	});
 
 	it("resolves a stream once, whoever asks", async () => {
@@ -82,22 +72,21 @@ describe("createDirectSource", () => {
 			readable: (url) => url.startsWith("https://nexus"),
 			landing: async () => `https://nexus-${++minted}.cdn.example/film.mkv`,
 		});
-		expect((await direct.source(RESOLVER, PAGE)).url).toBe(
+		expect((await direct.source(RESOLVER, PAGE))?.url).toBe(
 			"https://nexus-1.cdn.example/film.mkv",
 		);
-		expect((await direct.refresh(RESOLVER, PAGE)).url).toBe(
+		expect((await direct.refresh(RESOLVER, PAGE))?.url).toBe(
 			"https://nexus-2.cdn.example/film.mkv",
 		);
-		expect((await direct.source(RESOLVER, PAGE)).url).toBe(
+		expect((await direct.source(RESOLVER, PAGE))?.url).toBe(
 			"https://nexus-2.cdn.example/film.mkv",
 		);
 	});
 });
 
 describe("sourceFetch", () => {
-	const OLD = { url: "https://cdn.test/old/film.mkv", proxied: false };
-	const NEW = { url: "https://cdn.test/new/film.mkv", proxied: false };
-	const PROXY = { url: "/api/downloads/proxy?url=x", proxied: true };
+	const OLD = { url: "https://cdn.test/old/film.mkv" };
+	const NEW = { url: "https://cdn.test/new/film.mkv" };
 
 	beforeEach(() => {
 		vi.stubGlobal("location", { href: PAGE });
@@ -151,22 +140,20 @@ describe("sourceFetch", () => {
 		expect(fetchFn).toHaveBeenLastCalledWith(NEW.url, { credentials: "omit" });
 	});
 
-	it("falls back to the pass-through, with cookies, when no fresh link is readable", async () => {
+	it("answers the expired read when no fresh link is readable", async () => {
 		const fetchFn = answers({ [OLD.url]: 410 });
 		const read = sourceFetch({
 			src: RESOLVER,
 			first: OLD,
 			fetchFn,
 			retry: { live: true },
-			sources: { refresh: async () => PROXY },
+			sources: { refresh: async () => null },
 		});
-		await read(RESOLVER);
-		expect(fetchFn).toHaveBeenLastCalledWith(PROXY.url, {
-			credentials: "same-origin",
-		});
+		expect((await read(RESOLVER)).status).toBe(410);
+		expect(fetchFn).toHaveBeenCalledOnce();
 	});
 
-	it("leaves a failure while probing, or through the pass-through, alone", async () => {
+	it("leaves a failure while probing alone", async () => {
 		const refresh = vi.fn(async () => NEW);
 		const probing = sourceFetch({
 			src: RESOLVER,
@@ -176,14 +163,6 @@ describe("sourceFetch", () => {
 			sources: { refresh },
 		});
 		expect((await probing(RESOLVER)).status).toBe(403);
-		const relayed = sourceFetch({
-			src: RESOLVER,
-			first: PROXY,
-			fetchFn: answers({ [PROXY.url]: 403 }),
-			retry: { live: true },
-			sources: { refresh },
-		});
-		expect((await relayed(RESOLVER)).status).toBe(403);
 		expect(refresh).not.toHaveBeenCalled();
 	});
 });

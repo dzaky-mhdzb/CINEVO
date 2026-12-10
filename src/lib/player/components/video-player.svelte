@@ -184,6 +184,7 @@
 		createPlaybackDiagnostics({
 			src: () => src,
 			video: () => video,
+			startTime: () => startTime,
 			transport,
 			audioRisky: () => audioRisky,
 			videoRisky: () => videoRisky,
@@ -274,14 +275,12 @@
 		}
 		const controller = new AbortController();
 		// Only from a host that lets this page read it (the file's, or the CDN
-		// a resolver link lands on), never the pass-through : asked once,
-		// shared with the other readers (see `directSource`).
+		// a resolver link lands on) : asked once, shared with the other readers
+		// (see `directSource`).
 		void directSource
 			.source(current, location.href)
 			.then((source) =>
-				source.proxied
-					? []
-					: readChapters(rangeReader(source.url, controller.signal)),
+				source ? readChapters(rangeReader(source.url, controller.signal)) : [],
 			)
 			.then((found) => {
 				if (!controller.signal.aborted) {
