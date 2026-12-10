@@ -6,6 +6,7 @@
 		EyeDashedIcon,
 	} from "@lucide/svelte";
 	import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
+	import ClockIcon from "@lucide/svelte/icons/clock";
 	import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
 	import EyeIcon from "@lucide/svelte/icons/eye";
 	import EyeOffIcon from "@lucide/svelte/icons/eye-off";
@@ -279,10 +280,21 @@
 	const ctaStreamCount = $derived(
 		ctaStreamsResult?.current?.streams.length ?? null,
 	);
+	// How many of them play right away. Not one the debrid service hasn't
+	// cached (it only plays a "not cached yet" clip), nor a notice with nothing
+	// to play: AIOStreams lists its errors and "releases in N days" as streams.
+	const ctaReadyCount = $derived(
+		ctaStreamsResult?.current?.streams.filter(
+			(stream) => !stream.uncached && Boolean(stream.url || stream.infoHash),
+		).length ?? null,
+	);
 	// Fall back to the official source only once we know the addons came back empty.
 	const useOfficialCta = $derived(
-		ctaStreamCount === 0 && providers.stream.length > 0,
+		ctaReadyCount === 0 && providers.stream.length > 0,
 	);
+	// Nothing to play at all: the primary CTA says so instead of opening a
+	// player that can only fail.
+	const ctaUnavailable = $derived(ctaReadyCount === 0 && !useOfficialCta);
 	const officialCta = $derived(providers.stream[0] ?? null);
 	// While `ctaStreamCount` is still `null` the streams are still resolving :
 	// the primary CTA shows disabled with a spinner until they land.
@@ -490,6 +502,17 @@
                             </Tooltip.Content>
                         </Tooltip.Root>
                     </Tooltip.Provider>
+                {:else if ctaUnavailable && primaryLabel}
+                    <Button
+                        size="lg"
+                        disabled
+                        class={`opacity-60 ${heroPrimary}`}
+                    >
+                        <ClockIcon data-icon="inline-start" />
+                        {contentType === "movie"
+                            ? m.watch_detail_unavailable_movie()
+                            : m.watch_detail_unavailable_episode()}
+                    </Button>
                 {:else if useOfficialCta && officialCta}
                     <Button
                         size="lg"

@@ -1153,6 +1153,8 @@
 	"watch_detail_select_stream": "Quelle wählen",
 	"watch_detail_trailer_n": "Trailer {number}",
 	"watch_detail_trailers": "Trailer",
+	"watch_detail_unavailable_episode": "Diese Folge ist noch nicht verfügbar",
+	"watch_detail_unavailable_movie": "Dieser Film ist noch nicht verfügbar",
 	"watch_detail_watch": "Ansehen",
 	"watch_episode_count": [
 		{
