@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@sveltejs/kit", () => ({
-	redirect: (status: number, location: string) => {
-		throw Object.assign(new Error(location), { status, location });
+	error: (status: number, message: string) => {
+		throw Object.assign(new Error(message), { status });
 	},
 }));
-vi.mock("$app/paths", () => ({ resolve: (path: string) => path }));
 vi.mock("#lib/settings/settings-data.js", () => ({
 	pullShellSettings: async () => ({ ui: { marker: "ui" }, appAudio: null }),
 }));
@@ -15,7 +14,7 @@ import { MemoryCache } from "#lib/services/cache.service.js";
 import { CACHE, Container } from "#lib/services/index.js";
 import { load } from "./+layout.server.ts";
 
-function call(profileId: number | null, pinEnabled = false, onDisk = false) {
+function call(profileId: number | null, onDisk = false) {
 	const services = new Container("test")
 		.provide(LOCAL_DOWNLOADS, onDisk ? ({} as never) : null)
 		.provide(CACHE, new MemoryCache());
@@ -27,10 +26,9 @@ function call(profileId: number | null, pinEnabled = false, onDisk = false) {
 			services,
 		},
 		parent: async () => ({
-			profiles: [{ profile_index: 2, pin_enabled: pinEnabled }],
+			profiles: [{ profile_index: 2, pin_enabled: false }],
 		}),
 		fetch,
-		url: new URL("http://localhost/library"),
 	} as never);
 }
 
@@ -44,15 +42,13 @@ describe("(app) layout", () => {
 
 	it("says whether downloads go to a folder on this computer", async () => {
 		await expect(call(2)).resolves.toMatchObject({ downloadsOnDisk: false });
-		await expect(call(2, false, true)).resolves.toMatchObject({
+		await expect(call(2, true)).resolves.toMatchObject({
 			downloadsOnDisk: true,
 		});
 	});
 
-	it("sends a missing or PIN-locked profile to the picker", async () => {
-		const picker = { status: 303, location: "profiles?redirectTo=%2Flibrary" };
-		await expect(call(null)).rejects.toMatchObject(picker);
-		await expect(call(3)).rejects.toMatchObject(picker);
-		await expect(call(2, true)).rejects.toMatchObject(picker);
+	it("fails with 503 when the profile isn't there: no picker to send it to", async () => {
+		await expect(call(null)).rejects.toMatchObject({ status: 503 });
+		await expect(call(3)).rejects.toMatchObject({ status: 503 });
 	});
 });

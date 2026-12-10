@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+	import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
 	import type { Component } from "svelte";
 
 	/** A row links somewhere (`href`) or runs an action (`onclick`). */
@@ -8,6 +9,8 @@
 		description?: string;
 		icon: Component;
 		href?: string;
+		/** `href` is another site's: it opens in a new tab. */
+		external?: boolean;
 		onclick?: () => void;
 	}
 
@@ -26,7 +29,9 @@
       <span class="truncate text-sm text-muted-foreground">{row.description}</span>
     {/if}
   </span>
-  {#if row.href}
+  {#if row.href && row.external}
+    <ExternalLinkIcon class="size-4 shrink-0 text-muted-foreground" />
+  {:else if row.href}
     <ChevronRightIcon class="size-4 shrink-0 text-muted-foreground" />
   {/if}
 {/snippet}
@@ -45,6 +50,8 @@
         {#if row.href}
           <a
             href={row.href}
+            target={row.external ? "_blank" : undefined}
+            rel={row.external ? "noopener noreferrer" : undefined}
             class="flex items-center gap-4 px-4 py-3.5 transition-colors active:bg-foreground/5"
           >
             {@render content(row)}

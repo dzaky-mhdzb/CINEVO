@@ -176,6 +176,19 @@ export class UserDataStore {
 		return records.sort((a, b) => sortTime(b) - sortTime(a));
 	}
 
+	/** Every live row of a profile, across the three collections, with its time. */
+	liveRows(userId: string, profileId: number): StoredRow[] {
+		return this.#db()
+			.query<RecordRow, [string, number]>(
+				"SELECT * FROM userdata_records WHERE user_id = ? AND profile_id = ? AND deleted = 0 ORDER BY seq",
+			)
+			.all(userId, profileId)
+			.map((row) => {
+				const { seq: _seq, ...stored } = toStored(row);
+				return stored;
+			});
+	}
+
 	/** One page of history, newest first, with the page clamped to the pages
 	 *  the history fills (a stale `?page=` past the end shows the last one). */
 	historyPage(

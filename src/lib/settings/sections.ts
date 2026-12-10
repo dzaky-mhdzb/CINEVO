@@ -1,4 +1,6 @@
+import CircleUserIcon from "@lucide/svelte/icons/circle-user";
 import HouseIcon from "@lucide/svelte/icons/house";
+import InfoIcon from "@lucide/svelte/icons/info";
 import PaletteIcon from "@lucide/svelte/icons/palette";
 import PlayIcon from "@lucide/svelte/icons/play";
 import type { Component } from "svelte";
@@ -24,6 +26,19 @@ export interface SettingsSection {
 }
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
+	{
+		value: "profile",
+		get href() {
+			return resolve("settings/profile");
+		},
+		get label() {
+			return m.settings_section_profile();
+		},
+		get description() {
+			return m.settings_section_profile_description();
+		},
+		icon: CircleUserIcon,
+	},
 	{
 		value: "appearance",
 		get href() {
@@ -62,5 +77,18 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
 			return m.settings_section_playback_description();
 		},
 		icon: PlayIcon,
+	},
+	{
+		value: "about",
+		get href() {
+			return resolve("settings/about");
+		},
+		get label() {
+			return m.settings_section_about();
+		},
+		get description() {
+			return m.settings_section_about_description();
+		},
+		icon: InfoIcon,
 	},
 ] as const;

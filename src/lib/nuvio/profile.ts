@@ -1,5 +1,8 @@
 import { imageUrlOrNull } from "#lib/core/url.js";
-import type { AvatarCatalogEntry, Profile } from "./types.ts";
+import type { AvatarCatalogEntry, Profile, ProfileInput } from "./types.ts";
+
+/** Slot 1: the account's one profile, and the one whose addons others could share. */
+export const MAIN_PROFILE = 1;
 
 export interface ProfileView extends Profile {
 	/** Resolved avatar image, or null when the profile falls back to a colour tile. */
@@ -30,4 +33,16 @@ export function safeColor(value: string | null | undefined): string | null {
 
 export function profileInitial(name: string): string {
 	return name.trim().charAt(0).toUpperCase() || "?";
+}
+
+/** A profile as it goes back in a full replace: what it is, nothing derived. */
+export function toProfileInput(profile: Profile): ProfileInput {
+	return {
+		profile_index: profile.profile_index,
+		name: profile.name,
+		avatar_color_hex: profile.avatar_color_hex,
+		uses_primary_addons: profile.uses_primary_addons,
+		avatar_id: profile.avatar_id,
+		avatar_url: profile.avatar_url,
+	};
 }

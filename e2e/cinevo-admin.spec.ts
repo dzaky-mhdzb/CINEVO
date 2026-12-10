@@ -41,16 +41,8 @@ async function signUp(
 	await page.getByLabel("Email").fill(email);
 	await page.getByLabel("Password", { exact: true }).fill(password);
 	await page.getByRole("button", { name: "Create account" }).click();
-	await expect(
-		page.getByRole("heading", { name: "Who's watching?" }),
-	).toBeVisible({ timeout: 15_000 });
-	await page.getByRole("button", { name: "Add profile" }).click();
-	await page.getByRole("dialog").getByLabel("Name").fill("Viewer");
-	await page
-		.getByRole("dialog")
-		.getByRole("button", { name: "Create" })
-		.click();
-	await expect(page).not.toHaveURL(/\/profiles/, { timeout: 15_000 });
+	// No picker: a new account goes straight in.
+	await expect(page).not.toHaveURL(/\/auth\//, { timeout: 15_000 });
 	return page;
 }
 

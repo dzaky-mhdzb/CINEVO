@@ -1,33 +1,19 @@
-import { redirect } from "@sveltejs/kit";
+import { error } from "@sveltejs/kit";
 import { LOCAL_DOWNLOADS } from "#lib/downloads/tokens.js";
+import { m } from "#lib/i18n/index.js";
 import { CACHE } from "#lib/services/index.js";
 import { pullShellSettings } from "#lib/settings/settings-data.js";
-import { resolve } from "$app/paths";
 import type { LayoutServerLoad } from "./$types";
 
-export const load: LayoutServerLoad = async ({
-	locals,
-	parent,
-	fetch,
-	url,
-}) => {
+export const load: LayoutServerLoad = async ({ locals, parent, fetch }) => {
 	const { profiles } = await parent();
 	const profile =
 		profiles?.find((entry) => entry.profile_index === locals.profileId) ?? null;
 
-	if (
-		!(locals.session && profile) ||
-		locals.profileId == null ||
-		profile.pin_enabled
-	) {
-		// Carry the destination through the profile picker so a shared link
-		// (`/detail/...`) lands where it meant to, not on a generic home feed.
-		const target = url.pathname + url.search;
-		const suffix =
-			target && target !== "/"
-				? `?redirectTo=${encodeURIComponent(target)}`
-				: "";
-		redirect(303, resolve("profiles") + suffix);
+	if (!(locals.session && profile) || locals.profileId == null) {
+		// The protected layout makes the main profile before this runs: still
+		// none means the backend couldn't be reached.
+		error(503, m.error_no_active_profile());
 	}
 
 	// Never rejects : a failed pull falls back to defaults (and isn't cached).

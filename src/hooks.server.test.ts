@@ -214,7 +214,7 @@ describe("handle", () => {
 		expect(response.headers.get("content-security-policy")).toBe("sandbox");
 	});
 
-	it("exposes the user and the selected profile for a live session", async () => {
+	it("exposes the user and the main profile for a live session, whatever the old picker's cookie says", async () => {
 		session.read.mockReturnValue(storedSession());
 		session.profileId = 3;
 		const event = fakeEvent();
@@ -227,7 +227,7 @@ describe("handle", () => {
 			backend: null,
 			trusted: true,
 		});
-		expect(event.locals.profileId).toBe(3);
+		expect(event.locals.profileId).toBe(1);
 	});
 
 	it("goes signed-out for this request, keeping the session, when a refresh hits an upstream hiccup", async () => {

@@ -103,29 +103,19 @@ test("built-in backend: the admin switches to it and a new user signs up and sav
 	await page.getByLabel("Password", { exact: true }).fill(password);
 	await page.getByRole("button", { name: "Create account" }).click();
 
-	await expect(
-		page.getByRole("heading", { name: "Who's watching?" }),
-	).toBeVisible({
+	// No picker: a new account goes straight in, as one profile named after it.
+	await expect(page).not.toHaveURL(/\/auth\//, { timeout: 15_000 });
+
+	// The profile is edited in Settings; a save stays on the page with the new name.
+	await page.goto("/settings/profile");
+	await expect(page.getByLabel("Name")).toHaveValue(email.split("@")[0]);
+	await page.getByLabel("Name").fill("Built-in edited");
+	await page.getByRole("button", { name: "Save" }).click();
+	await expect(page).toHaveURL(/\/settings\/profile/);
+	await page.reload();
+	await expect(page.getByLabel("Name")).toHaveValue("Built-in edited", {
 		timeout: 15_000,
 	});
-	await page.getByRole("button", { name: "Add profile" }).click();
-	await page.getByRole("dialog").getByLabel("Name").fill("Built-in");
-	await page
-		.getByRole("dialog")
-		.getByRole("button", { name: "Create" })
-		.click();
-	await expect(page).not.toHaveURL(/\/profiles/, { timeout: 15_000 });
-
-	// A saved edit closes its dialog: the save redirects back to the same page.
-	await page.goto("/profiles");
-	await page.getByRole("button", { name: "Manage profiles" }).click();
-	await page.getByRole("button", { name: "Edit Built-in" }).click();
-	await page.getByRole("dialog").getByLabel("Name").fill("Built-in edited");
-	await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
-	await expect(page.getByRole("dialog")).toBeHidden({ timeout: 15_000 });
-	await expect(
-		page.getByText("Built-in edited", { exact: true }),
-	).toBeVisible();
 
 	const headers = { apikey: key, "content-type": "application/json" };
 	const token = await request.post(`${url}/auth/v1/token?grant_type=password`, {

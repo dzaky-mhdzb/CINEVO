@@ -193,9 +193,8 @@ asks every addon again. Set, it lives in Redis and survives both.
 
 A save made here clears its entry at once. One made in another Nuvio client
 (profiles, settings, home layout, collections) shows once the entry expires,
-within five minutes. Picking a profile and the PIN check always ask Nuvio.
-Library, watch progress and history are never cached: this server's database
-already holds them.
+within five minutes. Library, watch progress and history are never cached: this
+server's database already holds them.
 
 Redis is never the source of truth: while it is unreachable the server logs one
 warning a minute and asks the addons directly. Give it a memory cap and an

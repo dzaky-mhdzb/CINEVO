@@ -5,7 +5,7 @@
 	import MonitorDownIcon from "@lucide/svelte/icons/monitor-down";
 	import SettingsIcon from "@lucide/svelte/icons/settings";
 	import ShieldIcon from "@lucide/svelte/icons/shield";
-	import UsersIcon from "@lucide/svelte/icons/users";
+	import UserPenIcon from "@lucide/svelte/icons/user-pen";
 	import AccessCard from "#lib/account/access-card.svelte";
 	import { ACCOUNT_SECTIONS } from "#lib/account/sections.js";
 	import {
@@ -52,9 +52,9 @@
 
 	const appRows = $derived<NavRow[]>([
 		{
-			href: resolve("profiles"),
-			label: m.shell_switch_profile(),
-			icon: UsersIcon,
+			href: resolve("settings/profile"),
+			label: m.profiles_edit(),
+			icon: UserPenIcon,
 		},
 		...(canInstall
 			? [

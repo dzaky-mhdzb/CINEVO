@@ -11,7 +11,7 @@
 	import SearchIcon from "@lucide/svelte/icons/search";
 	import SettingsIcon from "@lucide/svelte/icons/settings";
 	import ShieldIcon from "@lucide/svelte/icons/shield";
-	import UsersIcon from "@lucide/svelte/icons/users";
+	import UserPenIcon from "@lucide/svelte/icons/user-pen";
 	import XIcon from "@lucide/svelte/icons/x";
 	import AccessExpired from "#lib/account/access-expired.svelte";
 	import PaymentReturn from "#lib/account/payment-return.svelte";
@@ -89,12 +89,7 @@
 			href: resolve("account"),
 			label: m.nav_profile(),
 			profile: data.profile,
-			also: [
-				resolve("settings"),
-				resolve("collections"),
-				resolve("downloads"),
-				resolve("profiles"),
-			],
+			also: [resolve("settings"), resolve("collections"), resolve("downloads")],
 		},
 	]);
 
@@ -414,8 +409,8 @@
                         <DropdownMenu.Group>
                             <DropdownMenu.Item>
                                 {#snippet child({ props })}
-                                    <a href={resolve("profiles")} {...props}
-                                        ><UsersIcon />{m.shell_switch_profile()}</a
+                                    <a href={resolve("settings/profile")} {...props}
+                                        ><UserPenIcon />{m.profiles_edit()}</a
                                     >
                                 {/snippet}
                             </DropdownMenu.Item>

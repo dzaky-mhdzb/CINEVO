@@ -41,8 +41,8 @@ its own.
   addons, activity and maintenance mode.
 - **Watch party**: friends watch in sync from a link, no account needed.
 - **Offline**: install it as an app and download titles for the plane.
-- **Profiles and themes**: per-profile library and progress, PINs, light and
-  dark, accent colours.
+- **Profile and themes**: your own name and avatar, light and dark, accent
+  colours.
 
 ## Screenshots
 
@@ -173,10 +173,10 @@ in sync. You can let guests control playback too. See
 <details>
 <summary><b>Library, profiles and offline</b></summary>
 
-- **Profiles** with an optional PIN, and an avatar from a set of built-in faces
-  or any image by link.
-- Library, continue watching and history per profile, kept on the server and in
-  step across open tabs.
+- **One profile per account**, with an avatar from a set of built-in faces or
+  any image by link.
+- Library, continue watching and history, kept on the server and in step across
+  open tabs.
 - **Collections**: your own folders of titles.
 - **Watch stats** and an editable history.
 - **Install as an app** (Chromium, Safari) and **download titles** to watch
@@ -276,7 +276,7 @@ Google, and the invite-only lock still applies.
 | [Player](docs/player.md)                               | Sources, subtitles, casting, diagnostics   |
 | [Watch party](docs/watch-party.md)                     | Hosting and joining                        |
 | [Downloads and offline](docs/downloads.md)             | Installing the app, offline viewing        |
-| [Profiles and settings](docs/profiles-and-settings.md) | Profiles, PINs, themes                     |
+| [Profiles and settings](docs/profiles-and-settings.md) | Profile, themes, About                     |
 | [Security](docs/security.md)                           | Sessions, the admin port, what to expose   |
 | [Troubleshooting](docs/troubleshooting.md)             | Common problems and fixes                  |
 

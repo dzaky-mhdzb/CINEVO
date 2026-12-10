@@ -626,14 +626,14 @@ class SyncStore {
 		}
 	}
 
-	/** Another tab switched the shared profile cookie: stop before any data crosses profiles. */
+	/** A tab still on a profile since merged away: stop before any data crosses profiles, and start over on the main one. */
 	#handleProfileMismatch(error: unknown, profileId: number): boolean {
 		if (!isHttpError(error, PROFILE_MISMATCH_STATUS)) {
 			return false;
 		}
 		if (this.#profileId === profileId) {
 			this.detach();
-			location.assign(resolve("profiles"));
+			location.assign(resolve("/(protected)/(app)"));
 		}
 		return true;
 	}

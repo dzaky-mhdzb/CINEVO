@@ -1,4 +1,5 @@
 import type { NuvioClient } from "#lib/nuvio/index.js";
+import { MAIN_PROFILE } from "#lib/nuvio/profile.js";
 import { requireProfile } from "#lib/server/guards.js";
 import { pinnedFetch } from "#lib/server/safe-fetch.js";
 import { CACHE, LOGGER } from "#lib/services/index.js";
@@ -47,8 +48,7 @@ export async function profileAddonRows(
 	return withPinned(await nuvio.addons.list(profileId), pinnedAddons());
 }
 
-/** The account's first profile: the one whose addons the others can share. */
-export const MAIN_PROFILE = 1;
+export { MAIN_PROFILE };
 
 /**
  * Whose addon list `profileId` uses: its own, or the main profile's when it is

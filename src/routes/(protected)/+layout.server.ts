@@ -2,11 +2,12 @@ import { redirect } from "@sveltejs/kit";
 import { BUILT_IN_MOUNT } from "#lib/backend/handler.js";
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
 import { imageUrlOrNull } from "#lib/core/url.js";
-import { safeColor, toProfileView } from "#lib/nuvio/profile.js";
+import { MAIN_PROFILE, safeColor, toProfileView } from "#lib/nuvio/profile.js";
 import { pullAvatars, pullProfiles } from "#lib/nuvio/profiles-data.js";
 import { adminUrl } from "#lib/server/admin-port.js";
-import { ADMIN, CACHE, SESSION } from "#lib/services/index.js";
+import { ADMIN, CACHE, LOGGER, SESSION } from "#lib/services/index.js";
 import { PAYMENTS } from "#lib/services/payments.service.js";
+import { ensureSingleProfile } from "#lib/userdata/single-profile.js";
 import { NUVIO_ADMIN_PORT, NUVIO_ADMIN_PUBLIC_URL } from "$app/env/private";
 import { resolve } from "$app/paths";
 import type { LayoutServerLoad } from "./$types";
@@ -80,7 +81,7 @@ export const load: LayoutServerLoad = async ({ locals, url, fetch }) => {
 	const nuvio = locals.nuvio.withFetch(fetch);
 	const cache = locals.services.get(CACHE);
 
-	// The profile list is load-bearing (you can't pick a profile without it) so
+	// The profile list is load-bearing (the app runs as its main profile) so
 	// this one is allowed to fail loudly : but it's still 12s-bounded, never a
 	// hang. Avatars are cosmetic: fall back to initials. Both are cached, so a
 	// warm page load waits on neither.
@@ -91,7 +92,27 @@ export const load: LayoutServerLoad = async ({ locals, url, fetch }) => {
 	if (profileList.status === "rejected") {
 		throw profileList.reason;
 	}
-	const profiles = profileList.value;
+	// One profile per account: a fresh account gets it, extra ones made before
+	// the picker went are folded into it. A failed merge keeps the main profile
+	// usable and tries again on the next load; without one there is nothing to
+	// show, so that failure is loud.
+	const profiles = await ensureSingleProfile(
+		locals,
+		nuvio,
+		profileList.value,
+	).catch((error: unknown) => {
+		if (
+			!profileList.value.some(
+				(profile) => profile.profile_index === MAIN_PROFILE,
+			)
+		) {
+			throw error;
+		}
+		locals.services
+			.get(LOGGER)
+			.warn("Profile merge failed; will retry", { error: String(error) });
+		return profileList.value;
+	});
 	const avatars = avatarList.status === "fulfilled" ? avatarList.value : [];
 
 	const catalog = new Map(avatars.map((entry) => [entry.id, entry]));

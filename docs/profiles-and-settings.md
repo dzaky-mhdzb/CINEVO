@@ -1,30 +1,32 @@
 # Profiles and settings
 
-## Profiles
+## Profile
 
-An account has up to six profiles, each with its own avatar. Picking one is
-required before the app will show you anything: library, progress, history,
-addons and settings are all per profile.
+Each account has one profile: there is no "who's watching" picker. The app goes
+straight in after sign-in, and a shared `/detail/...` link opened while signed
+out lands on that title after sign-in.
 
-A shared link carries through the picker. Open someone's `/detail/...` link
-while signed out and you land on sign-in, then the profile picker, then **that
-title** — not a generic home feed.
+A new account gets its profile on its first visit, named after the account (the
+username, or the part of the email before the @). Change its name, avatar and
+colour under **Settings → Profile**, or **Edit profile** in the avatar menu.
 
-Switching profile is a full switch: the local sync mirror is scoped per profile,
-and tabs on one profile never see another profile's state.
-
-The pick is remembered on this browser for 30 days, or only until the browser
-restarts with **Remember this profile on this browser** turned off under the
-picker (a per-browser choice).
+An account on the built-in backend that still has more than one profile (made
+before the picker was removed) has them folded into the main one on its next
+visit: their library, watch progress and history (where two profiles have the
+same title, the newer copy wins), their own addons and their collections. The
+other profiles are then deleted. It runs once, and a failure leaves everything
+in place to try again on the next visit. An account on another Nuvio backend is
+never merged: its other apps still use those profiles, and the web app uses the
+first one.
 
 ### Avatars
 
 A profile's avatar is one of the built-in faces, or a picture of your own by
 link: paste an `https://` image address under **Or use an image link** in the
-new-profile or edit dialog, and a preview shows what it will look like. A link
-and a built-in face replace each other: picking a face clears the link, and a
-link wins over a face. Only `https://` links are taken, since the site's own
-pages are served over https and a browser blocks plain-http images on them. The
+profile settings, and a preview shows what it will look like. A link and a
+built-in face replace each other: picking a face clears the link, and a link
+wins over a face. Only `https://` links are taken, since the site's own pages
+are served over https and a browser blocks plain-http images on them. The
 picture loads from wherever the link points, so if that site removes it or
 refuses to serve it to other sites, the profile falls back to its colour and
 initial.
@@ -35,17 +37,16 @@ files in `src/lib/backend/avatars/`. To change the set, edit the seeds in
 `scripts/avatars.ts` and run `bun scripts/avatars.ts`. Profiles saved with the
 shape avatars of earlier versions show one of the faces instead.
 
-### Main profile
+### Addons
 
-The account's first profile is its **main profile**, marked so in the picker.
-Every profile gets the same addons: the list the admin pins (see
+Every account gets the same addons: the list the admin pins (see
 [Addons](addons)).
 
 ## Settings
 
-Settings live on the server, per profile, so they follow you between devices.
-They are split into sections, each its own page (`/settings/playback`), so it
-survives back/forward and can be linked to. Account works the same way
+Settings live on the server, so they follow you between devices. They are split
+into sections, each its own page (`/settings/playback`), so it survives
+back/forward and can be linked to. Account works the same way
 (`/account/history`).
 
 The section switcher lives in the app header: on Settings the main navigation
@@ -54,6 +55,12 @@ bar's worth of height, and the row you are navigating within is the one under
 your cursor. Bare `/settings` is the list of sections, which is what a phone
 navigates by: below the `md` breakpoint the header hides its navigation
 entirely, and each section has a way back to the list.
+
+### About
+
+Links to the community Discord and the source code on GitHub. Both are set in
+`src/lib/core/brand.ts` (`DISCORD_URL`, `SOURCE_URL`); a null `DISCORD_URL`
+hides the Discord row.
 
 ### Appearance
 

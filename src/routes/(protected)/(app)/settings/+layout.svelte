@@ -51,6 +51,8 @@
 		),
 	);
 	const intro: Record<string, () => string> = {
+		profile: m.settings_profile_description,
+		about: m.settings_about_description,
 		appearance: m.settings_appearance_description,
 		home: m.settings_home_description,
 		playback: m.settings_playback_description,

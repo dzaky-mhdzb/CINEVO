@@ -69,7 +69,7 @@ function byId<T extends Keyed>(entries: T[]): T[] {
  * Every Nuvio client and a few third-party tools write this blob, and the
  * pages key their lists by id: a repeated or missing id throws at render.
  */
-function normalizeCollections(raw: unknown): Collection[] {
+export function normalizeCollections(raw: unknown): Collection[] {
 	let list = raw;
 	if (typeof raw === "string") {
 		try {

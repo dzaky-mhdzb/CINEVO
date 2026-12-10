@@ -46,10 +46,9 @@ Sign in with the username (or email) and password. The session is stored in an
 `httpOnly` cookie and refreshed on the server when its access token expires.
 Signing out clears it.
 
-Each account has up to six profiles, each with its own library, watch progress,
-history and settings. After sign-in you get the profile picker; the choice is
-remembered in a second cookie, and everything the app shows afterwards is scoped
-to it. Switch profile from the avatar menu in the header.
+Each account has one profile, with its library, watch progress, history and
+settings. After sign-in the app goes straight in; the profile's name and avatar
+are changed under Settings → Profile.
 
 ## 5. Find something
 

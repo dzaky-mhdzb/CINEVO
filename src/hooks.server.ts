@@ -28,6 +28,7 @@ import { m } from "#lib/i18n/index.js";
 import { i18nHandle } from "#lib/i18n/server.js";
 import { backendOrigin } from "#lib/nuvio/backend.js";
 import { NuvioApiError } from "#lib/nuvio/index.js";
+import { MAIN_PROFILE } from "#lib/nuvio/profile.js";
 import {
 	isAdminPath,
 	servedOnAdminPort,
@@ -502,7 +503,8 @@ export const appHandle: Handle = async ({ event, resolve }) => {
 				trusted: isDefaultBackend(stored.backend, policy),
 			}
 		: null;
-	event.locals.profileId = stored ? session.readProfileId() : null;
+	// One profile per account (see `ensureSingleProfile`): always the main one.
+	event.locals.profileId = stored ? MAIN_PROFILE : null;
 	event.locals.accessExpired = accessExpired(services, stored);
 	event.locals.nuvio = session.createNuvioClient(
 		event.fetch,

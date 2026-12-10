@@ -20,6 +20,9 @@ export const APP_SLUG = "cinevo";
  */
 export const SOURCE_URL = "https://github.com/dzaky-mhdzb/CINEVO";
 
+/** The community server, linked from Settings → About. Null: no link. */
+export const DISCORD_URL: string | null = "https://discord.gg/gmJuTHVfTP";
+
 /**
  * Where this build's desktop app installers are downloaded from (a GitHub
  * `releases/latest/download` URL). Null: no desktop app is published, and the

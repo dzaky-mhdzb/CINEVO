@@ -1122,13 +1122,13 @@ describe("profile switched in another tab", () => {
 		expect(remote.flushWrites.mock.calls[0][0]).toMatchObject({ profileId: 2 });
 	});
 
-	it("stops and sends the user to the picker instead of applying the other profile's data", async () => {
+	it("stops and starts over on the main profile instead of applying the other profile's data", async () => {
 		await sync.attach(1, USER_A);
 		await sync.sync();
 		remote.syncDeltas.mockRejectedValue(profileMismatch());
 
 		await sync.sync();
-		expect(assign).toHaveBeenCalledWith("/profiles");
+		expect(assign).toHaveBeenCalledWith("//(protected)/(app)");
 		expect(sync.ready).toBe(false);
 		expect(lastStream().readyState).toBe(FakeEventSource.CLOSED);
 	});
@@ -1138,7 +1138,7 @@ describe("profile switched in another tab", () => {
 		remote.flushWrites.mockRejectedValue(profileMismatch());
 		addToLibrary(sync, "tt1");
 		await sync.flushNow();
-		expect(assign).toHaveBeenCalledWith("/profiles");
+		expect(assign).toHaveBeenCalledWith("//(protected)/(app)");
 
 		remote.flushWrites.mockReset().mockResolvedValue({ ok: true });
 		sync = await freshStore();

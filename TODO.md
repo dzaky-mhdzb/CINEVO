@@ -2,6 +2,14 @@
 
 ## Open
 
+- [ ] **One profile per account: watch the merge on the live site.** The picker
+      is gone; a fresh account gets profile 1 named after it, and a built-in
+      account with more profiles has them folded into profile 1 on its next
+      visit (library/progress/history newer-wins, own addons, collections), then
+      deleted (`#lib/userdata/single-profile.ts`, unit-tested; checked on a
+      throwaway dev instance with three seeded profiles and a fresh sign-up).
+      Not done: the e2e run (needs Docker), and a look at the VPS log for
+      `Merged profiles into the main one` / `Profile merge failed` after deploy.
 - [ ] **Google sign-in: try the Google-only rule on the live site.** A
       Google-linked account refuses the password grant (`google_account`), gets
       no reset email, can't change its password, and confirms deleting itself
