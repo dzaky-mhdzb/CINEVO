@@ -1,8 +1,10 @@
 <script lang="ts">
+	import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
 	import DownloadIcon from "@lucide/svelte/icons/download";
 	import LayersIcon from "@lucide/svelte/icons/layers";
 	import LogOutIcon from "@lucide/svelte/icons/log-out";
 	import MonitorDownIcon from "@lucide/svelte/icons/monitor-down";
+	import PencilIcon from "@lucide/svelte/icons/pencil";
 	import SettingsIcon from "@lucide/svelte/icons/settings";
 	import ShieldIcon from "@lucide/svelte/icons/shield";
 	import UserPenIcon from "@lucide/svelte/icons/user-pen";
@@ -38,6 +40,11 @@
 	// no room for.
 	const placeRows: NavRow[] = [
 		{
+			href: resolve("settings/profile"),
+			label: m.profiles_edit(),
+			icon: UserPenIcon,
+		},
+		{
 			href: resolve("collections"),
 			label: m.nav_collections(),
 			icon: LayersIcon,
@@ -51,11 +58,6 @@
 	];
 
 	const appRows = $derived<NavRow[]>([
-		{
-			href: resolve("settings/profile"),
-			label: m.profiles_edit(),
-			icon: UserPenIcon,
-		},
 		...(canInstall
 			? [
 					{
@@ -72,23 +74,36 @@
 </script>
 
 <div class="flex flex-col gap-6">
-  <div class="flex items-center gap-4">
-    <span
-      class="size-16 shrink-0 overflow-hidden rounded-full ring-1 ring-white/10"
-    >
-      <ProfileAvatar profile={data.profile} />
+  <!-- The way in to the profile's name and picture: there is no picker any more. -->
+  <a
+    href={resolve("settings/profile")}
+    class="-m-2 flex items-center gap-4 rounded-2xl p-2 transition-colors active:bg-foreground/5"
+  >
+    <span class="relative size-16 shrink-0">
+      <span
+        class="block size-full overflow-hidden rounded-full ring-1 ring-white/10"
+      >
+        <ProfileAvatar profile={data.profile} />
+      </span>
+      <span
+        class="absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background"
+      >
+        <PencilIcon class="size-3" />
+        <span class="sr-only">{m.profiles_edit()}</span>
+      </span>
     </span>
-    <div class="flex min-w-0 flex-col">
+    <span class="flex min-w-0 flex-1 flex-col">
       <h1 class="truncate text-3xl font-medium tracking-tight">
         {data.profile.name}
       </h1>
       {#if data.user?.email}
-        <p class="truncate text-sm text-muted-foreground">
+        <span class="truncate text-sm text-muted-foreground">
           {data.user.email}
-        </p>
+        </span>
       {/if}
-    </div>
-  </div>
+    </span>
+    <ChevronRightIcon class="size-5 shrink-0 text-muted-foreground" />
+  </a>
   {#if data.access && !data.access.free}
     <!-- Free for now: no period runs, nothing to buy or redeem. -->
     <AccessCard
@@ -107,7 +122,9 @@
       icon: entry.icon,
     }))}
   />
-  <NavGroup title={m.account_group_app()} rows={appRows} />
+  {#if appRows.length > 0}
+    <NavGroup title={m.account_group_app()} rows={appRows} />
+  {/if}
   <form {...signOut.for("account-menu")}>
     <Button
       type="submit"
