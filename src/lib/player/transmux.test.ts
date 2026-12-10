@@ -79,19 +79,27 @@ describe("seekRestart", () => {
 	const ranges = [KEPT, PIPELINE];
 
 	it("restarts at a target nothing holds", () => {
-		expect(seekRestart(ranges, 200, 300, 600)).toBe(200);
+		expect(seekRestart(ranges, 200, 330, 600)).toBe(200);
 	});
 
 	it("leaves a target in the pipeline's own range alone", () => {
-		expect(seekRestart(ranges, 320, 300, 600)).toBeNull();
+		expect(seekRestart(ranges, 320, 330, 600)).toBeNull();
+	});
+
+	// The browser drops media behind the playhead as the film plays, the
+	// keyframe the pipeline started from included: a stall on a slow network
+	// must not read the pipeline's own range as media left behind.
+	it("knows its own range once the browser dropped where it started", () => {
+		const played = [{ start: 1190, end: 1230 }];
+		expect(seekRestart(played, 1229.9, 1230, 7200)).toBeNull();
 	});
 
 	it("plays a kept range at once and carries on from its end", () => {
-		expect(seekRestart(ranges, 120, 300, 600)).toBe(160);
+		expect(seekRestart(ranges, 120, 330, 600)).toBe(160);
 	});
 
 	it("needs nothing past a kept range that reaches the end", () => {
-		expect(seekRestart([{ start: 550, end: 599.8 }], 560, 300, 600)).toBeNull();
+		expect(seekRestart([{ start: 550, end: 599.8 }], 560, 330, 600)).toBeNull();
 	});
 
 	it("restarts when no pipeline runs yet", () => {

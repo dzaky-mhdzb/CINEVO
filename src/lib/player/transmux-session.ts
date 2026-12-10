@@ -191,10 +191,13 @@ export class TransmuxSession {
 	/** The time the running pipeline was started for, until its data lands. */
 	#pendingTarget: number | null = null;
 	#attached: Attachment | null = null;
-	/** Where the running pipeline's output begins (its keyframe). */
-	#pipelineFrom: number | null = null;
-	/** Where its range ends, as of the last append. */
-	#pipelineEnd = 0;
+	/**
+	 * Where the running pipeline writes next: the end of its range as of the
+	 * last append. Followed append by append, never found again from where it
+	 * started, since the browser drops media behind the playhead (its start
+	 * included) as the film plays. `null` before the first pipeline.
+	 */
+	#writeHead: number | null = null;
 	/** Where the media kept ahead of it begins: it stops rewriting there. */
 	#keptFrom = Number.POSITIVE_INFINITY;
 	/** Set while a seek settles: the running pipeline holds its downloads. */
@@ -250,9 +253,15 @@ export class TransmuxSession {
 			}, SEEK_SETTLE_MS);
 		};
 		// Playback ran to the end of media kept from before, past which the
-		// pipeline isn't writing: carry on from there.
+		// pipeline isn't writing: carry on from there. A playhead in no range
+		// is the pipeline just behind (a slow network): it is coming, and
+		// restarting it would only throw its download away.
 		const onWaiting = () => {
-			if (!el.seeking && this.#pendingTarget === null) {
+			if (
+				!el.seeking &&
+				this.#pendingTarget === null &&
+				rangeAt(timeRanges(el.buffered), el.currentTime)
+			) {
 				this.#seekTo(el);
 			}
 		};
@@ -325,7 +334,7 @@ export class TransmuxSession {
 		const spans = evictable(
 			timeRanges(buffer.buffered),
 			el.currentTime,
-			this.#pipelineEnd,
+			this.#writeHead ?? Number.POSITIVE_INFINITY,
 			KEEP_BEHIND_SECONDS,
 		);
 		for (const span of spans) {
@@ -344,7 +353,7 @@ export class TransmuxSession {
 		const at = seekRestart(
 			timeRanges(el.buffered),
 			el.currentTime,
-			this.#pipelineFrom,
+			this.#writeHead,
 			this.#opened.duration,
 		);
 		if (at !== null) {
@@ -355,12 +364,12 @@ export class TransmuxSession {
 
 	/** After an append: follow the pipeline's range, and skip kept media. */
 	#track(buffer: SourceBuffer, mine: number) {
-		if (this.#pipelineFrom === null) {
+		if (this.#writeHead === null) {
 			return;
 		}
-		const range = rangeAt(timeRanges(buffer.buffered), this.#pipelineFrom);
+		const range = rangeAt(timeRanges(buffer.buffered), this.#writeHead);
 		if (range) {
-			this.#pipelineEnd = range.end;
+			this.#writeHead = range.end;
 		}
 		const merged = mergedInto(range, this.#keptFrom);
 		if (merged !== null && mine === this.#generation) {
@@ -496,9 +505,8 @@ export class TransmuxSession {
 		// Its output lands in (or after) whatever is buffered at `start`, and
 		// stops rewriting where the next media kept from before begins.
 		const ranges = timeRanges(attached.buffer.buffered);
-		this.#pipelineFrom = start;
-		this.#pipelineEnd = rangeAt(ranges, start)?.end ?? start;
-		this.#keptFrom = nextRangeStart(ranges, this.#pipelineEnd);
+		this.#writeHead = rangeAt(ranges, start)?.end ?? start;
+		this.#keptFrom = nextRangeStart(ranges, this.#writeHead);
 		playerLog("seek: keyframe", { target: time, keyframe: start });
 		const conversion = await this.#convert(attached.el, plan, start, mine);
 		if (mine !== this.#generation) {

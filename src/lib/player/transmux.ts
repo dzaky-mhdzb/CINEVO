@@ -57,18 +57,18 @@ const END_TOLERANCE = 0.5;
 
 /**
  * What a seek to `target` asks of the pipeline, which keeps what it buffered
- * before (a seek back into it plays at once) and writes the range starting at
- * `pipelineFrom`:
+ * before (a seek back into it plays at once) and writes next at `writeHead`:
  * - `target` is in no range: restart there;
- * - `target` is in an earlier range the pipeline no longer writes: restart at
- *   that range's end, so playback runs on past it without refetching it;
- * - `target` is in the pipeline's own range (or a range reaching the end of
- *   the film): nothing to do.
+ * - `target` is in a range the pipeline isn't writing (one it left behind):
+ *   restart at that range's end, so playback runs on past it without
+ *   refetching it;
+ * - `target` is in the range the pipeline is writing (or a range reaching the
+ *   end of the film): nothing to do.
  */
 export function seekRestart(
 	ranges: readonly TimeRange[],
 	target: number,
-	pipelineFrom: number | null,
+	writeHead: number | null,
 	duration: number,
 ): number | null {
 	const range = rangeAt(ranges, target);
@@ -76,9 +76,9 @@ export function seekRestart(
 		return target;
 	}
 	const writing =
-		pipelineFrom !== null &&
-		range.start <= pipelineFrom + START_TOLERANCE &&
-		range.end >= pipelineFrom;
+		writeHead !== null &&
+		range.start <= writeHead + START_TOLERANCE &&
+		range.end >= writeHead;
 	if (writing || range.end >= duration - END_TOLERANCE) {
 		return null;
 	}
@@ -114,13 +114,13 @@ export function nextRangeStart(
 
 /**
  * The spans to drop when the buffer is full: what lies more than `behind`
- * seconds behind the playhead, and media kept past the pipeline's own range
- * (`pipelineEnd`), which it will rewrite when it gets there anyway.
+ * seconds behind the playhead, and media kept past where the pipeline writes
+ * (`writeHead`), which it will rewrite when it gets there anyway.
  */
 export function evictable(
 	ranges: readonly TimeRange[],
 	currentTime: number,
-	pipelineEnd: number,
+	writeHead: number,
 	behind: number,
 ): TimeRange[] {
 	const spans: TimeRange[] = [];
@@ -128,9 +128,9 @@ export function evictable(
 	if (ranges.some((range) => range.start < cutoff)) {
 		spans.push({ start: 0, end: cutoff });
 	}
-	if (ranges.some((range) => range.end > pipelineEnd + END_TOLERANCE)) {
+	if (ranges.some((range) => range.end > writeHead + END_TOLERANCE)) {
 		spans.push({
-			start: pipelineEnd + END_TOLERANCE,
+			start: writeHead + END_TOLERANCE,
 			end: Number.POSITIVE_INFINITY,
 		});
 	}
