@@ -74,7 +74,7 @@
 		<div class="flex flex-col gap-3 sm:flex-row">
 			<form {...approveDevice} class="contents">
 				<input {...approveDevice.fields.code.as("hidden", data.pending.code)} />
-				<Button type="submit" class="h-11 flex-1 rounded-lg" disabled={approveDevice.pending > 0}>
+				<Button type="submit" class="h-11 rounded-lg sm:flex-1" disabled={approveDevice.pending > 0}>
 					{#if approveDevice.pending > 0}
 						<Spinner data-icon="inline-start" />
 					{/if}
@@ -83,7 +83,7 @@
 			</form>
 			<form {...denyDevice} class="contents">
 				<input {...denyDevice.fields.code.as("hidden", data.pending.code)} />
-				<Button type="submit" variant="secondary" class="h-11 flex-1 rounded-lg">{m.link_deny()}</Button>
+				<Button type="submit" variant="secondary" class="h-11 rounded-lg sm:flex-1">{m.link_deny()}</Button>
 			</form>
 		</div>
 	{:else}
