@@ -40,6 +40,7 @@ export function createPlaybackDiagnostics(deps: {
 		video: deps.video,
 		duration: () => deps.transport.duration,
 		currentTime: () => deps.transport.currentTime,
+		startTime: deps.startTime,
 		onProgress: deps.onProgress,
 	});
 

@@ -37,6 +37,7 @@
 	import { cn } from "#lib/utils.js";
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
+	import { page } from "$app/state";
 	import {
 		lastPlayed,
 		playbackHandoff,
@@ -268,8 +269,11 @@
 		// Not playable here still goes to the player: it owns the "can't play in
 		// the browser" screen, with the external-player link and the copy
 		// fallback. The (watch) layout closes the drawer on `afterNavigate`.
+		// Switching source from the player replaces its history entry, so Back
+		// never steps into the source it just left.
 		void goto(
 			`${resolve(`player/${type}/${encodeURIComponent(videoId)}`)}?stream=${key}`,
+			{ replaceState: Boolean(page.route.id?.includes("/player/")) },
 		);
 	}
 

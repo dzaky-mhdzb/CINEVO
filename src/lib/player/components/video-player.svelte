@@ -421,6 +421,7 @@
 
 	function onReady() {
 		started = true;
+		progress.begin();
 		transport.loading = false;
 		transport.ended = false;
 		captions.trySelectPreferred();

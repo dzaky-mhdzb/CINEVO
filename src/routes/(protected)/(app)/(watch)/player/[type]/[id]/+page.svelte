@@ -53,6 +53,7 @@
 		resumeRowFor,
 		titleProgressFor,
 	} from "#lib/watch/playback-context.js";
+	import { createPlayerExit } from "#lib/watch/player-exit.svelte.js";
 	import { sourcesPanel } from "#lib/watch/sources-panel.svelte.js";
 	import {
 		describeStream,
@@ -157,7 +158,7 @@
 	function playVideo(videoId: string) {
 		episodesOpen = false;
 		bingeFrom = null;
-		void goto(playerHref(videoId));
+		void goto(playerHref(videoId), { replaceState: true });
 	}
 
 	// A finished download of this video plays from disk, whatever was picked.
@@ -515,7 +516,7 @@
 		cancelUpNext();
 		if (target) {
 			bingeFrom = selection;
-			void goto(playerHref(target.videoId));
+			void goto(playerHref(target.videoId), { replaceState: true });
 		}
 	}
 
@@ -579,18 +580,15 @@
 		return cancelUpNext;
 	});
 
-	// Leaving the player always lands on this title's detail page. `history.back()`
-	// is a guess : it can bounce to whatever was open before, or out of the app
-	// when the player was opened directly : and the old fallback used the *video*
-	// id, so an episode (`tt0903747:1:1`) built a detail URL for a title that
-	// doesn't exist. `replaceState` so the player doesn't sit in the history for
-	// the browser's own back button to return to.
+	// Leaving lands on this title's detail page, without leaving the player in
+	// the history for a Back to reopen.
+	const exit = createPlayerExit();
 	function goBack() {
-		void goto(
+		exit.leave(
 			resolve(
 				`detail/${encodeURIComponent(context.metaType)}/${encodeURIComponent(context.contentId)}`,
 			),
-			{ replaceState: true },
+			context.contentId,
 		);
 	}
 
