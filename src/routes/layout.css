@@ -538,3 +538,86 @@
 [data-slot="drawer-content"] {
 	background-color: color-mix(in oklch, var(--background) 94%, transparent);
 }
+
+/* TV mode (`html[data-tv]`, see #lib/tv): a 10-foot screen read from the
+   sofa and driven by a remote. Written for old TV browsers too (Tizen and webOS
+   ship Chrome 6x-8x): no `:focus-visible`, `:has()`, `scale` or logical
+   properties here, since an unknown one drops the whole rule. */
+
+/* Everything is sized in rem, so one root size scales the whole UI: about
+   1.35x a laptop's proportions. Media queries keep measuring in the browser's
+   own 16px rem, so the breakpoints don't move. */
+html[data-tv] {
+	font-size: clamp(16px, 1.5vw, 32px);
+}
+
+/* On-screen stand-ins for a key the remote has (Back). */
+html[data-tv] [data-tv-hide] {
+	display: none;
+}
+
+/* Overscan: a TV can crop the edges of the picture, so content keeps 5% in. */
+html[data-tv] #main-content:not(.p-0),
+html[data-tv] [data-tv-gutter] {
+	padding-left: 5vw;
+	padding-right: 5vw;
+}
+
+/* The focused control is the only cursor there is. A ring in the text colour
+   (white on dark, black on light) reads on any accent and any artwork, with a
+   halo of the page colour to lift it off a bright poster. `:focus`, not
+   `:focus-visible`: there is no pointer to tell apart, and old TV browsers
+   don't know the latter. `<main>` (focused for screen readers after a
+   navigation) and the player's surface never show it. */
+html[data-tv] :focus:not([tabindex="-1"]):not([data-remote-surface]) {
+	outline: 0.25rem solid var(--foreground);
+	outline-offset: 0.25rem;
+	box-shadow: 0 0 0 0.5rem
+		color-mix(in oklch, var(--background) 55%, transparent);
+}
+
+/* Poster rails. The tile paints with `content-visibility: auto`, which clips
+   anything drawn outside it, so the ring sits on the artwork's own edge, and
+   the focused tile lifts a little: it reads from across the room. */
+html[data-tv] [data-rail-track] .group\/poster:focus {
+	outline: none;
+	box-shadow: none;
+}
+html[data-tv] [data-rail-track] > * {
+	transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+html[data-tv] [data-rail-track] > :focus-within {
+	transform: scale(1.04);
+}
+html[data-tv] [data-rail-track] {
+	/* Room for the lift, which the row's scroller would otherwise clip. */
+	padding-top: 0.75rem;
+	padding-bottom: 0.75rem;
+	margin-top: -0.75rem;
+	margin-bottom: -0.75rem;
+}
+html[data-tv] [data-tv-frame]::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+}
+html[data-tv] :focus [data-tv-frame]::after {
+	box-shadow: inset 0 0 0 0.25rem var(--foreground);
+}
+/* Any other card in a rail (Continue watching): the ring inside its edge. */
+html[data-tv] [data-rail-track] :focus:not(.group\/poster) {
+	outline-offset: -0.25rem;
+	box-shadow: none;
+}
+
+/* The off-screen tiles' size guess, in rem so it follows the scaled tile. */
+html[data-tv] .content-auto-poster {
+	contain-intrinsic-size: auto 10rem auto 17.875rem;
+}
+@media (width >= 40rem) {
+	html[data-tv] .content-auto-poster {
+		contain-intrinsic-size: auto 11rem auto 19.375rem;
+	}
+}

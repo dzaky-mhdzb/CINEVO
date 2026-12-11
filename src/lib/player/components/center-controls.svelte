@@ -46,6 +46,7 @@
             ? m.common_play()
             : m.player_pause()}
         onclick={onTogglePlay}
+        data-remote-entry
         class="pointer-events-auto size-16 rounded-full bg-black/40 shadow-lg ring-1 ring-white/20 backdrop-blur-md transition hover:scale-105 hover:bg-black/55 sm:size-18 [&_svg]:size-11 sm:[&_svg]:size-12"
       >
         {#if transport.ended}

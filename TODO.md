@@ -2,6 +2,37 @@
 
 ## Open
 
+- [ ] **TV mode: try it on a real TV with a remote.** Phase 1 of TV support
+      (`#lib/tv`): arrow keys move focus to the nearest control (rails keep Left
+      / Right for their own row), a big focus ring, the window follows focus,
+      Back (GoBack / Tizen 10009 / webOS 461 / Backspace) closes an open
+      overlay, then the player's controls, then goes back. Player: OK plays /
+      pauses, Up / Down bring up the controls, media keys work. On by UA
+      detection or Settings → Appearance → TV mode (per browser). Checked with a
+      keyboard in a dev instance with a real addon; unit-tested. Not done: a
+      real TV browser (Tizen, webOS, Android TV), its codecs, and an e2e spec
+      (needs Docker). The 10-foot look (`layout.css`, TV mode section): one root
+      size scales the UI ~1.35x, 5% overscan gutters, one white focus ring, the
+      focused poster lifts, the hero stays whole while its buttons have focus,
+      the detail page's Back button hides. Written without `:focus-visible` /
+      `:has()` for old TV browsers: check one. Not done: the player's own bars
+      still sit near the screen edge. Next phase: maybe an Android TV wrapper.
+
+- [ ] **QR sign-in: try it with a real phone camera and a real TV.** A TV or
+      laptop opens `/auth/qr` (a TV in TV mode lands there from the sign-in
+      page; a laptop has the "Sign in with a QR code" button), shows a QR and an
+      8-letter code; a phone signed in to this server opens `/link?code=…` (or
+      Account → "Sign in a TV or computer" and types it), taps Approve, and the
+      device's 2 s poll of `/auth/qr/status` signs it in with a session of its
+      own (`BuiltInBackend.deviceSignIn`, never a copy of the phone's rotating
+      tokens). Codes live 10 min, in memory (`#lib/device-link`), handed out
+      once; rate-limited per address and per account. Only for accounts on the
+      built-in backend (the live default). Checked end to end on a dev instance
+      (curl as the TV, the browser as the phone, and the reverse); unit-tested.
+      Not done: an e2e spec, a real camera scan, `NUVIO_PUBLIC_URL` set on the
+      VPS so the QR points at cinevo.my.id (it falls back to the request's
+      origin).
+
 - [ ] **One profile per account: watch the merge on the live site.** The picker
       is gone; a fresh account gets profile 1 named after it, and a built-in
       account with more profiles has them folded into profile 1 on its next

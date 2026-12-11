@@ -7,6 +7,7 @@
 	import PencilIcon from "@lucide/svelte/icons/pencil";
 	import SettingsIcon from "@lucide/svelte/icons/settings";
 	import ShieldIcon from "@lucide/svelte/icons/shield";
+	import TvIcon from "@lucide/svelte/icons/tv";
 	import UserPenIcon from "@lucide/svelte/icons/user-pen";
 	import AccessCard from "#lib/account/access-card.svelte";
 	import { ACCOUNT_SECTIONS } from "#lib/account/sections.js";
@@ -56,6 +57,13 @@
 		},
 		{ href: resolve("settings"), label: m.nav_settings(), icon: SettingsIcon },
 	];
+	// Approves the QR code a TV or a computer shows (`auth/qr`): only an
+	// account on this server can vouch for a device.
+	const linkRows = $derived<NavRow[]>(
+		data.onBuiltIn
+			? [{ href: resolve("link"), label: m.link_title(), icon: TvIcon }]
+			: [],
+	);
 
 	const appRows = $derived<NavRow[]>([
 		...(canInstall
@@ -112,7 +120,7 @@
       packages={data.packages}
     />
   {/if}
-  <NavGroup rows={placeRows} />
+  <NavGroup rows={[...placeRows, ...linkRows]} />
   <NavGroup
     title={m.nav_account()}
     rows={ACCOUNT_SECTIONS.map((entry) => ({

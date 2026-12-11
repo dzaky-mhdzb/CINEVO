@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { normalizeEmail } from "#lib/admin/admin-data.js";
+import { canSignIn, normalizeEmail } from "#lib/admin/admin-data.js";
 import {
 	backendPolicy,
 	emailConfirmationRequired,
@@ -227,6 +227,30 @@ export class BuiltInBackend implements LocalBackend {
 			},
 			identity,
 		);
+	}
+
+	/**
+	 * A new session for an account another of its sessions vouched for (a
+	 * phone approving a TV's QR code). The same gate as a password sign-in:
+	 * an account that is gone, suspended or kept out by the instance lock is
+	 * refused.
+	 */
+	deviceSignIn(userId: string): ExternalSignIn {
+		const user = this.#accounts.userById(userId);
+		if (!user) {
+			return { ok: false, reason: "denied" };
+		}
+		const isAdmin = this.collaborators.admin.isAdmin(user.email, true);
+		if (user.suspended_at !== null && !isAdmin) {
+			return { ok: false, reason: "suspended" };
+		}
+		if (!canSignIn(this.#store.db(), user.email, isAdmin)) {
+			return { ok: false, reason: "denied" };
+		}
+		return {
+			ok: true,
+			session: this.#auth.session(user, this.#accounts.createSession(user.id)),
+		};
 	}
 
 	/** How the account signs in: an account linked to Google does so through Google only. */

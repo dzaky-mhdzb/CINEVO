@@ -414,8 +414,10 @@
 
 <div class="relative">
     <!-- `dark`: it always sits on the hero, which is dark media in both themes. -->
+    <!-- `data-tv-hide`: a remote has its own Back key. -->
     <button
         type="button"
+        data-tv-hide
         onclick={() => history.back()}
         class="dark absolute top-20 left-0 z-10 flex items-center gap-1.5 rounded-lg bg-background/80 px-3 py-1.5 text-sm font-medium text-foreground ring-1 ring-border backdrop-blur-md transition-colors hover:bg-background"
     >
@@ -439,7 +441,9 @@
         <!-- Mirrors `MediaHero`'s own box exactly so the real hero doesn't jump
 		     the page when it lands. -->
         <div class="mx-[calc(50%-50vw)] -mt-(--shell-top) min-h-[72vh]" aria-hidden="true">
-            <div class="mx-auto flex items-end gap-8 px-6 pt-32 pb-12 max-md:min-h-[88svh] lg:pb-14">
+            <div
+              data-tv-gutter
+              class="mx-auto flex items-end gap-8 px-6 pt-32 pb-12 max-md:min-h-[88svh] lg:pb-14">
                 <div class="hidden w-52 shrink-0 lg:block">
                     <div class="skeleton aspect-2/3 w-full rounded-2xl"></div>
                 </div>

@@ -237,6 +237,7 @@
       data-sveltekit-preload-data={preload}
     >
       <div
+        data-tv-frame
         class={cn(
           "relative overflow-hidden rounded-xl bg-muted ring-1 ring-border transition-shadow duration-200 ease-out dark:ring-white/10",
           "group-hover/poster:ring-foreground/30 dark:group-hover/poster:ring-white/30",

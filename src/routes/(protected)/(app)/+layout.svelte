@@ -270,6 +270,7 @@
         )}
     >
         <div
+            data-tv-gutter
             class={cn(
                 "flex h-14 items-center gap-3 transition-[padding] duration-300 md:gap-6",
                 scrolled ? "px-2" : "px-4 md:px-6",

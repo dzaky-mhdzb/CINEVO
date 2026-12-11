@@ -221,6 +221,7 @@
               {#if autoOpened && onResume}
                 <Button
                   size="lg"
+                  data-remote-entry
                   onclick={onResume}
                   class="gap-2 rounded-full font-semibold"
                 >
@@ -232,6 +233,7 @@
               {:else}
                 <Button
                   size="lg"
+                  data-remote-entry
                   onclick={onClose}
                   class="gap-2 rounded-full font-semibold"
                 >

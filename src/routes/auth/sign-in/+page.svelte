@@ -2,6 +2,7 @@
 	import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
 	import EyeIcon from "@lucide/svelte/icons/eye";
 	import EyeOffIcon from "@lucide/svelte/icons/eye-off";
+	import QrCodeIcon from "@lucide/svelte/icons/qr-code";
 	import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
 	import * as Alert from "#lib/components/ui/alert/index.js";
 	import { Button } from "#lib/components/ui/button/index.js";
@@ -11,6 +12,8 @@
 	import { Spinner } from "#lib/components/ui/spinner/index.js";
 	import { m } from "#lib/i18n/index.js";
 	import { NUVIO_WEBSITE_URL } from "#lib/nuvio/index.js";
+	import { tvMode } from "#lib/tv/tv-mode.svelte.js";
+	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import { signIn } from "../auth.remote.ts";
@@ -38,6 +41,25 @@
 	);
 	const emailIssue = $derived(signIn.fields.email.issues()?.[0]?.message);
 	const passwordIssue = $derived(signIn.fields.password.issues()?.[0]?.message);
+	const qrHref = $derived(
+		redirectTo === "/"
+			? resolve("auth/qr")
+			: `${resolve("auth/qr")}?redirectTo=${encodeURIComponent(redirectTo)}`,
+	);
+	const offerQr = $derived(data.qrSignIn && target.kind === "server");
+
+	// A remote is no keyboard: a TV starts on the QR code, and comes back here
+	// only by asking for the password form (`?password=1`).
+	$effect(() => {
+		if (
+			tvMode.active &&
+			data.qrSignIn &&
+			!page.url.searchParams.has("password")
+		) {
+			goto(qrHref, { replaceState: true });
+		}
+	});
+
 	const signUpHref = $derived(
 		redirectTo === "/"
 			? resolve("auth/sign-up")
@@ -55,8 +77,30 @@
 		>
 	</Card.Header>
 	<Card.Content class="flex flex-col gap-6">
-		{#if data.googleSignIn && target.kind === "server"}
-			<GoogleButton {redirectTo} />
+		{#if offerQr || (data.googleSignIn && target.kind === "server")}
+			<div class="flex flex-col gap-3">
+				{#if offerQr}
+					<!-- No preload: every load of the QR page hands out a new code. -->
+					<Button
+						variant="outline"
+						class="h-11 w-full rounded-lg text-sm"
+						href={qrHref}
+						data-sveltekit-preload-data={false}
+					>
+						<QrCodeIcon data-icon="inline-start" />
+						{m.auth_qr_sign_in()}
+					</Button>
+				{/if}
+				{#if data.googleSignIn && target.kind === "server"}
+					<GoogleButton {redirectTo} />
+				{:else}
+					<div class="flex items-center gap-3 text-xs text-muted-foreground" role="presentation">
+						<span class="h-px flex-1 bg-border"></span>
+						{m.auth_or()}
+						<span class="h-px flex-1 bg-border"></span>
+					</div>
+				{/if}
+			</div>
 		{/if}
 		<form {...signIn}>
 			<Field.FieldGroup>

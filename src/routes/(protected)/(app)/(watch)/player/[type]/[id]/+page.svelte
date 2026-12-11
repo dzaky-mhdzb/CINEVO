@@ -449,7 +449,9 @@
 		};
 		let known = false;
 		return (position: number, duration: number) => {
-			if (page.url.pathname === path) {
+			// `location` too: leaving by `history.back()`, the URL is already the
+			// next page's when the unmount save lands, before `page` catches up.
+			if (page.url.pathname === path && location.pathname === path) {
 				known ||= resumeKnown;
 				progressed = true;
 				setQuery({ t: String(Math.floor(position)) });

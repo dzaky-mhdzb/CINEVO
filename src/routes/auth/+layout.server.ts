@@ -4,7 +4,7 @@ import { BUILT_IN_MOUNT } from "#lib/backend/handler.js";
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
 import { safeRedirectPath } from "#lib/core/url.js";
 import { NUVIO_BASE_URL } from "#lib/nuvio/index.js";
-import { googleClient } from "#lib/server/sign-in.js";
+import { builtInDefault, googleClient } from "#lib/server/sign-in.js";
 import { DATABASE } from "#lib/services/index.js";
 import { resolve } from "$app/paths";
 import type { LayoutServerLoad } from "./$types";
@@ -36,5 +36,7 @@ export const load: LayoutServerLoad = ({ locals, url }) => {
 		officialBackendUrl: NUVIO_BASE_URL,
 		// "Continue with Google": set up, and accounts live on this server.
 		googleSignIn: googleClient(locals, url.origin) !== null,
+		// "Sign in with a QR code": a phone can only vouch to this server's own backend.
+		qrSignIn: builtInDefault(locals) !== null,
 	};
 };

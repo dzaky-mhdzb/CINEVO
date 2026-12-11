@@ -162,6 +162,7 @@
     bind:this={track}
     role="group"
     aria-label={label}
+    data-rail-track
     onscroll={sync}
     onkeydown={onTrackKeydown}
     onfocusin={onFocusIn}
@@ -187,8 +188,11 @@
   ></div>
 
   {#if arrows}
+    <!-- `data-remote-skip`: a pointer's way along the row; a TV remote moves
+         through the cards themselves. -->
     <button
       type="button"
+      data-remote-skip
       aria-label={m.rail_scroll_left({ label })}
       disabled={atStart}
       onclick={() => nudge(-1)}
@@ -199,8 +203,11 @@
     >
       <ChevronLeftIcon class="size-5" />
     </button>
+    <!-- `data-remote-skip`: a pointer's way along the row; a TV remote moves
+         through the cards themselves. -->
     <button
       type="button"
+      data-remote-skip
       aria-label={m.rail_scroll_right({ label })}
       disabled={atEnd}
       onclick={() => nudge(1)}

@@ -188,3 +188,42 @@ describe("a password account", () => {
 		expect(await setup.backend.passwordMatches(id, "wrong horse")).toBe(false);
 	});
 });
+
+describe("deviceSignIn", () => {
+	function account(email: string) {
+		const outcome = google(email);
+		if (!outcome.ok) {
+			throw new Error(outcome.reason);
+		}
+		return outcome.session;
+	}
+
+	it("gives the account a second session of its own", () => {
+		const first = account("tv@example.com");
+		const outcome = setup.backend.deviceSignIn(first.user.id);
+		if (!outcome.ok) {
+			throw new Error(outcome.reason);
+		}
+		expect(outcome.session.user.id).toBe(first.user.id);
+		expect(outcome.session.refresh_token).not.toBe(first.refresh_token);
+	});
+
+	it("refuses an account that is gone, suspended or locked out", async () => {
+		expect(setup.backend.deviceSignIn("no-such-user")).toEqual({
+			ok: false,
+			reason: "denied",
+		});
+		const user = account("held@example.com").user;
+		await setup.backend.updateUser(user.id, { suspended: true });
+		expect(setup.backend.deviceSignIn(user.id)).toEqual({
+			ok: false,
+			reason: "suspended",
+		});
+		await setup.backend.updateUser(user.id, { suspended: false });
+		setLocked(setup.db, true);
+		expect(setup.backend.deviceSignIn(user.id)).toEqual({
+			ok: false,
+			reason: "denied",
+		});
+	});
+});

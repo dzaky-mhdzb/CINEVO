@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
 	import Maximize2Icon from "@lucide/svelte/icons/maximize-2";
-	import { untrack } from "svelte";
+	import { tick, untrack } from "svelte";
 	import { toast } from "svelte-sonner";
 	import { m } from "#lib/i18n/index.js";
 	import {
@@ -37,6 +37,7 @@
 	import type { VideoPlayerProps } from "#lib/player/types.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
 	import { subtitleFontSize } from "#lib/settings/ui-settings.js";
+	import { tvMode } from "#lib/tv/tv-mode.svelte.js";
 	import { cn } from "#lib/utils.js";
 	import GestureFeedback from "./gesture-feedback.svelte";
 	import PlayerOverlays from "./overlays.svelte";
@@ -476,49 +477,84 @@
 		touchTap(start.controlsVisible);
 	}
 
-	function onKeydown(event: KeyboardEvent) {
-		const handled = handlePlayerKey(event, {
-			togglePlay: player.togglePlay,
-			seek: player.seek,
-			seekToFraction: (fraction) => {
-				if (video && Number.isFinite(video.duration)) {
-					video.currentTime = video.duration * fraction;
-				}
-			},
-			changeRate: (step) => {
-				transport.rate = stepRate(transport.rate, step);
-			},
-			togglePip: () => void player.togglePip().catch(() => undefined),
-			toggleHelp: () => {
-				shortcutsOpen = !shortcutsOpen;
-			},
-			adjustVolume: player.adjustVolume,
-			toggleFullscreen: () => void player.toggleFullscreen(),
-			toggleMute: () => (transport.muted = !transport.muted),
-			cycleCaption: () => {
-				const key = captions.cycleCaption();
-				if (key !== undefined) {
-					reportCaption(key);
-				}
-			},
-			nudgeSubtitles: (delta) => {
-				captions.nudgeSubtitleOffset(delta);
-				toast(
-					m.player_subtitle_delay({
-						delay: delayLabel(captions.subtitleOffset),
-					}),
-					{ id: "subtitle-delay" },
-				);
-			},
-			toggleInfo: () => {
-				if (info) {
-					panels.toggleInfo();
-				}
-			},
-			next: () => onNext?.(),
-			episodes: () => onEpisodes?.(),
-			closeMenus: panels.closeMenus,
+	// TV remote: Up / Down land on the play button (or the first control when
+	// it isn't shown), with the controls brought up around it.
+	function focusControls() {
+		player.nudgeControls();
+		void tick().then(() => {
+			const entry =
+				container?.querySelector<HTMLElement>("[data-remote-entry]") ??
+				container?.querySelector<HTMLElement>("button:not([disabled])");
+			entry?.focus();
 		});
+	}
+
+	// A control keeps focus only while the controls show: once they hide, the
+	// remote's arrows go back to seeking.
+	$effect(() => {
+		if (
+			tvMode.active &&
+			!transport.controlsVisible &&
+			document.activeElement instanceof HTMLElement &&
+			container?.contains(document.activeElement)
+		) {
+			document.activeElement.blur();
+		}
+	});
+
+	function onKeydown(event: KeyboardEvent) {
+		// Moving between the controls with a remote keeps them up.
+		if (tvMode.active && container?.contains(document.activeElement)) {
+			player.nudgeControls();
+		}
+		const handled = handlePlayerKey(
+			event,
+			{
+				togglePlay: player.togglePlay,
+				seek: player.seek,
+				seekToFraction: (fraction) => {
+					if (video && Number.isFinite(video.duration)) {
+						video.currentTime = video.duration * fraction;
+					}
+				},
+				changeRate: (step) => {
+					transport.rate = stepRate(transport.rate, step);
+				},
+				togglePip: () => void player.togglePip().catch(() => undefined),
+				toggleHelp: () => {
+					shortcutsOpen = !shortcutsOpen;
+				},
+				adjustVolume: player.adjustVolume,
+				toggleFullscreen: () => void player.toggleFullscreen(),
+				toggleMute: () => (transport.muted = !transport.muted),
+				cycleCaption: () => {
+					const key = captions.cycleCaption();
+					if (key !== undefined) {
+						reportCaption(key);
+					}
+				},
+				nudgeSubtitles: (delta) => {
+					captions.nudgeSubtitleOffset(delta);
+					toast(
+						m.player_subtitle_delay({
+							delay: delayLabel(captions.subtitleOffset),
+						}),
+						{ id: "subtitle-delay" },
+					);
+				},
+				toggleInfo: () => {
+					if (info) {
+						panels.toggleInfo();
+					}
+				},
+				next: () => onNext?.(),
+				episodes: () => onEpisodes?.(),
+				closeMenus: panels.closeMenus,
+				paused: () => transport.paused,
+				focusControls,
+			},
+			tvMode.active,
+		);
 		if (handled) {
 			player.nudgeControls();
 		}
@@ -535,6 +571,7 @@
 
 <div
   bind:this={container}
+  data-remote-surface
   role="region"
   aria-label={m.player_region()}
   data-accent={theme.current.accent}

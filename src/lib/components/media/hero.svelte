@@ -197,6 +197,7 @@
     </div>
 
     <div
+      data-tv-gutter
       class="mx-auto flex items-end gap-8 px-6 pt-32 pb-12 max-md:min-h-[88svh] lg:min-h-[72vh] lg:pb-14"
       style={parallax ? `opacity: ${Math.max(0, 1 - parallax / 600)}` : undefined}
     >

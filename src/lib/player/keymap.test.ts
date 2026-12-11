@@ -18,12 +18,15 @@ function actions() {
 		next: vi.fn(),
 		episodes: vi.fn(),
 		closeMenus: vi.fn(),
+		paused: vi.fn(() => false),
+		focusControls: vi.fn(),
 	};
 }
 
-function key(k: string, target?: EventTarget): KeyboardEvent {
+function key(k: string, target?: EventTarget, keyCode = 0): KeyboardEvent {
 	return {
 		key: k,
+		keyCode,
 		target: target ?? null,
 		preventDefault: vi.fn(),
 	} as unknown as KeyboardEvent;
@@ -134,5 +137,49 @@ describe("handlePlayerKey", () => {
 		const a = actions();
 		expect(handlePlayerKey(key("Escape", focused(true)), a)).toBe(true);
 		expect(a.closeMenus).toHaveBeenCalled();
+	});
+
+	it("plays and pauses on Enter, the remote's OK button", () => {
+		const a = actions();
+		expect(handlePlayerKey(key("Enter"), a)).toBe(false);
+		expect(handlePlayerKey(key("Enter"), a, true)).toBe(true);
+		expect(a.togglePlay).toHaveBeenCalledOnce();
+	});
+
+	it("brings up the controls on Up / Down with a remote, not the volume", () => {
+		const a = actions();
+		handlePlayerKey(key("ArrowUp"), a, true);
+		handlePlayerKey(key("ArrowDown"), a, true);
+		expect(a.focusControls).toHaveBeenCalledTimes(2);
+		expect(a.adjustVolume).not.toHaveBeenCalled();
+	});
+
+	it("maps a remote's media keys, named or by TV key code", () => {
+		const a = actions();
+		handlePlayerKey(key("MediaPlayPause"), a, true);
+		expect(a.togglePlay).toHaveBeenCalledOnce();
+		handlePlayerKey(key("Unidentified", undefined, 417), a, true);
+		expect(a.seek).toHaveBeenLastCalledWith(10);
+		handlePlayerKey(key("MediaRewind"), a, true);
+		expect(a.seek).toHaveBeenLastCalledWith(-10);
+		handlePlayerKey(key("MediaTrackNext"), a, true);
+		expect(a.next).toHaveBeenCalledOnce();
+	});
+
+	it("leaves media keys to the Media Session off a TV", () => {
+		const a = actions();
+		expect(handlePlayerKey(key("MediaPlayPause"), a)).toBe(false);
+		expect(a.togglePlay).not.toHaveBeenCalled();
+	});
+
+	it("keeps Play from pausing and Pause from playing", () => {
+		const a = actions();
+		handlePlayerKey(key("MediaPlay"), a, true);
+		expect(a.togglePlay).not.toHaveBeenCalled();
+		handlePlayerKey(key("MediaPause"), a, true);
+		expect(a.togglePlay).toHaveBeenCalledOnce();
+		a.paused.mockReturnValue(true);
+		handlePlayerKey(key("MediaPause"), a, true);
+		expect(a.togglePlay).toHaveBeenCalledOnce();
 	});
 });

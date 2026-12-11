@@ -140,6 +140,8 @@ export const load: LayoutServerLoad = async ({ locals, url, fetch }) => {
 				? resolve("admin")
 				: adminUrl(url, NUVIO_ADMIN_PORT, NUVIO_ADMIN_PUBLIC_URL),
 		...accessOf(locals, locals.session.user.id),
+		// Accounts here can approve a TV's QR sign-in (`/link`).
+		onBuiltIn,
 		profileId: locals.profileId,
 		profiles: profiles
 			.sort((a, b) => a.profile_index - b.profile_index)

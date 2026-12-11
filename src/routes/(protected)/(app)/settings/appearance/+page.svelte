@@ -16,6 +16,7 @@
 	import { getSettingsUpdate } from "#lib/settings/save-context.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
 	import type { Accent, UiSettings } from "#lib/settings/ui-settings.js";
+	import { type TvPreference, tvMode } from "#lib/tv/tv-mode.svelte.js";
 	import { cn } from "#lib/utils.js";
 
 	const update = getSettingsUpdate();
@@ -56,6 +57,12 @@
 	];
 
 	const currentLocale = getLocale();
+
+	const tvChoices: Array<{ value: TvPreference; label: string }> = [
+		{ value: "auto", label: m.settings_tv_auto() },
+		{ value: "on", label: m.settings_tv_on() },
+		{ value: "off", label: m.settings_tv_off() },
+	];
 
 	function chooseLocale(locale: Locale) {
 		if (locale !== currentLocale) {
@@ -120,6 +127,23 @@
           </button>
         {/each}
       </div>
+    </SettingsRow>
+  </SettingsGroup>
+
+  <SettingsGroup title={m.settings_group_tv()}>
+    <SettingsRow
+      label={m.settings_tv_mode()}
+      labelId="tv-mode-label"
+      hint={tvMode.detected
+        ? `${m.settings_tv_mode_hint()} ${m.settings_tv_detected()}`
+        : m.settings_tv_mode_hint()}
+    >
+      <SettingsChoice
+        labelledby="tv-mode-label"
+        options={tvChoices}
+        value={tvMode.preference}
+        onSelect={(preference) => tvMode.setPreference(preference)}
+      />
     </SettingsRow>
   </SettingsGroup>
 

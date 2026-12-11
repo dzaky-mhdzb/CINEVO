@@ -5,6 +5,7 @@
 	import { Toaster } from "#lib/components/ui/sonner/index.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
+	import { tvMode } from "#lib/tv/tv-mode.svelte.js";
 	import { browser } from "$app/env";
 	import { beforeNavigate, onNavigate } from "$app/navigation";
 	import { page } from "$app/state";
@@ -26,6 +27,9 @@
 	$effect(() => {
 		document.title = title;
 	});
+
+	// A TV remote: arrow keys move focus, Back closes what is open first.
+	$effect(() => tvMode.install());
 
 	// The phone's status bar (Android) takes the app's background, in the app's mode.
 	$effect(() => {

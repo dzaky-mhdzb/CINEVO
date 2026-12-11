@@ -15,7 +15,21 @@ export interface PlayerKeyActions {
 	next: () => void;
 	episodes: () => void;
 	closeMenus: () => void;
+	/** Whether playback is paused: a remote's separate Play and Pause keys. */
+	paused: () => boolean;
+	/** TV remote: show the controls and put focus on them. */
+	focusControls: () => void;
 }
+
+// TV remotes that send no `key` name for their media buttons: the HbbTV /
+// Tizen / webOS key codes.
+const KEY_CODES: Record<number, string> = {
+	415: "MediaPlay",
+	19: "MediaPause",
+	10252: "MediaPlayPause",
+	417: "MediaFastForward",
+	412: "MediaRewind",
+};
 
 /**
  * Controls that do their own key handling. The shortcuts below are bound on
@@ -27,18 +41,66 @@ export interface PlayerKeyActions {
 const INTERACTIVE =
 	'input, textarea, select, button, a[href], [contenteditable="true"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"], [role="slider"]';
 
+/** A remote's media buttons: they work wherever focus is. */
+function handleMediaKey(
+	event: KeyboardEvent,
+	actions: PlayerKeyActions,
+): boolean {
+	const key =
+		event.key === "Unidentified" || !event.key
+			? (KEY_CODES[event.keyCode] ?? event.key)
+			: event.key;
+	switch (key) {
+		case "MediaPlay":
+			if (actions.paused()) {
+				actions.togglePlay();
+			}
+			return true;
+		case "MediaPause":
+			if (!actions.paused()) {
+				actions.togglePlay();
+			}
+			return true;
+		case "MediaPlayPause":
+			actions.togglePlay();
+			return true;
+		case "MediaFastForward":
+			actions.seek(10);
+			return true;
+		case "MediaRewind":
+			actions.seek(-10);
+			return true;
+		case "MediaTrackNext":
+			actions.next();
+			return true;
+		default:
+			return false;
+	}
+}
+
 /**
  * Video-player keyboard shortcuts. Returns `true` when the key was consumed (the
  * caller then nudges the controls back into view). Keys aimed at a focused
- * control are left alone : see `INTERACTIVE`.
+ * control are left alone : see `INTERACTIVE`. With `remote` (TV mode), Up and
+ * Down bring up the controls instead of changing the volume: the TV has its
+ * own volume, and the remote has no other way into the controls.
  */
 export function handlePlayerKey(
 	event: KeyboardEvent,
 	actions: PlayerKeyActions,
+	remote = false,
 ): boolean {
 	// Escape is the way out of an open panel, so it has to work from inside one.
 	if (event.key === "Escape") {
 		actions.closeMenus();
+		return true;
+	}
+	if (event.ctrlKey || event.metaKey || event.altKey) {
+		return false;
+	}
+	// TV only: elsewhere the browser routes media keys to the Media Session
+	// handlers already, and answering the keydown too would act twice.
+	if (remote && handleMediaKey(event, actions)) {
 		return true;
 	}
 	// Duck-typed rather than `instanceof Element`: these tests run in node, where
@@ -46,14 +108,27 @@ export function handlePlayerKey(
 	const target = event.target as {
 		closest?: (selector: string) => unknown;
 	} | null;
-	if (
-		target?.closest?.(INTERACTIVE) ||
-		event.ctrlKey ||
-		event.metaKey ||
-		event.altKey
-	) {
+	if (target?.closest?.(INTERACTIVE)) {
 		return false;
 	}
+	if (remote && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+		event.preventDefault();
+		actions.focusControls();
+		return true;
+	}
+	// The remote's OK button, over the video with nothing focused.
+	if (remote && event.key === "Enter") {
+		event.preventDefault();
+		actions.togglePlay();
+		return true;
+	}
+	return handleShortcut(event, actions);
+}
+
+function handleShortcut(
+	event: KeyboardEvent,
+	actions: PlayerKeyActions,
+): boolean {
 	switch (event.key) {
 		case " ":
 		case "k":
