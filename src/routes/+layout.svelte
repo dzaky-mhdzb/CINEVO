@@ -7,6 +7,7 @@
 	import { theme } from "#lib/settings/theme.svelte.js";
 	import { browser } from "$app/env";
 	import { beforeNavigate, onNavigate } from "$app/navigation";
+	import { page } from "$app/state";
 
 	let { children } = $props();
 
@@ -19,8 +20,11 @@
 
 		return pageTitle.set(null);
 	});
+	// A page's load can name the whole title (the sign-in page's headline for
+	// search results): unlike `pageTitle`, that one is server-rendered.
+	const title = $derived(page.data.documentTitle ?? pageTitle.full);
 	$effect(() => {
-		document.title = pageTitle.full;
+		document.title = title;
 	});
 
 	// The phone's status bar (Android) takes the app's background, in the app's mode.
@@ -92,7 +96,7 @@
 </script>
 
 <svelte:head>
-      <title>{pageTitle.full}</title>
+      <title>{title}</title>
 </svelte:head>
 
 <TopLoadingBar />

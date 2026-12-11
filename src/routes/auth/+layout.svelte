@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { APP_DESCRIPTION, APP_NAME } from "#lib/core/brand.js";
+	import {
+		APP_DESCRIPTION,
+		APP_HEADLINE,
+		APP_NAME,
+		APP_PITCH,
+	} from "#lib/core/brand.js";
 	import { m } from "#lib/i18n/index.js";
 	import { forgetLocalData } from "#lib/sync/local-data.js";
 	import { page } from "$app/state";
@@ -47,7 +52,7 @@
   <link rel="canonical" href={canonical} />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content={APP_NAME} />
-  <meta property="og:title" content={APP_NAME} />
+  <meta property="og:title" content={APP_HEADLINE} />
   <meta property="og:description" content={APP_DESCRIPTION} />
   <meta property="og:url" content={canonical} />
   <meta property="og:image" content={`${page.url.origin}/icon-512.png`} />
@@ -73,6 +78,7 @@
       <p class="text-4xl font-medium tracking-[-0.03em] text-balance md:text-5xl lg:text-6xl">
         {m.auth_tagline()}
       </p>
+      <p class="max-w-md text-base text-pretty text-white/75 md:text-lg">{APP_PITCH}</p>
     </div>
   </section>
 

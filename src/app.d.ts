@@ -44,6 +44,8 @@ declare global {
 			user?: NuvioUser | null;
 			profiles?: ProfileView[];
 			profile?: ProfileView | null;
+			/** A whole document title that replaces `pageTitle`, server-rendered too. */
+			documentTitle?: string;
 		}
 		interface Platform {
 			server: Bun.Server;

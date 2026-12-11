@@ -9,7 +9,6 @@
 	import * as Field from "#lib/components/ui/field/index.js";
 	import { Input } from "#lib/components/ui/input/index.js";
 	import { Spinner } from "#lib/components/ui/spinner/index.js";
-	import { pageTitle } from "#lib/core/title.svelte.js";
 	import { m } from "#lib/i18n/index.js";
 	import { NUVIO_WEBSITE_URL } from "#lib/nuvio/index.js";
 	import { resolve } from "$app/paths";
@@ -20,8 +19,6 @@
 	import { googleErrorMessage } from "../google-error.ts";
 
 	let { data } = $props();
-
-	pageTitle.set(m.auth_sign_in());
 
 	let showPassword = $state(false);
 

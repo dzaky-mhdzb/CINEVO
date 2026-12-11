@@ -7,9 +7,19 @@
 /** Shown in the browser tab, the footer and the install prompt. */
 export const APP_NAME = "CINEVO";
 
-/** What search engines and link previews show under the name. */
+/**
+ * The headline search results and link previews show: the sign-in page is the
+ * one page a crawler reaches, so it carries this instead of "Sign in".
+ */
+export const APP_HEADLINE = `${APP_NAME} · Nonton Film & Serial Terbaru Kapan Saja`;
+
+/** What search engines and link previews show under the headline. */
 export const APP_DESCRIPTION =
-	"CINEVO: nonton film dan serial dari mana saja, dengan library dan progres tontonan yang tersinkron di semua perangkat.";
+	"Nonton film dan serial terbaru di CINEVO. Lanjutkan tontonan dari HP atau laptop, simpan watchlist, dan pantau jadwal episode baru di satu tempat.";
+
+/** The line under the auth screens' tagline: the visible text a snippet can quote. */
+export const APP_PITCH =
+	"Film dan serial terbaru, siap ditonton kapan saja. Lanjutkan dari perangkat mana pun.";
 
 /** Lowercase identifier for user agents and similar machine-read places. */
 export const APP_SLUG = "cinevo";
