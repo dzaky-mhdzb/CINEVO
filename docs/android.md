@@ -63,11 +63,16 @@ have to uninstall first, losing its sign-in and its downloads.
 2. Copy the APK and its version into the server's data dir, under `apps/`:
 
    ```sh
-   scp android/app/build/outputs/apk/release/app-release.apk \
-     you@your-server:CINEVO/data/apps/cinevo.apk
-   echo '{"versionCode":2,"versionName":"1.0.1"}' | \
-     ssh you@your-server 'cat > CINEVO/data/apps/android.json'
+   scp android/app/build/outputs/apk/release/app-release.apk you@your-server:cinevo.apk
+   ssh you@your-server '
+     echo "{\"versionCode\":2,\"versionName\":\"1.0.1\"}" > android.json &&
+     sudo install -d -o 10001 -g 10001 CINEVO/data/apps &&
+     sudo install -m 644 -o 10001 -g 10001 cinevo.apk android.json CINEVO/data/apps/ &&
+     rm cinevo.apk android.json'
    ```
+
+   `data/` belongs to the container's user, `10001` (see `docs/deploy-vps.md`),
+   so the files go in with `sudo install` as that user.
 
    `versionName` is shown to people and names the downloaded file: letters,
    digits, `.`, `_` and `-` only, or the server names it by `versionCode`.
