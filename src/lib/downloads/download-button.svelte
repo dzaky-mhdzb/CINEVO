@@ -6,9 +6,10 @@
 	import { m } from "#lib/i18n/index.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
 	import { getSubtitles } from "#lib/watch/watch.remote.js";
+	import type { SubtitleOption } from "#lib/watch/watch-data.js";
 	import { resolve } from "$app/paths";
 	import { downloads } from "./manager.svelte.ts";
-	import { chooseSubtitles } from "./subtitles.ts";
+	import SubtitlePicker from "./subtitle-picker.svelte";
 
 	/**
 	 * Saves one source for offline viewing. Sits beside a row in the sources
@@ -41,14 +42,28 @@
 
 	const existing = $derived(downloads.find(context.videoId));
 	let busy = $state(false);
+	let picking = $state(false);
+	let offered = $state<SubtitleOption[]>([]);
 
+	// The addons' subtitles first, so the viewer picks which go along; with
+	// none on offer the video starts straight away.
 	async function start() {
 		busy = true;
+		offered = await getSubtitles({
+			type: context.metaType,
+			id: context.videoId,
+		}).catch(() => []);
+		busy = false;
+		if (offered.length > 0) {
+			picking = true;
+			return;
+		}
+		await download([]);
+	}
+
+	async function download(chosen: SubtitleOption[]) {
+		busy = true;
 		try {
-			const options = await getSubtitles({
-				type: context.metaType,
-				id: context.videoId,
-			}).catch(() => []);
 			await downloads.add({
 				type: context.metaType,
 				contentId: context.contentId,
@@ -64,10 +79,7 @@
 				sourceLabel: label,
 				addonName,
 				quality: theme.current.preferredQuality,
-				subtitleSources: chooseSubtitles(
-					options,
-					theme.current.subtitleLanguage,
-				).map(({ lang, sdh, url: subtitleUrl }) => ({
+				subtitleSources: chosen.map(({ lang, sdh, url: subtitleUrl }) => ({
 					lang,
 					sdh,
 					url: subtitleUrl,
@@ -124,3 +136,10 @@
     {/if}
   </button>
 {/if}
+
+<SubtitlePicker
+  bind:open={picking}
+  title={context.subheading ? `${context.heading} · ${context.subheading}` : context.heading}
+  options={offered}
+  onconfirm={(chosen) => void download(chosen)}
+/>

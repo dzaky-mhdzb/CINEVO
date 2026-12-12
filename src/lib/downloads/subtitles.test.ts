@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { chooseSubtitles, playbackSubtitles } from "./subtitles.ts";
+import {
+	defaultSubtitlePick,
+	orderSubtitleChoices,
+	playbackSubtitles,
+} from "./subtitles.ts";
 import type { DownloadRecord } from "./types.ts";
 
 const options = [
@@ -11,22 +15,30 @@ const options = [
 	{ lang: "ger", url: "g1" },
 ];
 
-describe("chooseSubtitles", () => {
-	it("puts the preferred language first, one per language", () => {
-		expect(chooseSubtitles(options, "en").map((o) => o.url)).toEqual([
-			"e1",
-			"e2",
-			"f1",
-			"s1",
-			"g1",
-		]);
+const names: Record<string, string> = {
+	fre: "French",
+	eng: "English",
+	en: "English",
+	spa: "Spanish",
+	ger: "German",
+};
+const name = (lang: string) => names[lang] ?? lang;
+
+describe("orderSubtitleChoices", () => {
+	it("puts the viewer's language first, then the rest by name, keeping each language's order", () => {
+		expect(orderSubtitleChoices(options, "en", name).map((o) => o.url)).toEqual(
+			["e1", "e2", "f1", "f2", "g1", "s1"],
+		);
+	});
+});
+
+describe("defaultSubtitlePick", () => {
+	it("ticks the first one in the viewer's language, by its URL", () => {
+		expect(defaultSubtitlePick(options, "en")).toEqual(["e1"]);
 	});
 
-	it("caps the count", () => {
-		expect(chooseSubtitles(options, "", 2).map((o) => o.url)).toEqual([
-			"f1",
-			"e1",
-		]);
+	it("ticks nothing when that language isn't offered", () => {
+		expect(defaultSubtitlePick(options, "ja")).toEqual([]);
 	});
 });
 

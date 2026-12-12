@@ -35,8 +35,10 @@ What can't be downloaded, and why:
 - **DRM-protected streams** (SAMPLE-AES, FairPlay, Widevine): the key can't be
   taken offline.
 
-Subtitles come along too: your preferred subtitle language first, then one per
-other language, up to five.
+Subtitles come along if you want them: before it starts, a download lists the
+subtitles the addons offer, your preferred language first and its first one
+ticked. Tick the ones to keep (up to ten), or none; with no subtitles on offer
+it starts straight away.
 
 ## The Downloads page
 
