@@ -20,10 +20,11 @@ pages of other hosts open outside it.
 
 It is not on the Play Store. Phones and TVs get it from the server itself:
 
-- In a browser on Android, the account menu has "Download the app". A TV in TV
-  mode also shows a "Get the CINEVO app for this TV" banner on Home. Only a
-  browser on Android sees either: a Samsung or LG TV, or an iPhone, can't
-  install an APK.
+- In a browser on Android, the account menu has "Download the app", and
+  **Install app** (on a phone: the Account tab) offers "Android app" next to the
+  web app. A TV in TV mode also shows a "Get the CINEVO app for this TV" banner
+  on Home. Only a browser on Android sees these: a Samsung or LG TV, or an
+  iPhone, can't install an APK. Inside the app, none of them shows.
 - Or, on a TV, install Downloader and enter `cinevo.my.id/apk`.
 
 Inside the app "Continue with Google" is hidden: Google refuses to sign in

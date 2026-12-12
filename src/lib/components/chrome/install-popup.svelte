@@ -2,6 +2,7 @@
 	import XIcon from "@lucide/svelte/icons/x";
 	import { fly } from "svelte/transition";
 	import { Button } from "#lib/components/ui/button/index.js";
+	import { insideAndroidApp, offersAndroidApp } from "#lib/core/android-app.js";
 	import { APP_NAME } from "#lib/core/brand.js";
 	import { reduced } from "#lib/core/motion.js";
 	import { m } from "#lib/i18n/index.js";
@@ -29,7 +30,7 @@
 	);
 
 	$effect(() => {
-		if (insideDesktopApp() || runningInstalled()) {
+		if (insideDesktopApp() || insideAndroidApp() || runningInstalled()) {
 			return;
 		}
 		let last = 0;
@@ -59,7 +60,8 @@
 
 	function install() {
 		snooze();
-		if (installPrompt.available) {
+		// On Android the dialog offers the app (APK) next to the web app.
+		if (installPrompt.available && !offersAndroidApp()) {
 			installPrompt.show();
 			return;
 		}

@@ -1125,6 +1125,8 @@
 	"shell_install_web_description": "S'installe depuis ce navigateur et s'ouvre dans sa propre fenêtre, sur ce serveur.",
 	"shell_install_web_manual": "Utilisez Installer l'application ou Ajouter à l'écran d'accueil dans la barre d'adresse ou le menu du navigateur. Firefox sur ordinateur ne peut pas installer d'applications web.",
 	"shell_install_web_safari": "Dans Safari, choisissez Fichier, puis Ajouter au Dock.",
+	"shell_install_android_title": "Application Android",
+	"shell_install_android_description": "Une vraie application pour ce téléphone : elle s'ouvre en plein écran depuis l'écran d'accueil et se met à jour toute seule. Ouvrez le fichier une fois téléchargé pour l'installer.",
 	"shell_install_desktop_title": "Application de bureau",
 	"shell_install_desktop_description": "Embarque son propre serveur et lit avec mpv les sources qu'un navigateur ne lit pas.",
 	"shell_install_download_for": "Télécharger pour {platform}",

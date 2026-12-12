@@ -1125,6 +1125,8 @@
 	"shell_install_web_description": "Installs from this browser and opens in its own window, on this server.",
 	"shell_install_web_manual": "Use Install app or Add to Home screen in your browser's address bar or menu. Firefox on a computer can't install web apps.",
 	"shell_install_web_safari": "In Safari, choose File, then Add to Dock.",
+	"shell_install_android_title": "Android app",
+	"shell_install_android_description": "A real app for this phone: opens full screen from the home screen and updates itself. Open the file once it has downloaded to install it.",
 	"shell_install_desktop_title": "Desktop app",
 	"shell_install_desktop_description": "Has its own server built in, and plays the sources a browser can't with mpv.",
 	"shell_install_download_for": "Download for {platform}",

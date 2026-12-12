@@ -1125,6 +1125,8 @@
 	"shell_install_web_description": "Wird aus diesem Browser installiert und öffnet sich in einem eigenen Fenster, auf diesem Server.",
 	"shell_install_web_manual": "Nutze „App installieren“ oder „Zum Startbildschirm hinzufügen“ in der Adressleiste oder im Menü des Browsers. Firefox am Computer kann keine Web-Apps installieren.",
 	"shell_install_web_safari": "Wähle in Safari „Ablage“ und dann „Zum Dock hinzufügen“.",
+	"shell_install_android_title": "Android-App",
+	"shell_install_android_description": "Eine echte App für dieses Smartphone: Sie öffnet sich im Vollbild vom Startbildschirm und aktualisiert sich selbst. Öffne die Datei nach dem Download, um sie zu installieren.",
 	"shell_install_desktop_title": "Desktop-App",
 	"shell_install_desktop_description": "Bringt einen eigenen Server mit und spielt mit mpv die Quellen ab, die ein Browser nicht abspielen kann.",
 	"shell_install_download_for": "Für {platform} herunterladen",

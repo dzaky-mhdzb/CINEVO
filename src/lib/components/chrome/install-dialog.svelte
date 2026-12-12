@@ -4,11 +4,14 @@
 	import DownloadIcon from "@lucide/svelte/icons/download";
 	import MonitorDownIcon from "@lucide/svelte/icons/monitor-down";
 	import ShareIcon from "@lucide/svelte/icons/share";
+	import SmartphoneIcon from "@lucide/svelte/icons/smartphone";
 	import SquarePlusIcon from "@lucide/svelte/icons/square-plus";
 	import { Button } from "#lib/components/ui/button/index.js";
 	import * as Dialog from "#lib/components/ui/dialog/index.js";
+	import { offersAndroidApp } from "#lib/core/android-app.js";
 	import { DESKTOP_RELEASES_URL } from "#lib/core/brand.js";
 	import { m } from "#lib/i18n/index.js";
+	import { resolve } from "$app/paths";
 	import {
 		INSTALLERS,
 		type Installer,
@@ -36,6 +39,8 @@
 	let chosen = $state<"choose" | "desktop">("choose");
 	// Already running as the installed web app: only the desktop app is left.
 	let standalone = $state(false);
+	// A browser on Android: the APK (`/apk`) is on offer too.
+	let android = $state(false);
 	// iPhone and iPad: no install offer, only the Share menu's steps.
 	let ios = $state(false);
 	// No offer to make (Safari, Firefox, or Chromium holding it back): say how.
@@ -64,6 +69,7 @@
 		if (open) {
 			standalone = runningInstalled();
 			ios = onIos();
+			android = offersAndroidApp();
 			chosen = standalone && releases ? "desktop" : "choose";
 			webHelp = null;
 			void detect();
@@ -116,7 +122,7 @@
         <Dialog.Title>{m.shell_install_title()}</Dialog.Title>
         <Dialog.Description>{m.shell_install_description()}</Dialog.Description>
       </Dialog.Header>
-      <div class="grid gap-3 {releases ? 'sm:grid-cols-2' : ''}">
+      <div class="grid gap-3 {releases || android ? 'sm:grid-cols-2' : ''}">
         <button
           type="button"
           onclick={installWebApp}
@@ -128,6 +134,18 @@
             >{webHelp ?? m.shell_install_web_description()}</span
           >
         </button>
+        {#if android}
+        <a
+          href={resolve("apk")}
+          download
+          onclick={() => (open = false)}
+          class="flex flex-col items-start gap-2 rounded-lg p-4 text-left ring-1 ring-foreground/10 transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <SmartphoneIcon class="size-5 text-primary" />
+          <span class="font-medium">{m.shell_install_android_title()}</span>
+          <span class="text-muted-foreground">{m.shell_install_android_description()}</span>
+        </a>
+        {/if}
         {#if releases}
         <button
           type="button"

@@ -20,6 +20,7 @@
 		type NavRow,
 	} from "#lib/components/layout/nav-group.svelte";
 	import { Button } from "#lib/components/ui/button/index.js";
+	import { insideAndroidApp } from "#lib/core/android-app.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
 	import { m } from "#lib/i18n/index.js";
 	import { insideDesktopApp } from "#lib/player/desktop-mpv.js";
@@ -34,7 +35,11 @@
 	// the browser, so the server renders without it.
 	let canInstall = $state(false);
 	$effect(() => {
-		canInstall = !(insideDesktopApp() || runningInstalled());
+		canInstall = !(
+			insideDesktopApp() ||
+			insideAndroidApp() ||
+			runningInstalled()
+		);
 	});
 
 	// On a phone this is the Profile tab: it also holds what the tab bar has
@@ -65,6 +70,10 @@
 			: [],
 	);
 
+	// On a phone this page is the account menu: the desktop's is the avatar
+	// dropdown in `(app)/+layout.svelte`. Both open the same install dialog
+	// (`install-dialog.svelte`, where the Android app is offered too): an
+	// entry added to one menu belongs in the other.
 	const appRows = $derived<NavRow[]>([
 		...(canInstall
 			? [
