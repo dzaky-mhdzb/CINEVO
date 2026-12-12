@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launcher icon's ground, from the web app's maskable icon. -->
+    <color name="brand_navy">#131C2D</color>
+    <!-- The web app's dark background: no white flash before the page paints. -->
+    <color name="page">#141416</color>
+</resources>

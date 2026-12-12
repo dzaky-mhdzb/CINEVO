@@ -16,7 +16,23 @@
       focused poster lifts, the hero stays whole while its buttons have focus,
       the detail page's Back button hides. Written without `:focus-visible` /
       `:has()` for old TV browsers: check one. Not done: the player's own bars
-      still sit near the screen edge. Next phase: maybe an Android TV wrapper.
+      still sit near the screen edge. Next: the Android app's first real-TV test
+      (below).
+
+- [ ] **Android app: try it on a real TV and phone.** `android/` wraps the site
+      in a WebView, one APK for phones and Android TV (leanback launcher and
+      banner; TV mode by user agent; Back through the page; full-screen video,
+      landscape on a phone; screen kept on while playing via
+      `window.CinevoAndroid`; self-update from `/apk/version`). The APK is
+      served from `<data>/apps/` at `/apk`; a browser on Android sees "Download
+      the app" in the account menu, and a TV a banner on Home
+      (`tv-app-banner.svelte`). Built and signed here; checked on Android 16 TV
+      and phone emulators (sign-in, Back, downloads with picked subtitles, full
+      screen, the keyboard, a self-update from 1.0.0 to 1.0.1, a crashed
+      renderer; a 10-bit HEVC file won't play in the emulator's WebView). Not
+      done: a real TV and phone, a remote's media keys inside the WebView, phase
+      2 (a native ExoPlayer for the codecs the WebView can't play). How to
+      publish a version: `docs/android.md`.
 
 - [ ] **QR sign-in: try it with a real phone camera and a real TV.** A TV or
       laptop opens `/auth/qr` (a TV in TV mode lands there from the sign-in

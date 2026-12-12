@@ -1,0 +1,81 @@
+# Android app
+
+The Android app (`android/`) is the web app in a WebView, one APK for phones and
+Android TV, with what a browser tab can't do:
+
+- Back (a remote's or a gesture) goes to the page first: it closes what is open,
+  goes back, and from home (or the first sign-in page) returns to the launcher.
+- Video goes full screen, on its side on a phone. The screen stays on while a
+  video plays; leaving the app pauses it.
+- On a phone the page shrinks above the keyboard, so a field stays in view.
+- Downloads for offline viewing work as on the site, and play inside the app.
+- If the page crashes (a TV box short of memory), it starts again at home
+  instead of the app closing.
+- A newer APK on the server is offered on launch.
+
+On a TV it opens in TV mode (it says "Android TV" in its user agent), full
+screen. On a phone it keeps the status and navigation bars and sits clear of
+them. It opens the server named in `BASE_URL` (`android/app/build.gradle.kts`);
+pages of other hosts open outside it.
+
+It is not on the Play Store. Phones and TVs get it from the server itself:
+
+- In a browser on Android, the account menu has "Download the app". A TV in TV
+  mode also shows a "Get the CINEVO app for this TV" banner on Home. Only a
+  browser on Android sees either: a Samsung or LG TV, or an iPhone, can't
+  install an APK.
+- Or, on a TV, install Downloader and enter `cinevo.my.id/apk`.
+
+Inside the app "Continue with Google" is hidden: Google refuses to sign in
+inside a WebView. Sign in with a password or the QR code. On a phone the QR page
+also has "Approve in this phone's browser", which opens the code in the phone's
+own browser: if that browser is signed in (with Google too), approving there
+signs the app in.
+
+## Building
+
+Needs a JDK 17+ and the Android SDK (`platforms;android-36`); Gradle comes with
+the wrapper.
+
+```sh
+cd android
+./gradlew assembleRelease
+```
+
+`local.properties` says where the SDK is (`sdk.dir=C\:/Users/.../Android/Sdk`).
+
+A debug build (`./gradlew assembleDebug`, package `id.my.cinevo.app.debug`, so
+it installs beside the real one) opens `http://localhost:5173/` instead, the dev
+server on this computer, reached from an emulator or a phone on USB through
+`adb reverse tcp:5173 tcp:5173`. `-Pcinevo.debugUrl=http://localhost:3000/`
+picks another port. Its WebView can be inspected from `chrome://inspect`.
+
+The release is signed with a key kept outside the repository, at
+`~/.cinevo/android/` (`cinevo-release.jks` and `keystore.properties`), or
+wherever `CINEVO_KEYSTORE_PROPERTIES` points. **Back that folder up.** An APK
+signed with another key can't update the installed one: every phone and TV would
+have to uninstall first, losing its sign-in and its downloads.
+
+## Publishing a version
+
+1. Raise `versionCode` (by one) and `versionName` in
+   `android/app/build.gradle.kts`, then build.
+2. Copy the APK and its version into the server's data dir, under `apps/`:
+
+   ```sh
+   scp android/app/build/outputs/apk/release/app-release.apk \
+     you@your-server:CINEVO/data/apps/cinevo.apk
+   echo '{"versionCode":2,"versionName":"1.0.1"}' | \
+     ssh you@your-server 'cat > CINEVO/data/apps/android.json'
+   ```
+
+   `versionName` is shown to people and names the downloaded file: letters,
+   digits, `.`, `_` and `-` only, or the server names it by `versionCode`.
+
+The server serves them at `/apk` and `/apk/version`; no rebuild or restart.
+Installed apps compare `versionCode` on their next launch and offer the update.
+They stream it straight into the system installer, which installs it only if it
+is this app, signed with the same key, and asks first.
+
+Most changes need no new APK at all: the app loads the site, so a web deploy
+reaches it straight away. A new APK is for the app itself (`android/`).

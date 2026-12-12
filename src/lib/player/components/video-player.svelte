@@ -3,6 +3,7 @@
 	import Maximize2Icon from "@lucide/svelte/icons/maximize-2";
 	import { tick, untrack } from "svelte";
 	import { toast } from "svelte-sonner";
+	import { keepAndroidAwake } from "#lib/core/android-app.js";
 	import { m } from "#lib/i18n/index.js";
 	import {
 		type Chapter,
@@ -488,6 +489,13 @@
 			entry?.focus();
 		});
 	}
+
+	// The Android app keeps the screen on while a video plays: a TV would
+	// otherwise start its screensaver mid-film.
+	$effect(() => {
+		keepAndroidAwake(!transport.paused);
+		return () => keepAndroidAwake(false);
+	});
 
 	// A control keeps focus only while the controls show: once they hide, the
 	// remote's arrows go back to seeking.

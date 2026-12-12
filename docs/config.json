@@ -32,6 +32,11 @@
 					"icon": "monitor"
 				},
 				{
+					"slug": "android",
+					"title": "Android app",
+					"icon": "tv"
+				},
+				{
 					"slug": "configuration",
 					"title": "Configuration",
 					"icon": "sliders-horizontal"

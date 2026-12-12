@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TvAppBanner from "#lib/components/chrome/tv-app-banner.svelte";
 	import {
 		APP_DESCRIPTION,
 		APP_HEADLINE,
@@ -83,6 +84,7 @@
   </section>
 
   <main class="relative flex flex-col justify-center px-4 pb-10 sm:px-10 md:py-12 lg:px-16 xl:px-24">
+    <TvAppBanner />
     {@render children()}
   </main>
 </div>

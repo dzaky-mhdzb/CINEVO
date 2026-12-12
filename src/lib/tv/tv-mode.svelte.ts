@@ -177,17 +177,28 @@ function moveByArrow(active: HTMLElement | null, dir: Direction): boolean {
 	return moveFocus(active, dir);
 }
 
+/** The sign-in pages: nothing to go back to before them. */
+function signedOutPage(path: string): boolean {
+	const pages: string[] = [
+		resolve("auth/sign-in"),
+		resolve("auth/qr"),
+		resolve("auth/sign-up"),
+	];
+	return pages.includes(path);
+}
+
 // How long a `history.back()` gets to move before Back counts as stuck.
 const BACK_SETTLE_MS = 500;
 
 function goBack(event: KeyboardEvent, active: HTMLElement | null) {
 	const overlay = document.querySelector(OPEN_OVERLAY);
 	const home = resolve("/(protected)/(app)");
-	// Home with nothing open: the TV's own Back takes it (leave the browser,
-	// close the app), which preventing it would block for good.
+	// Home, or signed out (going back from there lands on "/", which only
+	// sends a signed-out TV to sign in again), with nothing open: the TV's own
+	// Back takes it (leave the browser, close the app).
 	if (
 		!(overlay || active?.closest(REMOTE_SURFACE)) &&
-		location.pathname === home
+		(location.pathname === home || signedOutPage(location.pathname))
 	) {
 		return;
 	}

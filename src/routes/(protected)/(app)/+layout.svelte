@@ -11,6 +11,8 @@
 	import SearchIcon from "@lucide/svelte/icons/search";
 	import SettingsIcon from "@lucide/svelte/icons/settings";
 	import ShieldIcon from "@lucide/svelte/icons/shield";
+	import SmartphoneIcon from "@lucide/svelte/icons/smartphone";
+	import TvIcon from "@lucide/svelte/icons/tv";
 	import UserPenIcon from "@lucide/svelte/icons/user-pen";
 	import XIcon from "@lucide/svelte/icons/x";
 	import AccessExpired from "#lib/account/access-expired.svelte";
@@ -23,8 +25,10 @@
 	import MobileTabBar from "#lib/components/chrome/mobile-tab-bar.svelte";
 	import ProfileAvatar from "#lib/components/chrome/profile-avatar.svelte";
 	import PullToRefresh from "#lib/components/chrome/pull-to-refresh.svelte";
+	import TvAppBanner from "#lib/components/chrome/tv-app-banner.svelte";
 	import { heroPresence } from "#lib/components/media/hero-presence.svelte.js";
 	import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
+	import { insideAndroidApp, offersAndroidApp } from "#lib/core/android-app.js";
 	import { downloads } from "#lib/downloads/manager.svelte.js";
 	import { m } from "#lib/i18n/index.js";
 	import { insideDesktopApp } from "#lib/player/desktop-mpv.js";
@@ -34,6 +38,7 @@
 	import { theme } from "#lib/settings/theme.svelte.js";
 	import { sync } from "#lib/sync/store.svelte.js";
 	import { syncOwner } from "#lib/sync/types.js";
+	import { tvMode } from "#lib/tv/tv-mode.svelte.js";
 	import { cn } from "#lib/utils.js";
 	import { afterNavigate, goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
@@ -445,7 +450,17 @@
                                     >
                                 {/snippet}
                             </DropdownMenu.Item>
-                            {#if !insideDesktopApp()}
+                            {#if offersAndroidApp()}
+                                <!-- `download`: an endpoint, not a page. -->
+                                <DropdownMenu.Item>
+                                    {#snippet child({ props })}
+                                        <a href={resolve("apk")} download {...props}
+                                            >{#if tvMode.active}<TvIcon />{:else}<SmartphoneIcon />{/if}{m.tv_app_download()}</a
+                                        >
+                                    {/snippet}
+                                </DropdownMenu.Item>
+                            {/if}
+                            {#if !(insideDesktopApp() || insideAndroidApp())}
                                 <DropdownMenu.Item onSelect={() => installPrompt.openDialog()}>
                                     <MonitorDownIcon />{m.shell_install_app()}
                                 </DropdownMenu.Item>
@@ -494,6 +509,7 @@
         <div class="flex-1">
             {#if !immersive}
                 <HealthBanner />
+                <TvAppBanner />
             {/if}
             <PaymentReturn />
             {#if lockedOut}

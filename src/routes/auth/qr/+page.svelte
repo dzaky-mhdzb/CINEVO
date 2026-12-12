@@ -1,12 +1,15 @@
 <script lang="ts">
 	import CheckIcon from "@lucide/svelte/icons/check";
+	import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
 	import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
 	import { Button } from "#lib/components/ui/button/index.js";
 	import * as Card from "#lib/components/ui/card/index.js";
 	import { Spinner } from "#lib/components/ui/spinner/index.js";
+	import { insideAndroidApp } from "#lib/core/android-app.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
 	import { safeRedirectPath } from "#lib/core/url.js";
 	import { m } from "#lib/i18n/index.js";
+	import { tvMode } from "#lib/tv/tv-mode.svelte.js";
 	import { invalidateAll } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
@@ -40,6 +43,22 @@
 	const passwordHref = $derived(
 		`${resolve("auth/sign-in")}?password=1&redirectTo=${encodeURIComponent(redirectTo)}`,
 	);
+
+	// The Android app on a phone: Google won't sign in inside it, but the
+	// phone's browser may already be signed in, and can approve this code.
+	let viaBrowser = $state(false);
+	$effect(() => {
+		viaBrowser =
+			insideAndroidApp() &&
+			!tvMode.active &&
+			typeof window.CinevoAndroid?.openInBrowser === "function";
+	});
+
+	function approveInBrowser() {
+		const link = new URL(resolve("link"), page.url.origin);
+		link.searchParams.set("code", data.code);
+		window.CinevoAndroid?.openInBrowser?.(link.href);
+	}
 
 	function clock(ms: number): string {
 		const seconds = Math.ceil(ms / 1000);
@@ -148,6 +167,13 @@
 				<p class="text-sm text-muted-foreground">{m.auth_qr_manual({ url: data.linkAddress })}</p>
 				<p class="font-mono text-3xl font-medium tracking-[0.15em] tabular-nums">{data.code}</p>
 			</div>
+
+			{#if viaBrowser && !settled}
+				<Button variant="secondary" class="h-11 rounded-lg" onclick={approveInBrowser}>
+					<ExternalLinkIcon data-icon="inline-start" />
+					{m.auth_qr_approve_in_browser()}
+				</Button>
+			{/if}
 
 			<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground" aria-live="polite">
 				{#if linkState === "approved"}

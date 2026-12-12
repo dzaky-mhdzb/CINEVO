@@ -15,6 +15,9 @@ extend-exclude = [
 	"messages/fr.json",
 	"messages/es.json",
 	"messages/de.json",
+	"android/app/src/main/res/values-fr/",
+	"android/app/src/main/res/values-es/",
+	"android/app/src/main/res/values-de/",
 ]
 
 [default.extend-words]

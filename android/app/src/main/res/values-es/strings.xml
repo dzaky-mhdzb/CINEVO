@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_title">No se puede conectar con CINEVO</string>
+    <string name="offline_body">Comprueba la conexión a internet y vuelve a intentarlo.</string>
+    <string name="retry">Reintentar</string>
+    <string name="update_title">Actualización disponible</string>
+    <string name="update_body" formatted="true">Ya está disponible CINEVO %1$s. ¿Descargarlo e instalarlo ahora?</string>
+    <string name="update_download">Actualizar</string>
+    <string name="update_later">Más tarde</string>
+    <string name="update_downloading">Descargando la actualización…</string>
+    <string name="update_failed">No se pudo descargar la actualización. Inténtalo más tarde.</string>
+    <string name="webview_old_title">Actualiza Android System WebView</string>
+    <string name="webview_old_body" formatted="true">CINEVO necesita una versión de Android System WebView más reciente que la de este dispositivo (versión %1$d). Actualízala desde Play Store y vuelve a abrir CINEVO.</string>
+    <string name="ok">Aceptar</string>
+    <string name="no_app">Ninguna aplicación de este dispositivo puede abrir ese enlace.</string>
+</resources>

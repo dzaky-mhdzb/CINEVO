@@ -2,6 +2,7 @@ import { redirect } from "@sveltejs/kit";
 import { policyOrDefault } from "#lib/admin/backends-data.js";
 import { BUILT_IN_MOUNT } from "#lib/backend/handler.js";
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
+import { isAndroidAppAgent } from "#lib/core/android-app.js";
 import { safeRedirectPath } from "#lib/core/url.js";
 import { NUVIO_BASE_URL } from "#lib/nuvio/index.js";
 import { builtInDefault, googleClient } from "#lib/server/sign-in.js";
@@ -10,7 +11,7 @@ import { resolve } from "$app/paths";
 import type { LayoutServerLoad } from "./$types";
 import type { BackendTarget } from "./backend-target.ts";
 
-export const load: LayoutServerLoad = ({ locals, url }) => {
+export const load: LayoutServerLoad = ({ locals, request, url }) => {
 	if (locals.session) {
 		redirect(
 			303,
@@ -35,7 +36,10 @@ export const load: LayoutServerLoad = ({ locals, url }) => {
 		// Offered as its own choice when the admin replaced it as the default.
 		officialBackendUrl: NUVIO_BASE_URL,
 		// "Continue with Google": set up, and accounts live on this server.
-		googleSignIn: googleClient(locals, url.origin) !== null,
+		// Not in the Android app: Google refuses to sign in inside a WebView.
+		googleSignIn:
+			googleClient(locals, url.origin) !== null &&
+			!isAndroidAppAgent(request.headers.get("user-agent")),
 		// "Sign in with a QR code": a phone can only vouch to this server's own backend.
 		qrSignIn: builtInDefault(locals) !== null,
 	};

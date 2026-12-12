@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">CINEVO</string>
+    <string name="offline_title">Can\'t reach CINEVO</string>
+    <string name="offline_body">Check the internet connection and try again.</string>
+    <string name="retry">Try again</string>
+    <string name="update_title">Update available</string>
+    <string name="update_body" formatted="true">CINEVO %1$s is out. Download and install it now?</string>
+    <string name="update_download">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloading">Downloading the update…</string>
+    <string name="update_failed">The update couldn\'t be downloaded. Try again later.</string>
+    <string name="webview_old_title">Update Android System WebView</string>
+    <string name="webview_old_body" formatted="true">CINEVO needs a newer Android System WebView than this device has (version %1$d). Update it from the Play Store, then open CINEVO again.</string>
+    <string name="ok">OK</string>
+    <string name="no_app">Nothing on this device can open that link.</string>
+</resources>
