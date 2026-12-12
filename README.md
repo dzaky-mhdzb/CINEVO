@@ -317,9 +317,9 @@ from upstream and some still use its name.
 
 ## Credits
 
-CINEVO is a fork of [nuvio-web](https://github.com/zedensix/nuvio-web) by
+CINEVO is a fork of [`nuvio-web`](https://github.com/zedensix/nuvio-web) by
 Zedensix and contributors. Not affiliated with or endorsed by Nuvio or the
-nuvio-web authors. The built-in profile avatars are DiceBear's
+`nuvio-web` authors. The built-in profile avatars are DiceBear's
 [Moods](https://www.dicebear.com/styles/moods/) style (CC0 1.0).
 
 ## License

@@ -5,7 +5,7 @@ create an account on it (a username is enough), and they get profiles, a
 library, watch progress and a player that streams in the browser, casts to a TV,
 or hands the link off to a native app.
 
-It is a fork of [nuvio-web](https://github.com/zedensix/nuvio-web), an
+It is a fork of [`nuvio-web`](https://github.com/zedensix/nuvio-web), an
 unofficial web UI for the [Nuvio](https://nuvio.tv/) API. CINEVO keeps that API,
 but serves it itself: accounts, profiles, addons, settings, library, progress
 and history all live in the server's own SQLite database. No outside account is
