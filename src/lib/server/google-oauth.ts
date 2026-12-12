@@ -29,6 +29,12 @@ export interface GoogleFlow {
 	nonce: string;
 	verifier: string;
 	redirectTo: string;
+	/**
+	 * Set when the Android app started this in the phone's browser: the
+	 * challenge for the verifier its WebView keeps. The sign-in then goes back
+	 * to the app instead of signing the browser in (see `AppHandoffs`).
+	 */
+	app?: string;
 }
 
 const flowSchema = v.object({
@@ -36,6 +42,7 @@ const flowSchema = v.object({
 	nonce: v.pipe(v.string(), v.nonEmpty(), v.maxLength(128)),
 	verifier: v.pipe(v.string(), v.nonEmpty(), v.maxLength(128)),
 	redirectTo: v.pipe(v.string(), v.maxLength(2048)),
+	app: v.optional(v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{43}$/))),
 });
 
 const tokenSchema = v.object({ id_token: v.pipe(v.string(), v.nonEmpty()) });
@@ -54,8 +61,17 @@ function token(): string {
 	return randomBytes(32).toString("base64url");
 }
 
-export function newGoogleFlow(redirectTo: string): GoogleFlow {
-	return { state: token(), nonce: token(), verifier: token(), redirectTo };
+export function newGoogleFlow(redirectTo: string, app?: string): GoogleFlow {
+	const flow: GoogleFlow = {
+		state: token(),
+		nonce: token(),
+		verifier: token(),
+		redirectTo,
+	};
+	if (app) {
+		flow.app = app;
+	}
+	return flow;
 }
 
 export function encodeFlow(flow: GoogleFlow): string {

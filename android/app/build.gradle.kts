@@ -30,8 +30,8 @@ android {
         targetSdk = 36
         // Bump both for every APK put on the server: the app compares
         // versionCode with /apk/version to offer the update.
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         // The CINEVO server the app opens.
         buildConfigField("String", "BASE_URL", "\"https://cinevo.my.id/\"")
         manifestPlaceholders["cleartext"] = "false"

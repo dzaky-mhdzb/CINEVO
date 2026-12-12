@@ -25,6 +25,40 @@ export function isAndroidAppAgent(
 	return APP_AGENT.test(userAgent ?? "");
 }
 
+/** The first app version that takes a Google sign-in back from the browser. */
+const GOOGLE_FROM = [1, 1, 0] as const;
+
+/** The app's version from its user agent (`CinevoApp/1.2.3`), or null. */
+export function androidAppVersion(
+	userAgent: string | null | undefined,
+): [number, number, number] | null {
+	const match = /\bCinevoApp\/(\d+)\.(\d+)(?:\.(\d+))?/.exec(userAgent ?? "");
+	if (!match) {
+		return null;
+	}
+	return [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)];
+}
+
+/**
+ * Whether the app can offer "Continue with Google": on a phone (a TV signs in
+ * by QR code, where the phone can use Google), in a version that opens the
+ * phone's browser for it and takes the sign-in back (`cinevo://google`).
+ */
+export function appSignsInWithGoogle(
+	userAgent: string | null | undefined,
+): boolean {
+	const version = androidAppVersion(userAgent);
+	if (!version || /\(Android TV\)/.test(userAgent ?? "")) {
+		return false;
+	}
+	for (let i = 0; i < GOOGLE_FROM.length; i++) {
+		if (version[i] !== GOOGLE_FROM[i]) {
+			return version[i] > GOOGLE_FROM[i];
+		}
+	}
+	return true;
+}
+
 /**
  * Whether this browser could install the Android app: it runs on Android (a
  * phone, or a TV box; a Samsung or LG TV can't take an APK) and isn't the

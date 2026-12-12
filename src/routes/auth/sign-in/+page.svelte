@@ -92,7 +92,7 @@
 					</Button>
 				{/if}
 				{#if data.googleSignIn && target.kind === "server"}
-					<GoogleButton {redirectTo} />
+					<GoogleButton {redirectTo} inApp={data.googleInApp} />
 				{:else}
 					<div class="flex items-center gap-3 text-xs text-muted-foreground" role="presentation">
 						<span class="h-px flex-1 bg-border"></span>

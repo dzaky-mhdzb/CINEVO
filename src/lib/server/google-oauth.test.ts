@@ -69,6 +69,17 @@ describe("the round trip", () => {
 		expect(decodeFlow("not-base64-json")).toBeNull();
 	});
 
+	it("carries the Android app's challenge, and only one shaped like it", () => {
+		const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+		const flow = newGoogleFlow("/", challenge);
+		expect(decodeFlow(encodeFlow(flow))?.app).toBe(challenge);
+		expect(newGoogleFlow("/").app).toBeUndefined();
+		const forged = Buffer.from(
+			JSON.stringify({ ...flow, app: "../../not-a-challenge" }),
+		).toString("base64url");
+		expect(decodeFlow(forged)).toBeNull();
+	});
+
 	it("asks Google for the address with PKCE", () => {
 		const flow = newGoogleFlow("/");
 		const url = new URL(authorizeUrl(CLIENT, flow));

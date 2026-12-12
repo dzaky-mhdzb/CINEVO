@@ -1,8 +1,9 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import { BuiltInBackend } from "#lib/backend/handler.js";
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
+import { AppHandoffs } from "#lib/device-link/app-handoffs.js";
 import { DeviceLinks } from "#lib/device-link/links.js";
-import { DEVICE_LINKS } from "#lib/device-link/tokens.js";
+import { APP_HANDOFFS, DEVICE_LINKS } from "#lib/device-link/tokens.js";
 import { LocalDownloads } from "#lib/downloads/local-downloads.js";
 import { LOCAL_DOWNLOADS } from "#lib/downloads/tokens.js";
 import { refreshSession } from "#lib/nuvio/backend.js";
@@ -154,6 +155,7 @@ serverServices
 	)
 	.register(PARTIES, () => new WatchParties())
 	.register(DEVICE_LINKS, () => new DeviceLinks())
+	.register(APP_HANDOFFS, () => new AppHandoffs())
 	.register(
 		ACTIVITY,
 		(c) =>

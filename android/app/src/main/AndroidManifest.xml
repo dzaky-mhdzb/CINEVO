@@ -32,6 +32,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- The phone's browser, back from Google: cinevo://google?code=…
+                 (see /open-app). The code is useless without the verifier the
+                 app's own WebView keeps, so another app answering it gets nothing. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="cinevo" android:host="google" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

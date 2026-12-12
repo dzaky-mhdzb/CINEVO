@@ -37,7 +37,7 @@
 	</Card.Header>
 	<Card.Content class="flex flex-col gap-6">
 		{#if data.googleSignIn}
-			<GoogleButton {redirectTo} />
+			<GoogleButton {redirectTo} inApp={data.googleInApp} />
 		{/if}
 		<form {...signUp}>
 			<Field.FieldGroup>

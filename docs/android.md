@@ -27,11 +27,29 @@ It is not on the Play Store. Phones and TVs get it from the server itself:
   iPhone, can't install an APK. Inside the app, none of them shows.
 - Or, on a TV, install Downloader and enter `cinevo.my.id/apk`.
 
-Inside the app "Continue with Google" is hidden: Google refuses to sign in
-inside a WebView. Sign in with a password or the QR code. On a phone the QR page
-also has "Approve in this phone's browser", which opens the code in the phone's
-own browser: if that browser is signed in (with Google too), approving there
-signs the app in.
+Google refuses to sign in inside a WebView, so the app signs in with Google
+through the phone's browser (app 1.1.0 and later, on a phone):
+
+1. "Continue with Google" in the app posts to `/auth/google/app/start`, which
+   keeps a fresh verifier in the WebView's cookie and answers with
+   `/auth/google?app=<challenge>` (the verifier's SHA-256).
+2. The app opens that in the phone's browser (`CinevoAndroid.openInBrowser`).
+   Google signs in there as usual; the callback leaves the browser signed out
+   and parks the session behind a one-time code (`AppHandoffs`, in memory, five
+   minutes), then sends the browser to `/open-app?code=…`.
+3. `/open-app` opens `cinevo://google?code=…` (an intent link), which brings the
+   app forward. The app loads `/auth/google/app/finish?code=…`, and the code
+   with the WebView's verifier signs it in.
+
+The code is no use without that verifier, so another app answering the
+`cinevo://` link, or someone sending a crafted sign-in link, gets nothing. With
+a debug and a release build both installed, Android asks which app opens the
+link: only the one that started the sign-in can finish it.
+
+On a TV "Continue with Google" stays hidden: it signs in with the QR code, and
+the phone that approves can sign in with Google first. Older apps (1.0.x) don't
+show the button either; they keep the QR page's "Approve in this phone's
+browser", which opens the code in the phone's own browser.
 
 ## Building
 

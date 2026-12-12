@@ -30,6 +30,8 @@ const pages = [
 	{ name: "detail", path: "/detail/movie/tt0137523" },
 	{ name: "player", path: "/player/movie/tt0137523" },
 	{ name: "party-ended", path: "/party/no-such-party-token-1234" },
+	// Without a code: with one, the page leaves for the Android app at once.
+	{ name: "open-app", path: "/open-app" },
 	// Reachable because playwright.config.ts makes the test account an admin.
 	{ name: "admin", path: "/admin" },
 	{ name: "admin-users", path: "/admin?tab=users" },

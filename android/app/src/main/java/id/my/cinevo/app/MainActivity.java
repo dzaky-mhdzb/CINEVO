@@ -44,13 +44,15 @@ import java.net.URISyntaxException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * CINEVO for Android phones and Android TV: the web app in a WebView (in TV
  * mode on a TV), with what a browser tab can't do. Back (a remote's or a
  * gesture) goes to the page first, video goes full screen, the screen stays
  * on while a video plays, links elsewhere open outside, a crashed page starts
- * again, and a newer APK on the server is offered on launch. (A video pauses
+ * again, a newer APK on the server is offered on launch, and a Google
+ * sign-in finished in the phone's browser comes back in (`cinevo://google`). (A video pauses
  * by itself when the app is left: the WebView does that.)
  */
 public class MainActivity extends Activity {
@@ -81,6 +83,8 @@ public class MainActivity extends Activity {
     /** Schemes that never open outside: they would open nothing, or something of ours. */
     private static final List<String> STAY_INSIDE =
             Arrays.asList("about", "blob", "content", "data", "file", "javascript");
+    /** A handoff code from the browser: base64url, as the server makes it. */
+    private static final Pattern HANDOFF_CODE = Pattern.compile("[A-Za-z0-9_-]{32,128}");
 
     private FrameLayout root;
     private WebView web;
@@ -112,7 +116,11 @@ public class MainActivity extends Activity {
         addWebView();
         registerBack();
 
-        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
+        Uri handoff = googleHandoff(getIntent());
+        if (handoff != null) {
+            // Started by the browser's link: the app wasn't running any more.
+            web.loadUrl(handoff.toString());
+        } else if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
             web.loadUrl(BASE.toString());
         }
 
@@ -120,6 +128,41 @@ public class MainActivity extends Activity {
         if (!warnOldWebView()) {
             updater.check();
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        Uri handoff = googleHandoff(intent);
+        if (handoff != null) {
+            if (fullscreen != null) {
+                new Chrome().onHideCustomView();
+            }
+            web.loadUrl(handoff.toString());
+        }
+    }
+
+    /**
+     * The page that signs the WebView in for a `cinevo://google?code=…` link
+     * from the browser, or null for any other launch. The WebView adds the
+     * verifier it kept when "Continue with Google" was tapped.
+     */
+    private static Uri googleHandoff(Intent intent) {
+        Uri data = intent == null ? null : intent.getData();
+        if (data == null || !Intent.ACTION_VIEW.equals(intent.getAction())
+                || !"cinevo".equalsIgnoreCase(data.getScheme())
+                || !"google".equalsIgnoreCase(data.getHost())) {
+            return null;
+        }
+        String code = data.getQueryParameter("code");
+        if (code == null || !HANDOFF_CODE.matcher(code).matches()) {
+            return null;
+        }
+        return BASE.buildUpon()
+                .appendEncodedPath("auth/google/app/finish")
+                .appendQueryParameter("code", code)
+                .build();
     }
 
     @Override
@@ -190,7 +233,8 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         // The web app reads this: "Android TV" turns TV mode on, and
-        // "CinevoApp" hides what the app can't do (Google sign-in, install).
+        // "CinevoApp" hides what the app can't do (install), and a version
+        // from 1.1.0 signs in with Google through the browser.
         settings.setUserAgentString(settings.getUserAgentString()
                 + " CinevoApp/" + BuildConfig.VERSION_NAME + (tv ? " (Android TV)" : ""));
         CookieManager.getInstance().setAcceptCookie(true);
@@ -345,9 +389,10 @@ public class MainActivity extends Activity {
         }
 
         /**
-         * Opens a link of this server in the device's browser: an approval
-         * page (`/link`) the browser is already signed in to, for an app
-         * that can't sign in with Google itself.
+         * Opens a link of this server in the device's browser, for an app
+         * that can't sign in with Google itself: an approval page (`/link`)
+         * the browser is already signed in to, or Google's sign-in, which
+         * comes back as `cinevo://google`.
          */
         @JavascriptInterface
         public void openInBrowser(String url) {

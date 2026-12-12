@@ -33,6 +33,13 @@
       done: a real TV and phone, a remote's media keys inside the WebView, phase
       2 (a native ExoPlayer for the codecs the WebView can't play). How to
       publish a version: `docs/android.md`.
+- [ ] **Android app: Google sign-in through the phone's browser.** App 1.1.0
+      shows "Continue with Google" on a phone: the browser signs in, then hands
+      the session back over `cinevo://google` with a PKCE-style verifier the
+      WebView keeps (`docs/android.md`). Unit-tested on the server; not yet
+      tried on a device: build and publish 1.1.0, then check Chrome and Samsung
+      Internet open the app from `/open-app`, a process killed while in the
+      browser, and an expired or reused code.
 
 - [ ] **QR sign-in: try it with a real phone camera and a real TV.** A TV or
       laptop opens `/auth/qr` (a TV in TV mode lands there from the sign-in

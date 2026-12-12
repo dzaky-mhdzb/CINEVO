@@ -1,6 +1,7 @@
 import { error, redirect } from "@sveltejs/kit";
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
 import { safeRedirectPath } from "#lib/core/url.js";
+import { APP_HANDOFFS, type AppHandoffGrant } from "#lib/device-link/tokens.js";
 import { m } from "#lib/i18n/index.js";
 import type { AuthSession } from "#lib/nuvio/index.js";
 import {
@@ -34,6 +35,22 @@ type GoogleError =
 
 function backToSignIn(reason: GoogleError): never {
 	redirect(303, `${resolve("auth/sign-in")}?google_error=${reason}`);
+}
+
+/**
+ * The Android app asked: the browser stays signed out, and hands the session
+ * to the app, which only its own WebView can redeem (see `AppHandoffs`).
+ */
+function handToApp(
+	locals: App.Locals,
+	grant: AppHandoffGrant,
+	challenge: string,
+): never {
+	const code = locals.services.get(APP_HANDOFFS).start(grant, challenge);
+	if (!code) {
+		backToSignIn("failed");
+	}
+	redirect(303, `${resolve("open-app")}?code=${encodeURIComponent(code)}`);
 }
 
 /** Google's way back: checks the round trip, then signs in (or signs up) the account it vouches for. */
@@ -99,9 +116,21 @@ export const GET: RequestHandler = async ({
 		});
 		backToSignIn(outcome.reason);
 	}
-	beginSession(locals, outcome.session as AuthSession, backend, identity.email);
-	redirect(
-		303,
-		safeRedirectPath(flow.redirectTo, resolve("/(protected)/(app)")),
+	const redirectTo = safeRedirectPath(
+		flow.redirectTo,
+		resolve("/(protected)/(app)"),
 	);
+	if (flow.app) {
+		handToApp(
+			locals,
+			{
+				session: outcome.session as AuthSession,
+				email: identity.email,
+				redirectTo,
+			},
+			flow.app,
+		);
+	}
+	beginSession(locals, outcome.session as AuthSession, backend, identity.email);
+	redirect(303, redirectTo);
 };

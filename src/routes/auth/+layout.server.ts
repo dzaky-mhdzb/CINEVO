@@ -2,7 +2,10 @@ import { redirect } from "@sveltejs/kit";
 import { policyOrDefault } from "#lib/admin/backends-data.js";
 import { BUILT_IN_MOUNT } from "#lib/backend/handler.js";
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
-import { isAndroidAppAgent } from "#lib/core/android-app.js";
+import {
+	appSignsInWithGoogle,
+	isAndroidAppAgent,
+} from "#lib/core/android-app.js";
 import { safeRedirectPath } from "#lib/core/url.js";
 import { NUVIO_BASE_URL } from "#lib/nuvio/index.js";
 import { builtInDefault, googleClient } from "#lib/server/sign-in.js";
@@ -12,6 +15,12 @@ import type { LayoutServerLoad } from "./$types";
 import type { BackendTarget } from "./backend-target.ts";
 
 export const load: LayoutServerLoad = ({ locals, request, url }) => {
+	const userAgent = request.headers.get("user-agent");
+	const google = googleClient(locals, url.origin) !== null;
+	// Google refuses to sign in inside a WebView: the Android app on a phone
+	// signs in through the phone's browser (`googleInApp`), and on a TV
+	// through the QR code, where the phone can use Google.
+	const googleInApp = google && appSignsInWithGoogle(userAgent);
 	if (locals.session) {
 		redirect(
 			303,
@@ -36,10 +45,9 @@ export const load: LayoutServerLoad = ({ locals, request, url }) => {
 		// Offered as its own choice when the admin replaced it as the default.
 		officialBackendUrl: NUVIO_BASE_URL,
 		// "Continue with Google": set up, and accounts live on this server.
-		// Not in the Android app: Google refuses to sign in inside a WebView.
-		googleSignIn:
-			googleClient(locals, url.origin) !== null &&
-			!isAndroidAppAgent(request.headers.get("user-agent")),
+		googleSignIn: googleInApp || (google && !isAndroidAppAgent(userAgent)),
+		googleInApp,
+		googleConfigured: google,
 		// "Sign in with a QR code": a phone can only vouch to this server's own backend.
 		qrSignIn: builtInDefault(locals) !== null,
 	};

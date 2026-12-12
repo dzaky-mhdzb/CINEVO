@@ -162,6 +162,9 @@
 					<span class="pt-0.5">{m.auth_qr_step_approve()}</span>
 				</li>
 			</ol>
+			{#if data.googleConfigured}
+				<p class="text-sm text-muted-foreground">{m.auth_qr_google_hint()}</p>
+			{/if}
 
 			<div class="flex flex-col gap-2">
 				<p class="text-sm text-muted-foreground">{m.auth_qr_manual({ url: data.linkAddress })}</p>
