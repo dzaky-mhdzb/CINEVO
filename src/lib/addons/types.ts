@@ -69,6 +69,8 @@ export interface MetaPreview {
 	imdbRating?: string | number;
 	genres?: string[];
 	links?: MetaLink[];
+	/** Came from an `anime` catalog: those type titles movie / series, often with IMDb ids. */
+	anime?: boolean;
 }
 
 export interface MetaLink {

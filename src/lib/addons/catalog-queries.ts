@@ -161,13 +161,17 @@ export async function searchAllCatalogs(
 		},
 	);
 
-	const seen = new Set<string>();
+	// An anime catalog's copy of a title Cinemeta also found keeps it anime.
+	const seen = new Map<string, number>();
 	const metas: MetaPreview[] = [];
 	for (const meta of batches.flat()) {
 		const key = `${meta.type}:${meta.id}`;
-		if (!seen.has(key)) {
-			seen.add(key);
+		const at = seen.get(key);
+		if (at === undefined) {
+			seen.set(key, metas.length);
 			metas.push(meta);
+		} else if (meta.anime && !metas[at].anime) {
+			metas[at] = { ...metas[at], anime: true };
 		}
 	}
 	return { metas };

@@ -90,6 +90,13 @@ describe("the anime type", () => {
 				NOW,
 			),
 		).toBe(false);
+		expect(
+			matchesSearchFilters(
+				{ ...show, id: "tt0409591", anime: true },
+				filters("type=anime"),
+				NOW,
+			),
+		).toBe(true);
 	});
 
 	it("is a type the URL can name", () => {

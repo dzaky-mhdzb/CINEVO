@@ -28,6 +28,7 @@ interface Filterable {
 	genres?: string[];
 	releaseInfo?: string;
 	imdbRating?: string | number;
+	anime?: boolean;
 }
 
 function pick<T extends string>(options: readonly T[], raw: string | null): T {
@@ -56,11 +57,14 @@ export function activeSearchFilters(filters: SearchFilters): number {
 
 /**
  * Anime by where it comes from: an anime catalog types its titles movie or
- * series, but their ids are Kitsu's, MyAnimeList's or AniList's.
+ * series, with an IMDb id where it has one, else Kitsu's, MyAnimeList's or
+ * AniList's.
  */
 export function isAnime(meta: Filterable): boolean {
 	return (
-		meta.type === "anime" || /^(kitsu|mal|anilist|anidb):/.test(meta.id ?? "")
+		meta.anime === true ||
+		meta.type === "anime" ||
+		/^(kitsu|mal|anilist|anidb):/.test(meta.id ?? "")
 	);
 }
 

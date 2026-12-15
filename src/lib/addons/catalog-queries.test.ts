@@ -251,6 +251,30 @@ describe("searchAllCatalogs", () => {
 		expect(client.getCatalog).toHaveBeenCalledTimes(2);
 	});
 
+	it("keeps a title anime when an anime catalog also found it", async () => {
+		const client = source({
+			getCatalog: vi.fn(async (query: { id: string }) => ({
+				metas: [
+					{
+						id: "tt1",
+						type: "series",
+						anime: query.id === "anime" || undefined,
+					},
+				],
+				from: { addonId: "a", addon: { manifest: { name: "A" } } },
+			})),
+		});
+		const out = await searchAllCatalogs(
+			client,
+			registryWith([
+				ref({ id: "cinemeta", type: "series", extra: [{ name: "search" }] }),
+				ref({ id: "anime", type: "anime", extra: [{ name: "search" }] }),
+			]),
+			"naruto",
+		);
+		expect(out.metas).toEqual([{ id: "tt1", type: "series", anime: true }]);
+	});
+
 	it("swallows a failing catalog instead of failing the whole search", async () => {
 		const client = source({
 			getCatalog: vi.fn(async () => {

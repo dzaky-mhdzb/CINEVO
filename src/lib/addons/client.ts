@@ -443,10 +443,14 @@ export class AddonClient {
 			id: query.id,
 			extra,
 		});
+		const anime = ref.catalog.type === "anime";
 		return {
 			metas: uniqueBy(
 				asArray<MetaPreview>((data as { metas?: unknown } | null)?.metas).map(
-					normalizePreview,
+					(raw) => {
+						const meta = normalizePreview(raw);
+						return anime ? { ...meta, anime } : meta;
+					},
 				),
 				(meta) => `${meta.type}:${meta.id}`,
 			),
