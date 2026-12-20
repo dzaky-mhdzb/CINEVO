@@ -6,10 +6,9 @@ import { m } from "#lib/i18n/index.js";
 import { RATE_LIMITER } from "#lib/services/index.js";
 import {
 	PAYMENTS,
+	type QrisCheckout,
 	type VoucherRefusal,
 } from "#lib/services/payments.service.js";
-import { NUVIO_PUBLIC_URL } from "$app/env/private";
-import { resolve } from "$app/paths";
 import { command, getRequestEvent, query } from "$app/server";
 
 // A checkout is an order and a call to the gateway: plenty for a person.
@@ -30,7 +29,7 @@ function buyer() {
 	return { locals, user };
 }
 
-type Checkout = { ok: true; url: string } | { ok: false; message: string };
+type Checkout = ({ ok: true } & QrisCheckout) | { ok: false; message: string };
 
 const order = v.object({
 	packageId: v.pipe(v.string(), v.nonEmpty(), v.maxLength(40)),
@@ -94,7 +93,7 @@ export const pricePackage = command(order, ({ packageId, voucher }): Priced => {
 	};
 });
 
-/** Starts paying for a package: the URL of BinderPay's checkout. */
+/** Starts paying for a package: a QRIS code to scan, shown on our own page. */
 export const buyPackage = command(
 	order,
 	async ({ packageId, voucher }): Promise<Checkout> => {
@@ -114,18 +113,15 @@ export const buyPackage = command(
 		) {
 			return { ok: false, message: m.payments_too_many() };
 		}
-		const origin = NUVIO_PUBLIC_URL ?? getRequestEvent().url.origin;
-		const outcome = await locals.services.get(PAYMENTS).checkout(
-			{ userId: user.id, email: user.email },
-			{ packageId, voucher: voucher || null },
-			{
-				redirect: `${origin}${resolve("account")}`,
-				callback: `${origin}/api/payments/binderpay`,
-			},
-			(days) => m.payments_order_title({ app: APP_NAME, count: days }),
-		);
+		const outcome = await locals.services
+			.get(PAYMENTS)
+			.checkout(
+				{ userId: user.id, email: user.email },
+				{ packageId, voucher: voucher || null },
+				(days) => m.payments_order_title({ app: APP_NAME, count: days }),
+			);
 		if (outcome.ok) {
-			return { ok: true, url: outcome.paymentUrl };
+			return outcome;
 		}
 		if (isVoucherRefusal(outcome.reason)) {
 			return { ok: false, message: voucherProblem(outcome.reason) };

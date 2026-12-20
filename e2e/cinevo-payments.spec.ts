@@ -286,7 +286,7 @@ test("a package opens the order to confirm, where a discount code comes off the 
 		.poll(async () => rupiah(await total.textContent()))
 		.toBe(Math.max(1000, Math.round(price * 0.8)));
 	await expect(
-		order.getByRole("button", { name: "Continue to payment method" }),
+		order.getByRole("button", { name: "Show QRIS code" }),
 	).toBeEnabled();
 
 	// Cancel: still here, nothing ordered.

@@ -20,6 +20,7 @@
 	import { LOCAL_EMAIL_DOMAIN } from "#lib/core/brand.js";
 	import { getLocale, m } from "#lib/i18n/index.js";
 	import { refreshAll } from "$app/navigation";
+	import BroadcastCard from "./broadcast-card.svelte";
 	import {
 		addDaysToAll,
 		createManagedUser,
@@ -33,7 +34,13 @@
 		users,
 		trialDays,
 		ready,
-	}: { users: ManagedUser[]; trialDays: number; ready: boolean } = $props();
+		smtpConfigured,
+	}: {
+		users: ManagedUser[];
+		trialDays: number;
+		ready: boolean;
+		smtpConfigured: boolean;
+	} = $props();
 
 	const DAY_MS = 86_400_000;
 	const EXTENSIONS = [7, 30, 90, 365] as const;
@@ -469,6 +476,8 @@
       </form>
     </Card.Content>
   </Card.Root>
+
+  <BroadcastCard {users} {smtpConfigured} />
 </div>
 
 <Dialog.Root bind:open={bulkOpen}>

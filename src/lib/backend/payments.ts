@@ -12,7 +12,10 @@ import {
 
 // Times are unix ms, amounts whole rupiah. An order outlives its account: the
 // email stays as the record of who paid. `amount` is what was charged, after
-// the discount code in `voucher_code`, if any.
+// the discount code in `voucher_code`, if any. `link_id` is BinderPay's id for
+// the order: a QRIS contract id, or a Payment Link's id on older orders (those
+// have no `qr_content`). `pay_amount` is what the QR code asks for, BinderPay's
+// fee included.
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS backend_payments (
 	order_id    TEXT PRIMARY KEY,
@@ -25,7 +28,10 @@ CREATE TABLE IF NOT EXISTS backend_payments (
 	link_id     TEXT,
 	created_at  INTEGER NOT NULL,
 	paid_at     INTEGER,
-	voucher_code TEXT
+	voucher_code TEXT,
+	qr_content  TEXT,
+	qr_expires_at INTEGER,
+	pay_amount  INTEGER
 );
 CREATE INDEX IF NOT EXISTS backend_payments_link ON backend_payments (link_id);
 CREATE INDEX IF NOT EXISTS backend_payments_user ON backend_payments (user_id, created_at);
@@ -36,8 +42,15 @@ function migrate(db: Database): void {
 	const columns = db
 		.query<{ name: string }, []>("PRAGMA table_info(backend_payments)")
 		.all();
-	if (!columns.some((column) => column.name === "voucher_code")) {
-		db.run("ALTER TABLE backend_payments ADD COLUMN voucher_code TEXT");
+	for (const [name, type] of [
+		["voucher_code", "TEXT"],
+		["qr_content", "TEXT"],
+		["qr_expires_at", "INTEGER"],
+		["pay_amount", "INTEGER"],
+	] as const) {
+		if (!columns.some((column) => column.name === name)) {
+			db.run(`ALTER TABLE backend_payments ADD COLUMN ${name} ${type}`);
+		}
 	}
 	db.run(
 		"CREATE INDEX IF NOT EXISTS backend_payments_voucher ON backend_payments (voucher_code)",
@@ -62,6 +75,8 @@ export interface PaymentOrder {
 	paidAt: number | null;
 	/** The discount code the amount was taken off by. */
 	voucherCode: string | null;
+	/** The QRIS code to scan; null on an order opened as a Payment Link. */
+	qr: { content: string; expiresAt: number; amount: number } | null;
 }
 
 interface OrderRow {
@@ -76,6 +91,9 @@ interface OrderRow {
 	created_at: number;
 	paid_at: number | null;
 	voucher_code: string | null;
+	qr_content: string | null;
+	qr_expires_at: number | null;
+	pay_amount: number | null;
 }
 
 const fromRow = (row: OrderRow): PaymentOrder => ({
@@ -90,6 +108,14 @@ const fromRow = (row: OrderRow): PaymentOrder => ({
 	createdAt: row.created_at,
 	paidAt: row.paid_at,
 	voucherCode: row.voucher_code,
+	qr:
+		row.qr_content === null
+			? null
+			: {
+					content: row.qr_content,
+					expiresAt: row.qr_expires_at ?? row.created_at,
+					amount: row.pay_amount ?? row.amount,
+				},
 });
 
 export type SettleOutcome =
@@ -165,10 +191,29 @@ export class BackendPayments {
 		return created ? this.get(orderId) : null;
 	}
 
-	attachLink(orderId: string, linkId: string): void {
+	/** The QRIS code BinderPay made for the order. */
+	attachQris(
+		orderId: string,
+		qris: {
+			contractId: string;
+			qrContent: string;
+			expiresAt: number;
+			amount: number;
+		},
+	): void {
 		this.#db()
-			.query("UPDATE backend_payments SET link_id = ? WHERE order_id = ?")
-			.run(linkId, orderId);
+			.query(
+				`UPDATE backend_payments
+				 SET link_id = ?, qr_content = ?, qr_expires_at = ?, pay_amount = ?
+				 WHERE order_id = ?`,
+			)
+			.run(
+				qris.contractId,
+				qris.qrContent,
+				qris.expiresAt,
+				Math.round(qris.amount),
+				orderId,
+			);
 	}
 
 	get(orderId: string): PaymentOrder | null {
@@ -177,6 +222,28 @@ export class BackendPayments {
 				"SELECT * FROM backend_payments WHERE order_id = ?",
 			)
 			.get(orderId);
+		return row ? fromRow(row) : null;
+	}
+
+	/**
+	 * The buyer's unpaid QRIS code for this package and discount code that is
+	 * still payable after `until`: a reopened checkout shows it again rather
+	 * than opening a second order (whose discount code the first one holds).
+	 */
+	openQris(
+		userId: string,
+		packageId: string,
+		voucherCode: string | null,
+		until: number,
+	): PaymentOrder | null {
+		const row = this.#db()
+			.query<OrderRow, [string, string, string | null, number]>(
+				`SELECT * FROM backend_payments
+				 WHERE user_id = ? AND package_id = ? AND voucher_code IS ?
+				   AND status = 'pending' AND qr_content IS NOT NULL AND qr_expires_at > ?
+				 ORDER BY created_at DESC LIMIT 1`,
+			)
+			.get(userId, packageId, voucherCode, until);
 		return row ? fromRow(row) : null;
 	}
 

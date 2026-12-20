@@ -13,6 +13,7 @@ export interface EmailContent {
 	/** What the email is about, shown next to the name in its top line ("Account"). */
 	topic?: string;
 	heading: string;
+	/** Plain text; a line break inside one stays a line break. */
 	paragraphs: string[];
 	/** A value shown on its own, monospaced (a URL, an address). */
 	detail?: string;
@@ -79,7 +80,7 @@ export function emailHtml(content: EmailContent): string {
 	const paragraphs = content.paragraphs
 		.map(
 			(text) =>
-				`<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:${SECONDARY}">${escapeHtml(text)}</p>`,
+				`<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:${SECONDARY}">${escapeHtml(text).replaceAll("\n", "<br>")}</p>`,
 		)
 		.join("");
 	const action = content.action

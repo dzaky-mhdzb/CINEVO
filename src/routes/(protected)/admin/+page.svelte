@@ -203,6 +203,7 @@
         users={users.current.users}
         trialDays={users.current.trialDays}
         ready={users.ready}
+        smtpConfigured={smtp.current !== null}
       />
     {:else if tab === "vouchers"}
       <VouchersTab vouchers={vouchers.current} ready={vouchers.ready} />

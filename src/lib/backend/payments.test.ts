@@ -91,7 +91,7 @@ describe("BackendPayments", () => {
 		});
 	});
 
-	it("finds an order by its link and lists newest first", async () => {
+	it("finds an order by its QRIS contract and lists newest first", async () => {
 		const id = await account("list@example.com");
 		const first = place({
 			userId: id,
@@ -108,8 +108,31 @@ describe("BackendPayments", () => {
 			days: 7,
 			amount: 14_000,
 		});
-		setup.backend.payments.attachLink(first.orderId, "PL-1");
-		expect(setup.backend.payments.byLink("PL-1")?.orderId).toBe(first.orderId);
+		setup.backend.payments.attachQris(first.orderId, {
+			contractId: "ci-1",
+			qrContent: "000201QR",
+			expiresAt: setup.clock.at + 60_000,
+			amount: 2014,
+		});
+		expect(setup.backend.payments.byLink("ci-1")).toMatchObject({
+			orderId: first.orderId,
+			qr: {
+				content: "000201QR",
+				expiresAt: setup.clock.at + 60_000,
+				amount: 2014,
+			},
+		});
+		expect(setup.backend.payments.get(second.orderId)?.qr).toBeNull();
+		// The open code for that package, while it is still payable.
+		expect(
+			setup.backend.payments.openQris(id, "1d", null, setup.clock.at)?.orderId,
+		).toBe(first.orderId);
+		expect(
+			setup.backend.payments.openQris(id, "1d", null, setup.clock.at + 60_000),
+		).toBeNull();
+		expect(
+			setup.backend.payments.openQris(id, "7d", null, setup.clock.at),
+		).toBeNull();
 		expect(setup.backend.payments.list().map((order) => order.orderId)).toEqual(
 			[second.orderId, first.orderId],
 		);

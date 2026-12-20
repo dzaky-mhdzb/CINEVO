@@ -2,12 +2,15 @@ import { createHash, createVerify } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	binderPayClockShift,
-	createPaymentLink,
+	cancelQris,
+	createQris,
 	type Fetch,
 	generateMerchantKeys,
 	jakartaTimestamp,
 	paymentLinkStatus,
 	publicKeyOf,
+	qrisStatus,
+	qrisStatusOf,
 	resetBinderPayClockShift,
 	signedHeaders,
 	snapJson,
@@ -30,6 +33,32 @@ function answer(status: number, body: unknown): Response {
 	return new Response(JSON.stringify(body), { status });
 }
 
+const QR = "00020101021226670016COM.NOBUBANK.WWW";
+
+function generated(extra: Record<string, unknown> = {}): Response {
+	return answer(200, {
+		responseCode: "2004700",
+		responseMessage: "Success",
+		partnerReferenceNo: "CNV-1",
+		qrContent: QR,
+		amount: { value: "14098.00", currency: "IDR" },
+		feeAmount: { value: "98.00", currency: "IDR" },
+		additionalInfo: {
+			contractId: "ci-1",
+			expiredAt: "2026-12-20T12:30:00+07:00",
+			isStatic: false,
+		},
+		...extra,
+	});
+}
+
+const qrisInput = {
+	orderId: "CNV-1",
+	amount: 14_000,
+	expiresAt: new Date("2026-12-20T05:30:00Z"),
+	description: "CINEVO 7 days CNV-1",
+};
+
 describe("BinderPay signing", () => {
 	it("stamps Jakarta time without milliseconds", () => {
 		expect(jakartaTimestamp(new Date("2024-07-16T05:11:14.250Z"))).toBe(
@@ -42,7 +71,7 @@ describe("BinderPay signing", () => {
 		const now = new Date("2024-07-16T05:11:14Z");
 		const headers = signedHeaders(
 			config,
-			{ method: "post", path: "/v1.0/payment-links", body },
+			{ method: "post", path: "/v1.0/payment-links", body, channel: "WEB" },
 			now,
 		);
 		const expected = stringToSign(
@@ -90,29 +119,21 @@ describe("request bodies", () => {
 	});
 
 	it("are signed exactly as sent", async () => {
-		const fetchFn = vi.fn<Fetch>(async () =>
-			answer(200, {
-				data: { link_id: "PL-3", payment_url: "https://binderpay.id/pay/PL-3" },
-			}),
-		);
-		await createPaymentLink(config, fetchFn, {
-			orderId: "CNV-3",
-			title: "CINEVO · 1 day",
-			amount: 2000,
-			email: "a@b.c",
-			redirectUrl: "https://x/",
-			callbackUrl: "https://x/",
-			expiryMinutes: 60,
+		const fetchFn = vi.fn<Fetch>(async () => generated());
+		await createQris(config, fetchFn, {
+			...qrisInput,
+			description: "CINEVO · 1 day",
 		});
 		const init = fetchFn.mock.calls[0]?.[1] as RequestInit;
 		const headers = init.headers as Record<string, string>;
 		const sent = init.body as string;
 		expect(sent).toContain("CINEVO \\u00b7 1 day");
+		expect(headers["channel-id"]).toBe("QRIS");
 		const verifier = createVerify("RSA-SHA256");
 		verifier.update(
 			stringToSign(
 				"POST",
-				"/v1.0/payment-links",
+				"/v1.0/qr/qr-mpm-generate",
 				sent,
 				headers["x-timestamp"] as string,
 			),
@@ -127,35 +148,77 @@ describe("request bodies", () => {
 	});
 });
 
-describe("payment links", () => {
-	it("creates a hosted checkout on the sandbox", async () => {
-		const fetchFn = vi.fn<Fetch>(async () =>
-			answer(200, {
-				responseCode: "2006000",
-				data: { link_id: "PL-1", payment_url: "https://binderpay.id/pay/PL-1" },
-			}),
-		);
-		const link = await createPaymentLink(config, fetchFn, {
-			orderId: "CNV-1",
-			title: "CINEVO · 7 days",
-			amount: 14_000,
-			email: "buyer@example.com",
-			redirectUrl: "https://cinevo.my.id/account?order=CNV-1",
-			callbackUrl: "https://cinevo.my.id/api/payments/binderpay",
-			expiryMinutes: 60,
-		});
-		expect(link).toEqual({
-			linkId: "PL-1",
-			paymentUrl: "https://binderpay.id/pay/PL-1",
+describe("QRIS", () => {
+	it("makes a dynamic code on the sandbox, to draw on our own page", async () => {
+		const fetchFn = vi.fn<Fetch>(async () => generated());
+		await expect(createQris(config, fetchFn, qrisInput)).resolves.toEqual({
+			contractId: "ci-1",
+			qrContent: QR,
+			amount: 14_098,
+			expiresAt: Date.parse("2026-12-20T05:30:00Z"),
 		});
 		const [url, init] = fetchFn.mock.calls[0] as [string, RequestInit];
-		expect(url).toBe("https://api-sandbox.binderpay.id/v1.0/payment-links");
-		expect(JSON.parse(init.body as string)).toMatchObject({
-			external_id: "CNV-1",
-			amount: 14_000,
-			customer: { email: "buyer@example.com" },
-			callback_url: "https://cinevo.my.id/api/payments/binderpay",
+		expect(url).toBe(
+			"https://api-sandbox.binderpay.id/v1.0/qr/qr-mpm-generate",
+		);
+		expect(JSON.parse(init.body as string)).toEqual({
+			partnerReferenceNo: "CNV-1",
+			amount: { value: "14000.00", currency: "IDR" },
+			validityPeriod: "2026-12-20T12:30:00+07:00",
+			additionalInfo: { isStatic: false, description: "CINEVO 7 days CNV-1" },
 		});
+	});
+
+	it("refuses an answer with no code, or a refusal code under HTTP 200", async () => {
+		await expect(
+			createQris(
+				config,
+				vi.fn<Fetch>(async () => generated({ qrContent: "" })),
+				qrisInput,
+			),
+		).rejects.toMatchObject({ status: 502 });
+		await expect(
+			createQris(
+				config,
+				vi.fn<Fetch>(async () =>
+					answer(200, {
+						responseCode: "4094701",
+						responseMessage: "Duplicate partnerReferenceNo",
+					}),
+				),
+				qrisInput,
+			),
+		).rejects.toMatchObject({ code: "4094701" });
+	});
+
+	it("reads a code's status and cancels it", async () => {
+		const fetchFn = vi.fn<Fetch>(async (url) =>
+			String(url).endsWith("/qr-mpm-query")
+				? answer(200, {
+						responseCode: "2005100",
+						latestTransactionStatus: "00",
+						amount: { value: "14098.00", currency: "IDR" },
+					})
+				: answer(200, { responseCode: "2007700" }),
+		);
+		const reference = { orderId: "CNV-1", contractId: "ci-1" };
+		await expect(qrisStatus(config, fetchFn, reference)).resolves.toEqual({
+			status: "paid",
+			amount: 14_098,
+		});
+		expect(JSON.parse(fetchFn.mock.calls[0]?.[1]?.body as string)).toEqual({
+			originalPartnerReferenceNo: "CNV-1",
+			serviceCode: "47",
+			additionalInfo: { contractId: "ci-1" },
+		});
+		await cancelQris(config, fetchFn, reference);
+		expect(fetchFn.mock.calls[1]?.[0]).toBe(
+			"https://api-sandbox.binderpay.id/v1.0/qr/qr-mpm-cancel",
+		);
+		expect(qrisStatusOf("01")).toBe("pending");
+		expect(qrisStatusOf("07")).toBe("pending");
+		expect(qrisStatusOf("05")).toBe("cancelled");
+		expect(qrisStatusOf("06")).toBe("cancelled");
 	});
 
 	it("finds and keeps the shift a slow gateway clock needs", async () => {
@@ -169,29 +232,16 @@ describe("payment links", () => {
 			stamps.push(stamp);
 			if (Math.abs(new Date(stamp).getTime() - gatewayNow()) > 5 * 60_000) {
 				return answer(401, {
-					responseCode: "4016000",
+					responseCode: "4014700",
 					responseMessage: "Timestamp expired",
 				});
 			}
-			return answer(200, {
-				responseCode: "2006000",
-				data: { link_id: "PL-7", payment_url: "https://binderpay.id/pay/PL-7" },
-			});
+			return generated();
 		});
-		const input = {
-			orderId: "CNV-7",
-			title: "x",
-			amount: 2000,
-			email: "a@b.c",
-			redirectUrl: "https://x/",
-			callbackUrl: "https://x/",
-			expiryMinutes: 60,
-		};
 
-		await expect(createPaymentLink(config, fetchFn, input)).resolves.toEqual({
-			linkId: "PL-7",
-			paymentUrl: "https://binderpay.id/pay/PL-7",
-		});
+		await expect(createQris(config, fetchFn, qrisInput)).resolves.toMatchObject(
+			{ contractId: "ci-1" },
+		);
 		expect(fetchFn).toHaveBeenCalledTimes(2);
 		expect(binderPayClockShift()).toBe(-4 * 60_000);
 		// Every try is still Jakarta time to the second.
@@ -200,52 +250,38 @@ describe("payment links", () => {
 		}
 
 		// The next call goes straight to the shift that worked.
-		await createPaymentLink(config, fetchFn, input);
+		await createQris(config, fetchFn, qrisInput);
 		expect(fetchFn).toHaveBeenCalledTimes(3);
 	});
 
 	it("gives up on a timestamp no shift fixes", async () => {
 		const fetchFn = vi.fn<Fetch>(async () =>
 			answer(401, {
-				responseCode: "4016000",
+				responseCode: "4014700",
 				responseMessage: "Timestamp expired",
 			}),
 		);
-		await expect(
-			createPaymentLink(config, fetchFn, {
-				orderId: "CNV-8",
-				title: "x",
-				amount: 2000,
-				email: "a@b.c",
-				redirectUrl: "https://x/",
-				callbackUrl: "https://x/",
-				expiryMinutes: 60,
-			}),
-		).rejects.toMatchObject({ status: 401, code: "4016000" });
+		await expect(createQris(config, fetchFn, qrisInput)).rejects.toMatchObject({
+			status: 401,
+			code: "4014700",
+		});
 		expect(fetchFn).toHaveBeenCalledTimes(7);
 		expect(binderPayClockShift()).toBe(0);
 	});
 
-	it("throws on a refusal, with the gateway's code", async () => {
-		const fetchFn = vi.fn<Fetch>(async () =>
-			answer(401, {
-				responseCode: "4012700",
-				responseMessage: "Invalid signature",
+	it("takes the order and contract ids from a QRIS callback", () => {
+		expect(
+			webhookReference({
+				originalReferenceNo: "38740",
+				originalPartnerReferenceNo: "CNV-1",
+				latestTransactionStatus: "00",
+				additionalInfo: { channel: "QRIS", contractId: "ci-1" },
 			}),
-		);
-		await expect(
-			createPaymentLink(config, fetchFn, {
-				orderId: "CNV-2",
-				title: "x",
-				amount: 2000,
-				email: "a@b.c",
-				redirectUrl: "https://x/",
-				callbackUrl: "https://x/",
-				expiryMinutes: 60,
-			}),
-		).rejects.toMatchObject({ status: 401, code: "4012700" });
+		).toEqual({ linkId: "ci-1", orderId: "CNV-1" });
 	});
+});
 
+describe("payment links (older orders)", () => {
 	it("reads a link's status, retrying a GET signed over `{}` when the empty body is refused", async () => {
 		const hashed: string[] = [];
 		const fetchFn = vi.fn<Fetch>(async (_url, init) => {
@@ -253,6 +289,9 @@ describe("payment links", () => {
 			const stamp = (init.headers as Record<string, string>)[
 				"x-timestamp"
 			] as string;
+			expect((init.headers as Record<string, string>)["channel-id"]).toBe(
+				"WEB",
+			);
 			for (const body of ["", "{}"]) {
 				const verifier = createVerify("RSA-SHA256");
 				verifier.update(

@@ -7,7 +7,8 @@
 	import { paymentStatus } from "./payments.remote.ts";
 
 	/**
-	 * Back from BinderPay's checkout (`?order=…`): waits for the payment to land,
+	 * Back from BinderPay's hosted checkout (`?order=…`, orders opened before
+	 * the QRIS code moved onto our own page): waits for the payment to land,
 	 * then reloads the access period and drops the parameter. The webhook usually
 	 * beats the buyer back; asking BinderPay covers it when it doesn't.
 	 */

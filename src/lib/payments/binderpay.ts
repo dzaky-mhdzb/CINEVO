@@ -8,9 +8,10 @@ import {
 } from "node:crypto";
 
 /**
- * BinderPay's SNAP API, the parts CINEVO uses: a Payment Link (BinderPay's
- * hosted checkout, where the buyer picks QRIS or a bank VA) and its status.
- * Every request is signed with the merchant's RSA key; no access token.
+ * BinderPay's SNAP API, the parts CINEVO uses: a dynamic QRIS code shown on
+ * our own page (generate, query, cancel), plus the status of the hosted
+ * Payment Links older orders were opened with. Every request is signed with
+ * the merchant's RSA key; no access token.
  */
 
 export const BINDERPAY_BASE = {
@@ -19,8 +20,11 @@ export const BINDERPAY_BASE = {
 } as const;
 
 const PAYMENT_LINKS = "/v1.0/payment-links";
-// Payment Link calls name the client, not a bank.
-const CHANNEL_ID = "WEB";
+const QRIS_GENERATE = "/v1.0/qr/qr-mpm-generate";
+const QRIS_QUERY = "/v1.0/qr/qr-mpm-query";
+const QRIS_CANCEL = "/v1.0/qr/qr-mpm-cancel";
+/** `CHANNEL-ID`: Payment Link calls name the client, QRIS calls the channel. */
+type Channel = "WEB" | "QRIS";
 
 export interface BinderPayConfig {
 	partnerId: string;
@@ -72,12 +76,13 @@ export interface SignedRequest {
 	method: string;
 	path: string;
 	body: string;
+	channel?: Channel;
 }
 
 /** The headers for one signed request. */
 export function signedHeaders(
 	config: BinderPayConfig,
-	{ method, path, body }: SignedRequest,
+	{ method, path, body, channel = "QRIS" }: SignedRequest,
 	now: Date = new Date(),
 ): Record<string, string> {
 	const timestamp = jakartaTimestamp(now);
@@ -89,7 +94,7 @@ export function signedHeaders(
 		"x-signature": signer.sign(config.privateKey, "base64"),
 		"x-partner-id": config.partnerId,
 		"x-external-id": externalId(),
-		"channel-id": CHANNEL_ID,
+		"channel-id": channel,
 	};
 }
 
@@ -97,6 +102,7 @@ interface SnapAnswer {
 	responseCode?: string;
 	responseMessage?: string;
 	data?: Record<string, unknown>;
+	[field: string]: unknown;
 }
 
 /**
@@ -119,6 +125,12 @@ interface ApiRequest {
 	payload: Record<string, unknown> | null;
 	/** What a body-less request signs in place of a body. */
 	emptyBody?: string;
+	channel: Channel;
+	/**
+	 * Where the answer's fields are: Payment Links nest them under `data`,
+	 * the SNAP QRIS services put them at the top level.
+	 */
+	fields: "data" | "top";
 }
 
 /**
@@ -152,7 +164,7 @@ function timestampRefused(status: number, answer: SnapAnswer): boolean {
 async function call(
 	config: BinderPayConfig,
 	fetchFn: Fetch,
-	{ method, path, payload, emptyBody = "" }: ApiRequest,
+	{ method, path, payload, emptyBody = "", channel, fields }: ApiRequest,
 ): Promise<Record<string, unknown>> {
 	const body = payload === null ? emptyBody : snapJson(payload);
 	const send = async (shiftMs: number) => {
@@ -162,7 +174,7 @@ async function call(
 				method,
 				headers: signedHeaders(
 					config,
-					{ method, path, body },
+					{ method, path, body, channel },
 					new Date(Date.now() + shiftMs),
 				),
 				body: payload === null ? undefined : body,
@@ -192,60 +204,22 @@ async function call(
 	}
 
 	const { response, answer } = result;
-	if (!(response.ok && answer.data && typeof answer.data === "object")) {
+	const data = fields === "data" ? answer.data : answer;
+	// SNAP answers `2xxSSCC`: anything else is a refusal, whatever the HTTP status.
+	const refused =
+		fields === "top" &&
+		!(
+			typeof answer.responseCode === "string" &&
+			answer.responseCode.startsWith("2")
+		);
+	if (!(response.ok && data && typeof data === "object") || refused) {
 		throw new BinderPayError(
 			answer.responseMessage ?? `HTTP ${response.status}`,
 			response.status,
 			answer.responseCode ?? null,
 		);
 	}
-	return answer.data;
-}
-
-export interface PaymentLinkInput {
-	/** Our order id, echoed back in the webhook. */
-	orderId: string;
-	title: string;
-	amount: number;
-	email: string;
-	/** Where BinderPay sends the buyer once they paid. */
-	redirectUrl: string;
-	/** Where BinderPay posts the payment, for this link. */
-	callbackUrl: string;
-	expiryMinutes: number;
-}
-
-/** A hosted checkout for one order: send the buyer to `paymentUrl`. */
-export async function createPaymentLink(
-	config: BinderPayConfig,
-	fetchFn: Fetch,
-	input: PaymentLinkInput,
-): Promise<{ linkId: string; paymentUrl: string }> {
-	const data = await call(config, fetchFn, {
-		method: "POST",
-		path: PAYMENT_LINKS,
-		payload: {
-			external_id: input.orderId,
-			title: input.title,
-			amount: input.amount,
-			customer: { email: input.email },
-			expiry_minutes: input.expiryMinutes,
-			redirect_url: input.redirectUrl,
-			callback_url: input.callbackUrl,
-		},
-	});
-	const linkId = data.link_id;
-	const paymentUrl = data.payment_url;
-	if (
-		!(
-			typeof linkId === "string" &&
-			typeof paymentUrl === "string" &&
-			paymentUrl.startsWith("https://")
-		)
-	) {
-		throw new BinderPayError("No payment URL in the answer", 502, null);
-	}
-	return { linkId, paymentUrl };
+	return data;
 }
 
 export function linkStatusOf(value: unknown): LinkStatus | null {
@@ -276,6 +250,8 @@ export async function paymentLinkStatus(
 			path,
 			payload: null,
 			emptyBody: empty,
+			channel: "WEB",
+			fields: "data",
 		});
 		getBody = empty;
 		return data;
@@ -301,20 +277,166 @@ export async function paymentLinkStatus(
 	return { status, amount: Number.isFinite(amount) ? amount : null };
 }
 
-/** Which order a webhook is about: a Payment Link's own fields, if any. */
+/**
+ * Which order a webhook is about. A QRIS callback names our order as
+ * `originalPartnerReferenceNo` and BinderPay's as `additionalInfo.contractId`;
+ * a Payment Link's (older orders) as `external_id` and `link_id`.
+ */
 export function webhookReference(body: unknown): {
 	linkId: string | null;
 	orderId: string | null;
 } {
 	const record = (body ?? {}) as Record<string, unknown>;
+	const info = (
+		record.additionalInfo && typeof record.additionalInfo === "object"
+			? record.additionalInfo
+			: {}
+	) as Record<string, unknown>;
 	const text = (value: unknown) =>
 		typeof value === "string" && value.length > 0 && value.length <= 100
 			? value
 			: null;
 	return {
-		linkId: text(record.link_id),
-		orderId: text(record.external_id),
+		linkId: text(info.contractId) ?? text(record.link_id),
+		orderId:
+			text(record.originalPartnerReferenceNo) ?? text(record.external_id),
 	};
+}
+
+/** `14000` → `"14000.00"`: SNAP amounts are strings with two decimals. */
+function snapAmount(amount: number): { value: string; currency: "IDR" } {
+	return { value: amount.toFixed(2), currency: "IDR" };
+}
+
+function amountOf(value: unknown): number | null {
+	const record = (value ?? {}) as Record<string, unknown>;
+	const amount = Number(record.value);
+	return Number.isFinite(amount) ? amount : null;
+}
+
+export interface QrisInput {
+	/** Our order id: QRIS's `partnerReferenceNo`, `[A-Za-z0-9_-]{5,50}`. */
+	orderId: string;
+	amount: number;
+	/** When the code stops being payable. */
+	expiresAt: Date;
+	/** Shown in BinderPay's dashboard. ASCII; at most 255 characters. */
+	description: string;
+}
+
+export interface Qris {
+	/** BinderPay's id for the code: the status and cancel calls need it. */
+	contractId: string;
+	/** The EMV QRIS payload: what the QR code encodes. */
+	qrContent: string;
+	/** What the buyer pays, BinderPay's fee included when it adds one. */
+	amount: number;
+	/** When the code stops being payable, unix ms. */
+	expiresAt: number;
+}
+
+/** A dynamic QRIS code for one order, to draw on our own page. */
+export async function createQris(
+	config: BinderPayConfig,
+	fetchFn: Fetch,
+	input: QrisInput,
+): Promise<Qris> {
+	const data = await call(config, fetchFn, {
+		method: "POST",
+		path: QRIS_GENERATE,
+		channel: "QRIS",
+		fields: "top",
+		payload: {
+			partnerReferenceNo: input.orderId,
+			amount: snapAmount(input.amount),
+			validityPeriod: jakartaTimestamp(input.expiresAt),
+			additionalInfo: {
+				isStatic: false,
+				description: input.description.slice(0, 255),
+			},
+		},
+	});
+	const info = (data.additionalInfo ?? {}) as Record<string, unknown>;
+	const contractId = info.contractId;
+	const qrContent = data.qrContent;
+	if (
+		!(
+			typeof contractId === "string" &&
+			contractId.length > 0 &&
+			typeof qrContent === "string" &&
+			qrContent.startsWith("000201")
+		)
+	) {
+		throw new BinderPayError("No QRIS code in the answer", 502, null);
+	}
+	const expiry =
+		typeof info.expiredAt === "string"
+			? Date.parse(info.expiredAt)
+			: Number.NaN;
+	return {
+		contractId,
+		qrContent,
+		amount: amountOf(data.amount) ?? input.amount,
+		expiresAt: Number.isFinite(expiry) ? expiry : input.expiresAt.getTime(),
+	};
+}
+
+/**
+ * A QRIS code's state: `00` paid; `05` cancelled and `06` failed are final;
+ * `01`-`03` (initiated, paying, pending) and `07` (not found yet) still wait.
+ */
+export type QrisStatus = "pending" | "paid" | "cancelled";
+
+export function qrisStatusOf(code: unknown): QrisStatus {
+	if (code === "00") {
+		return "paid";
+	}
+	if (code === "05" || code === "06" || code === "04") {
+		return "cancelled";
+	}
+	return "pending";
+}
+
+/** A QRIS code's status, asked of BinderPay itself: what a callback is checked against. */
+export async function qrisStatus(
+	config: BinderPayConfig,
+	fetchFn: Fetch,
+	reference: { orderId: string; contractId: string },
+): Promise<{ status: QrisStatus; amount: number | null }> {
+	const data = await call(config, fetchFn, {
+		method: "POST",
+		path: QRIS_QUERY,
+		channel: "QRIS",
+		fields: "top",
+		payload: {
+			originalPartnerReferenceNo: reference.orderId,
+			serviceCode: "47",
+			additionalInfo: { contractId: reference.contractId },
+		},
+	});
+	return {
+		status: qrisStatusOf(data.latestTransactionStatus),
+		amount: amountOf(data.amount),
+	};
+}
+
+/** Withdraws an unpaid code, so it can't be paid after we gave up on it. */
+export async function cancelQris(
+	config: BinderPayConfig,
+	fetchFn: Fetch,
+	reference: { orderId: string; contractId: string },
+): Promise<void> {
+	await call(config, fetchFn, {
+		method: "POST",
+		path: QRIS_CANCEL,
+		channel: "QRIS",
+		fields: "top",
+		payload: {
+			originalPartnerReferenceNo: reference.orderId,
+			reason: "expired",
+			additionalInfo: { contractId: reference.contractId },
+		},
+	});
 }
 
 /** What the gateway expects back from a webhook, whatever it carried. */

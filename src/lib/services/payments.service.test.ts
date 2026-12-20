@@ -5,33 +5,57 @@ import type { Fetch } from "#lib/payments/binderpay.js";
 import { PaymentsService } from "./payments.service.ts";
 
 let setup: ReturnType<typeof testBackend>;
-let linkStatus: string;
+/** What BinderPay answers a status query with: `00` paid, `03` pending, `05` cancelled. */
+let qrisCode: string;
+let cancelRefused: boolean;
 let fetchFn: ReturnType<typeof vi.fn<Fetch>>;
 let payments: PaymentsService;
 
-const urls = {
-	redirect: "https://cinevo.my.id/account",
-	callback: "https://cinevo.my.id/api/payments/binderpay",
-};
+const QR = "00020101021226670016COM.NOBUBANK.WWW";
 const title = (days: number) => `CINEVO · ${days}`;
+
+/** What the last generate call asked for. */
+function generatedWith(): Record<string, unknown> {
+	const call = fetchFn.mock.calls.findLast(([url]) =>
+		String(url).endsWith("/qr-mpm-generate"),
+	);
+	return JSON.parse(call?.[1]?.body as string);
+}
 
 beforeEach(() => {
 	setup = testBackend();
-	linkStatus = "pending";
+	qrisCode = "03";
+	cancelRefused = false;
+	let generated = 0;
 	fetchFn = vi.fn<Fetch>(async (url, init) => {
-		if (init?.method === "POST") {
+		const body = JSON.parse(init.body as string);
+		if (String(url).endsWith("/qr-mpm-generate")) {
+			generated += 1;
 			return new Response(
 				JSON.stringify({
-					data: {
-						link_id: "PL-9",
-						payment_url: "https://binderpay.id/pay/PL-9",
+					responseCode: "2004700",
+					qrContent: `${QR}${generated}`,
+					amount: { value: `${body.amount.value}`, currency: "IDR" },
+					additionalInfo: {
+						contractId: `ci-${generated}`,
+						expiredAt: body.validityPeriod,
 					},
 				}),
 			);
 		}
-		expect(String(url)).toContain("/v1.0/payment-links/PL-9");
+		if (String(url).endsWith("/qr-mpm-cancel")) {
+			return new Response(
+				JSON.stringify({ responseCode: cancelRefused ? "4047701" : "2007700" }),
+				{ status: cancelRefused ? 404 : 200 },
+			);
+		}
+		expect(String(url)).toContain("/v1.0/qr/qr-mpm-query");
 		return new Response(
-			JSON.stringify({ data: { status: linkStatus, amount: 14_000 } }),
+			JSON.stringify({
+				responseCode: "2005100",
+				latestTransactionStatus: qrisCode,
+				amount: { value: "14000.00", currency: "IDR" },
+			}),
 		);
 	});
 	payments = new PaymentsService({
@@ -62,7 +86,6 @@ describe("PaymentsService", () => {
 			await payments.checkout(
 				{ userId: id, email: "buyer@example.com" },
 				{ packageId: "7d" },
-				urls,
 				title,
 			),
 		).toEqual({ ok: false, reason: "disabled" });
@@ -94,28 +117,46 @@ describe("PaymentsService", () => {
 		const outcome = await payments.checkout(
 			{ userId: id, email: "buyer@example.com" },
 			{ packageId: "7d" },
-			urls,
 			title,
 		);
 		expect(outcome).toMatchObject({
 			ok: true,
-			paymentUrl: "https://binderpay.id/pay/PL-9",
+			qrContent: `${QR}1`,
+			amount: 14_000,
+			days: 7,
+			expiresAt: setup.clock.at + 30 * 60_000,
 		});
 		const orderId = outcome.ok ? outcome.orderId : "";
-		const sent = JSON.parse(fetchFn.mock.calls[0]?.[1]?.body as string);
-		expect(sent).toMatchObject({ amount: 14_000, external_id: orderId });
-		expect(sent.redirect_url).toBe(`${urls.redirect}?order=${orderId}`);
+		expect(generatedWith()).toMatchObject({
+			partnerReferenceNo: orderId,
+			amount: { value: "14000.00", currency: "IDR" },
+			additionalInfo: { isStatic: false },
+		});
+		// The dashboard label is ASCII: the `·` in the title is dropped.
+		expect(
+			(generatedWith().additionalInfo as { description: string }).description,
+		).toBe(`CINEVO  7 ${orderId}`);
+
+		// Opening the checkout again shows the same code, no second order.
+		expect(
+			await payments.checkout(
+				{ userId: id, email: "buyer@example.com" },
+				{ packageId: "7d" },
+				title,
+			),
+		).toMatchObject({ ok: true, orderId, qrContent: `${QR}1` });
+		expect(payments.list()).toHaveLength(1);
 
 		// A webhook claiming payment while BinderPay still says pending changes nothing.
 		expect(
-			(await payments.notified({ linkId: "PL-9", orderId: null }))?.status,
+			(await payments.notified({ linkId: "ci-1", orderId: null }))?.status,
 		).toBe("pending");
 		expect(setup.backend.user(id)?.expiresAt).toBe(end);
 
-		linkStatus = "paid";
-		expect(
-			(await payments.notified({ linkId: "PL-9", orderId: null }))?.status,
-		).toBe("paid");
+		qrisCode = "00";
+		expect((await payments.notified({ linkId: null, orderId }))?.status).toBe(
+			"paid",
+		);
 		expect(setup.backend.user(id)?.expiresAt).toBe(end + 7 * DAY_MS);
 		// The buyer's own check after the webhook adds nothing more.
 		expect((await payments.orderFor(orderId, id))?.status).toBe("paid");
@@ -164,19 +205,19 @@ describe("PaymentsService", () => {
 		const outcome = await payments.checkout(
 			{ userId: id, email: "buyer@example.com" },
 			{ packageId: "7d", voucher: code },
-			urls,
 			title,
 		);
 		expect(outcome).toMatchObject({ ok: true });
-		const sent = JSON.parse(fetchFn.mock.calls[0]?.[1]?.body as string);
-		expect(sent).toMatchObject({ amount: 10_500 });
+		expect(generatedWith()).toMatchObject({
+			amount: { value: "10500.00" },
+		});
 		expect(payments.list()[0]).toMatchObject({
 			amount: 10_500,
 			voucherCode: code,
 		});
 
-		linkStatus = "expired";
-		await payments.notified({ linkId: "PL-9", orderId: null });
+		qrisCode = "05";
+		await payments.notified({ linkId: "ci-1", orderId: null });
 		const voucher = setup.backend.vouchers
 			.list()
 			.find((entry) => entry.code === code);
@@ -198,16 +239,54 @@ describe("PaymentsService", () => {
 		const outcome = await payments.checkout(
 			{ userId: id, email: "buyer@example.com" },
 			{ packageId: "7d" },
-			urls,
 			title,
 		);
-		expect(JSON.parse(fetchFn.mock.calls[0]?.[1]?.body as string).amount).toBe(
-			10_000,
-		);
-		linkStatus = "expired";
+		expect(generatedWith()).toMatchObject({ amount: { value: "10000.00" } });
 		const orderId = outcome.ok ? outcome.orderId : "";
+		// Still payable: left alone.
+		expect((await payments.orderFor(orderId, id))?.status).toBe("pending");
+		expect(
+			fetchFn.mock.calls.some(([url]) =>
+				String(url).endsWith("/qr-mpm-cancel"),
+			),
+		).toBe(false);
+		// Past its end, unpaid: withdrawn at BinderPay and closed.
+		setup.clock.at += 31 * 60_000;
 		expect((await payments.orderFor(orderId, id))?.status).toBe("expired");
+		expect(
+			fetchFn.mock.calls.some(([url]) =>
+				String(url).endsWith("/qr-mpm-cancel"),
+			),
+		).toBe(true);
 		expect(setup.backend.user(id)?.expiresAt).toBe(end);
+	});
+
+	it("keeps an expired code open while BinderPay won't cancel it, then gives up", async () => {
+		payments.saveGateway({
+			partnerId: "BP1",
+			production: false,
+			privateKey: "generate",
+		});
+		const { id } = await buyer();
+		const outcome = await payments.checkout(
+			{ userId: id, email: "buyer@example.com" },
+			{ packageId: "7d" },
+			title,
+		);
+		const orderId = outcome.ok ? outcome.orderId : "";
+		cancelRefused = true;
+		setup.clock.at += 31 * 60_000;
+		expect((await payments.orderFor(orderId, id))?.status).toBe("pending");
+		// A new checkout doesn't show the expired code.
+		expect(
+			await payments.checkout(
+				{ userId: id, email: "buyer@example.com" },
+				{ packageId: "7d" },
+				title,
+			),
+		).toMatchObject({ ok: true, qrContent: `${QR}2` });
+		setup.clock.at += 15 * 60_000;
+		expect((await payments.orderFor(orderId, id))?.status).toBe("expired");
 	});
 
 	it("shows an order only to its buyer and ignores webhooks for no order", async () => {
@@ -220,13 +299,12 @@ describe("PaymentsService", () => {
 		const outcome = await payments.checkout(
 			{ userId: id, email: "buyer@example.com" },
 			{ packageId: "1d" },
-			urls,
 			title,
 		);
 		const orderId = outcome.ok ? outcome.orderId : "";
 		expect(await payments.orderFor(orderId, "someone-else")).toBeNull();
 		expect(
-			await payments.notified({ linkId: "PL-404", orderId: "CNV-404" }),
+			await payments.notified({ linkId: "ci-404", orderId: "CNV-404" }),
 		).toBeNull();
 		expect(await payments.notified({ linkId: null, orderId: null })).toBeNull();
 	});
@@ -241,7 +319,6 @@ describe("PaymentsService", () => {
 		const outcome = await payments.checkout(
 			{ userId: id, email: "buyer@example.com" },
 			{ packageId: "7d" },
-			urls,
 			title,
 		);
 		const orderId = outcome.ok ? outcome.orderId : "";
@@ -250,7 +327,7 @@ describe("PaymentsService", () => {
 		expect(setup.backend.payments.get(orderId)?.status).toBe("pending");
 		expect(setup.backend.user(id)?.expiresAt).toBe(end);
 
-		linkStatus = "paid";
+		qrisCode = "00";
 		await payments.recheck();
 		expect(setup.backend.payments.get(orderId)?.status).toBe("paid");
 		expect(setup.backend.user(id)?.expiresAt).toBe(end + 7 * DAY_MS);
@@ -279,7 +356,6 @@ describe("PaymentsService", () => {
 		await later.checkout(
 			{ userId: id, email: "buyer@example.com" },
 			{ packageId: "7d" },
-			urls,
 			title,
 		);
 		const asked = fetchFn.mock.calls.length;
@@ -323,7 +399,6 @@ describe("PaymentsService", () => {
 			await payments.checkout(
 				{ userId: id, email: "buyer@example.com" },
 				{ packageId: "999d" },
-				urls,
 				title,
 			),
 		).toEqual({ ok: false, reason: "package" });

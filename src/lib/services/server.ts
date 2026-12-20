@@ -29,6 +29,7 @@ import {
 	ADMIN_NOTIFICATIONS,
 	AdminNotifierService,
 } from "./admin-notifier.service.ts";
+import { BROADCASTS, BroadcastService } from "./broadcast.service.ts";
 import { MemoryCache, RedisCache } from "./cache.service.ts";
 import { Container } from "./container.ts";
 import { DatabaseService } from "./database.service.ts";
@@ -123,6 +124,14 @@ serverServices
 			),
 	)
 	.register(MAILER, (c) => c.get(MAILER_SERVICE))
+	.register(
+		BROADCASTS,
+		(c) =>
+			new BroadcastService({
+				mailer: c.get(MAILER_SERVICE),
+				logger: c.get(LOGGER).scoped("Broadcast"),
+			}),
+	)
 	.register(
 		PAYMENTS,
 		(c) =>

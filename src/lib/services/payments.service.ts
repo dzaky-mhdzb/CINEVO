@@ -4,11 +4,13 @@ import { pooledMap } from "#lib/core/pool.js";
 import {
 	type BinderPayConfig,
 	BinderPayError,
-	createPaymentLink,
+	cancelQris,
+	createQris,
 	type Fetch,
 	generateMerchantKeys,
 	paymentLinkStatus,
 	publicKeyOf,
+	qrisStatus,
 } from "#lib/payments/binderpay.js";
 import {
 	checkPackages,
@@ -29,8 +31,12 @@ export const PAYMENTS = serviceToken<PaymentsService>("PaymentsService");
 const PACKAGES_KEY = "payments.packages";
 const GATEWAY_KEY = "payments.binderpay";
 const KEY_CONTEXT = "binderpay.private_key";
-/** How long a checkout stays payable. */
-const LINK_EXPIRY_MINUTES = 60;
+/** How long a QRIS code stays payable. */
+const QRIS_EXPIRY_MS = 30 * 60_000;
+/** After its end, how long an unpaid code that BinderPay won't cancel stays open. */
+const QRIS_GRACE_MS = 15 * 60_000;
+/** A code with less left than this isn't shown again: a fresh one is made. */
+const QRIS_REUSE_MARGIN_MS = 3 * 60_000;
 /** How often unsettled orders are asked about, for a webhook that never came. */
 const RECHECK_EVERY_MS = 2 * 60_000;
 /** How long after checkout an unsettled order is still asked about. */
@@ -90,15 +96,27 @@ export type Quote =
 	  }
 	| { ok: false; reason: "package" | VoucherRefusal };
 
+/** A QRIS code for the buyer to scan, on our own page. */
+export interface QrisCheckout {
+	orderId: string;
+	/** The EMV payload the QR code encodes. */
+	qrContent: string;
+	/** What the code asks for, BinderPay's fee included. */
+	amount: number;
+	/** Unix ms. */
+	expiresAt: number;
+	days: number;
+}
+
 export type CheckoutOutcome =
-	| { ok: true; orderId: string; paymentUrl: string }
+	| ({ ok: true } & QrisCheckout)
 	| { ok: false; reason: CheckoutRefusal };
 
 /**
  * Watch-time packages sold through BinderPay. The admin sets the prices and the
- * gateway's keys; a buyer gets a hosted checkout, and an order is only ever
- * marked paid on BinderPay's own word, asked over a signed request : never on
- * what a webhook body claims.
+ * gateway's keys; a buyer gets a dynamic QRIS code drawn on our own page, and
+ * an order is only ever marked paid on BinderPay's own word, asked over a
+ * signed request : never on what a webhook body claims.
  */
 export interface PaymentsDeps {
 	database: Pick<DatabaseService, "connect">;
@@ -293,7 +311,6 @@ export class PaymentsService implements DisposableService {
 			packageId,
 			voucher = null,
 		}: { packageId: string; voucher?: string | null },
-		urls: { redirect: string; callback: string },
 		title: (days: number) => string,
 	): Promise<CheckoutOutcome> {
 		const config = this.#config();
@@ -309,6 +326,22 @@ export class PaymentsService implements DisposableService {
 			return { ok: false, reason: "package" };
 		}
 		const orders = this.orders();
+		const open = orders.openQris(
+			buyer.userId,
+			pkg.id,
+			quote.voucher?.code ?? null,
+			this.#now() + QRIS_REUSE_MARGIN_MS,
+		);
+		if (open?.qr) {
+			return {
+				ok: true,
+				orderId: open.orderId,
+				qrContent: open.qr.content,
+				amount: open.qr.amount,
+				expiresAt: open.qr.expiresAt,
+				days: open.days,
+			};
+		}
 		const order = orders.create({
 			userId: buyer.userId,
 			email: buyer.email,
@@ -322,18 +355,25 @@ export class PaymentsService implements DisposableService {
 			return { ok: false, reason: "voucher" };
 		}
 		try {
-			const link = await createPaymentLink(config, this.fetchFn, {
+			const qris = await createQris(config, this.fetchFn, {
 				orderId: order.orderId,
-				title: title(pkg.days),
 				amount: order.amount,
-				email: buyer.email,
-				redirectUrl: `${urls.redirect}?order=${encodeURIComponent(order.orderId)}`,
-				callbackUrl: urls.callback,
-				expiryMinutes: LINK_EXPIRY_MINUTES,
+				expiresAt: new Date(this.#now() + QRIS_EXPIRY_MS),
+				// ASCII only: the dashboard label, not something a buyer reads.
+				description: `${title(pkg.days)} ${order.orderId}`
+					.normalize("NFKD")
+					.replace(/[^\x20-\x7e]/g, ""),
 			});
-			orders.attachLink(order.orderId, link.linkId);
+			orders.attachQris(order.orderId, qris);
 			this.watch();
-			return { ok: true, orderId: order.orderId, paymentUrl: link.paymentUrl };
+			return {
+				ok: true,
+				orderId: order.orderId,
+				qrContent: qris.qrContent,
+				amount: qris.amount,
+				expiresAt: qris.expiresAt,
+				days: pkg.days,
+			};
 		} catch (error) {
 			orders.close(order.orderId, "cancelled");
 			this.logger.warn("BinderPay refused the checkout", {
@@ -352,31 +392,23 @@ export class PaymentsService implements DisposableService {
 	 */
 	async sync(order: PaymentOrder): Promise<PaymentOrder> {
 		const config = this.#config();
-		if (order.status !== "pending" || !order.linkId || config === null) {
+		const linkId = order.linkId;
+		if (order.status !== "pending" || !linkId || config === null) {
 			return order;
 		}
-		const orders = this.orders();
 		try {
-			const { status, amount } = await paymentLinkStatus(
-				config,
-				this.fetchFn,
-				order.linkId,
-			);
+			const { status, amount } = order.qr
+				? await qrisStatus(config, this.fetchFn, {
+						orderId: order.orderId,
+						contractId: linkId,
+					})
+				: await paymentLinkStatus(config, this.fetchFn, linkId);
 			if (status === "paid") {
-				const settled = orders.markPaid(order.orderId, amount ?? order.amount);
-				if (!settled.ok && settled.reason === "amount") {
-					this.logger.warn("BinderPay paid less than the order", {
-						orderId: order.orderId,
-						amount,
-					});
-				} else if (settled.ok) {
-					this.logger.info("Payment received", {
-						orderId: order.orderId,
-						days: order.days,
-					});
-				}
+				this.#settle(order, amount);
 			} else if (status === "expired" || status === "cancelled") {
-				orders.close(order.orderId, status);
+				this.orders().close(order.orderId, status);
+			} else if (order.qr && this.#now() > order.qr.expiresAt) {
+				await this.#expire(config, order, linkId, order.qr.expiresAt);
 			}
 		} catch (error) {
 			this.logger.warn("BinderPay status check failed", {
@@ -384,7 +416,50 @@ export class PaymentsService implements DisposableService {
 				error: error instanceof Error ? error.message : String(error),
 			});
 		}
-		return orders.get(order.orderId) ?? order;
+		return this.orders().get(order.orderId) ?? order;
+	}
+
+	/** BinderPay says paid: the order's days are added, once. */
+	#settle(order: PaymentOrder, amount: number | null): void {
+		const settled = this.orders().markPaid(
+			order.orderId,
+			amount ?? order.amount,
+		);
+		if (settled.ok) {
+			this.logger.info("Payment received", {
+				orderId: order.orderId,
+				days: order.days,
+			});
+		} else if (settled.reason === "amount") {
+			this.logger.warn("BinderPay paid less than the order", {
+				orderId: order.orderId,
+				amount,
+			});
+		}
+	}
+
+	/**
+	 * An unpaid code past its end: withdrawn at BinderPay, so a late scan can't
+	 * pay for an order we closed. A refused cancel may mean it was paid in the
+	 * last second: the next pass asks again, and only gives up once no payment
+	 * can still be on its way.
+	 */
+	async #expire(
+		config: BinderPayConfig,
+		order: PaymentOrder,
+		contractId: string,
+		expiresAt: number,
+	): Promise<void> {
+		const withdrawn = await cancelQris(config, this.fetchFn, {
+			orderId: order.orderId,
+			contractId,
+		}).then(
+			() => true,
+			() => false,
+		);
+		if (withdrawn || this.#now() > expiresAt + QRIS_GRACE_MS) {
+			this.orders().close(order.orderId, "expired");
+		}
 	}
 
 	/** A webhook named this link or order: check it with BinderPay. */

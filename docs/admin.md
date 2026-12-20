@@ -85,6 +85,19 @@ Account and Settings pages still open. Each viewer's Account and Settings pages
 show how many days they have left, and the packages they can buy once
 [payments](#payments) are set up.
 
+### Emailing members
+
+**Email members**, at the bottom of the Users tab, sends one email to all
+members, to those whose access is running, or to those whose access has ended.
+It goes out through the server set up under [Email (SMTP)](#email-smtp), so set
+that up first. Write a subject and a plain-text message (a blank line starts a
+new paragraph); **Send me a test** sends it only to the address you give, or to
+your own. Sending to members asks to confirm, then runs on the server in the
+background, two emails at a time, and the card shows how far it got and how many
+failed. Suspended accounts and accounts made with a bare username (no mailbox)
+are skipped. One broadcast runs at a time; restarting the server stops the rest
+of one in flight.
+
 ## Vouchers
 
 A voucher is a code (`XXXX-XXXX-XXXX`) that adds days to an account's access
@@ -101,11 +114,13 @@ rate-limited to 10 tries per 15 minutes.
 
 ## Payments
 
-Viewers can buy watch time themselves, through
-[BinderPay](https://binderpay.id)'s hosted checkout: they pick a package, pay
-with QRIS (any e-wallet or banking app) or a bank virtual account on BinderPay's
-page, and come back with the days added. Packages are only on offer to accounts
-with a time limit, never to admins, and only once BinderPay is set up.
+Viewers can buy watch time themselves, paying by QRIS through
+[BinderPay](https://binderpay.id): they pick a package and CINEVO shows a QRIS
+code right in the checkout popup, with no trip to a payment page. They scan it
+with any e-wallet or banking app (or save the image and open it from that app's
+scanner when paying on the same phone), and the popup closes with the days added
+as soon as the payment goes through. Packages are only on offer to accounts with
+a time limit, never to admins, and only once BinderPay is set up.
 
 **Packages and prices.** Each package is a number of days, a price in rupiah and
 an optional discount price. With a discount, the viewer pays the discount price
@@ -120,8 +135,10 @@ have the same number of days.
    copy your partner ID into **Partner ID**.
 2. Press **Generate key pair**. CINEVO keeps the private key, encrypted, and
    never shows it again; it shows the **public key** to copy.
-3. In BinderPay's dashboard, register that public key, and set the **webhook /
-   callback URL** shown here (`https://<your site>/api/payments/binderpay`).
+3. In BinderPay's dashboard, register that public key, and set the project's
+   **callback URL** to the one shown here
+   (`https://<your site>/api/payments/binderpay`). QRIS callbacks go to the
+   project's callback URL, not one sent with each payment.
 4. Buy the 1-day package with a test account and check the order turns **Paid**
    under **Recent orders**.
 
@@ -129,14 +146,19 @@ Pasting your own RSA private key (PEM) instead of generating one works too.
 **Production (real money)** switches to `api.binderpay.id`; BinderPay gives
 production its own partner ID and keys, so set those up again when you switch.
 
-**How a payment counts.** Each checkout is an order with its own ID, valid for
-60 minutes. BinderPay's webhook only says which order to look at: CINEVO then
-asks BinderPay for that payment's status itself, with its signed key, and adds
-the days only when BinderPay says it is paid and the amount matches. A forged
-webhook can't add days. The viewer's page also checks the order when they come
-back from BinderPay, so a late webhook doesn't keep them waiting. Days count
-from the later of now and the current end date, like a voucher. Checkouts are
-rate-limited to 10 per 15 minutes per account.
+**How a payment counts.** Each checkout is an order with its own ID and a
+dynamic QRIS code valid for 30 minutes; opening the same package again while the
+code is still valid shows that code again rather than making a second order.
+BinderPay's webhook only says which order to look at: CINEVO then asks BinderPay
+for that payment's status itself, with its signed key, and adds the days only
+when BinderPay says it is paid and the amount matches. A forged webhook can't
+add days. The popup also asks every few seconds while the code is up, and a
+background check every two minutes catches a payment whose webhook was lost. An
+unpaid code past its end is cancelled at BinderPay and the order closes as
+expired. The amount on the code can be a little above the package price when
+BinderPay adds its fee; the popup says so. Days count from the later of now and
+the current end date, like a voucher. Checkouts are rate-limited to 10 per 15
+minutes per account.
 
 BinderPay only accepts a request stamped within about five minutes of its own
 clock, and that clock can be off (the sandbox's ran six minutes slow, which
