@@ -104,6 +104,7 @@ const sleep = (ms: number) =>
 
 import {
 	type AddonRegistry,
+	ANIME_DETAILS,
 	type CatalogRef,
 	type InstalledAddon,
 	loadFailure,
@@ -272,8 +273,31 @@ function stringList(value: unknown): string[] {
 	return [];
 }
 
+const KITSU_POSTER = /^https?:\/\/media\.kitsu\.(?:app|io)\//;
+const IMDB_ID = /^tt\d+$/;
+
+/**
+ * Kitsu's posters are bare artwork, with no title or a Japanese one. An anime
+ * with an IMDb id gets the poster Cinemeta's titles have, which names it.
+ */
+function titledPoster(raw: MetaPreview & { imdb_id?: unknown }) {
+	if (typeof raw.poster !== "string" || !KITSU_POSTER.test(raw.poster)) {
+		return raw.poster;
+	}
+	const imdb = [raw.id, raw.imdb_id].find(
+		(id) => typeof id === "string" && IMDB_ID.test(id),
+	);
+	return imdb
+		? `https://images.metahub.space/poster/medium/${imdb}/img`
+		: raw.poster;
+}
+
 function normalizePreview(raw: MetaPreview): MetaPreview {
-	return { ...raw, genres: stringList(raw.genres) };
+	return {
+		...raw,
+		poster: titledPoster(raw),
+		genres: stringList(raw.genres),
+	};
 }
 
 /** Cinemeta names the episode field `name`; the SDK spec calls it `title`. Accept both. */
@@ -326,6 +350,7 @@ function normalizeMeta(raw: Meta): Meta {
 	const writer = stringList(raw.writer);
 	return {
 		...raw,
+		poster: titledPoster(raw),
 		genres: stringList(raw.genres),
 		cast: cast.length ? cast : peopleFromLinks(links, "Cast"),
 		director: director.length ? director : peopleFromLinks(links, "Directors"),
@@ -346,6 +371,14 @@ function normalizeMeta(raw: Meta): Meta {
 			(trailer) => trailer.ytId,
 		),
 	};
+}
+
+/** Kitsu names a title in romanized Japanese or Chinese, its English name first among the aliases, which is how catalogs list it. */
+function englishName(meta: Meta & { aliases?: unknown }): Meta {
+	const [english] = stringList(meta.aliases);
+	return english && /^[\p{Script=Latin}\p{Script=Common}]+$/u.test(english)
+		? { ...meta, name: english }
+		: meta;
 }
 
 /** `tt0213338`, `tmdb:123`, `kitsu:1` out of a title or episode id; null for anything else. */
@@ -481,7 +514,11 @@ export class AddonClient {
 			}
 			const addon = providers[index];
 			if (!contradicts(meta, id)) {
-				return { meta: normalizeMeta(meta), addon };
+				const known = normalizeMeta(meta);
+				return {
+					meta: addon === ANIME_DETAILS ? englishName(known) : known,
+					addon,
+				};
 			}
 			this.logger?.warn("Addon meta is for a different title, skipped", {
 				addon: addon.manifest.id,

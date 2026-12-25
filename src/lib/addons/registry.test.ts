@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseAddonUrl, validateManifest } from "./manifest.ts";
 import {
 	AddonRegistry,
+	ANIME_DETAILS,
 	buildRegistry,
 	type InstalledAddon,
 	loadFailure,
@@ -130,6 +131,28 @@ describe("AddonRegistry.providersFor", () => {
 				.providersFor("stream", "series", "kitsu:42")
 				.map((e) => e.manifest.id),
 		).toEqual(["c"]);
+	});
+
+	it("asks Anime Kitsu for an anime's details only when no addon has them", () => {
+		const imdbOnly = new AddonRegistry([
+			installed({
+				manifest: manifest({
+					resources: [
+						{ name: "meta", types: ["movie", "series"], idPrefixes: ["tt"] },
+					],
+				}),
+			}),
+		]);
+		expect(imdbOnly.providersFor("meta", "series", "kitsu:47439")).toEqual([
+			ANIME_DETAILS,
+		]);
+		expect(imdbOnly.providersFor("meta", "series", "tmdb:1")).toEqual([]);
+		expect(imdbOnly.providersFor("stream", "series", "kitsu:1")).toEqual([]);
+		expect(
+			registry
+				.providersFor("meta", "series", "kitsu:47439")
+				.map((entry) => entry.manifest.id),
+		).toEqual(["a"]);
 	});
 
 	it("honours every entry when a manifest lists a resource twice", () => {

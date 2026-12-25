@@ -162,6 +162,42 @@ describe("getCatalog", () => {
 		expect(calls).toHaveLength(0);
 	});
 
+	it("gives a Kitsu title with an IMDb id a poster that names it", async () => {
+		const bare = "https://media.kitsu.app/anime/poster_images/12/large.jpg";
+		const own = "https://image.tmdb.org/t/p/w500/a.jpg";
+		const result = await client(
+			[installed()],
+			fetchStub([
+				[
+					"/catalog/",
+					{
+						metas: [
+							{ id: "tt12", type: "series", name: "A", poster: bare },
+							{
+								id: "kitsu:13",
+								imdb_id: "tt13",
+								type: "series",
+								name: "B",
+								poster: bare,
+							},
+							{ id: "kitsu:14", type: "series", name: "C", poster: bare },
+							{ id: "tt15", type: "movie", name: "D", poster: own },
+							{ id: "tt16", type: "movie", name: "E" },
+						],
+					},
+				],
+			]),
+		).getCatalog({ type: "movie", id: "top" });
+
+		expect(result?.metas.map((meta) => meta.poster)).toEqual([
+			"https://images.metahub.space/poster/medium/tt12/img",
+			"https://images.metahub.space/poster/medium/tt13/img",
+			bare,
+			own,
+			undefined,
+		]);
+	});
+
 	it("tolerates a response with no metas array", async () => {
 		const result = await client(
 			[installed()],
@@ -187,6 +223,59 @@ describe("getMeta", () => {
 
 		expect(result?.meta.name).toBe("B");
 		expect(result?.addon.manifest.id).toBe("org.two");
+	});
+
+	it("opens an anime no addon can describe, by its English name", async () => {
+		const imdbOnly = installed({
+			manifest: manifest({
+				resources: [{ name: "meta", types: ["series"], idPrefixes: ["tt"] }],
+			}),
+		});
+		const answer = (id: string, aliases: string[]) => ({
+			meta: { id, type: "series", name: "Zhe Tian", aliases },
+		});
+		const addons = client(
+			[imdbOnly],
+			fetchStub([
+				[
+					"anime-kitsu.strem.fun/meta/series/kitsu%3A1.json",
+					answer("kitsu:1", ["Shrouding the Heavens", "遮天"]),
+				],
+				[
+					"anime-kitsu.strem.fun/meta/series/kitsu%3A2.json",
+					answer("kitsu:2", ["遮天"]),
+				],
+			]),
+		);
+
+		expect((await addons.getMeta("series", "kitsu:1"))?.meta.name).toBe(
+			"Shrouding the Heavens",
+		);
+		expect((await addons.getMeta("series", "kitsu:2"))?.meta.name).toBe(
+			"Zhe Tian",
+		);
+	});
+
+	it("names an anime on its poster there too", async () => {
+		const result = await client(
+			[installed()],
+			fetchStub([
+				[
+					"/meta/",
+					{
+						meta: {
+							id: "tt12",
+							type: "series",
+							name: "A",
+							poster: "https://media.kitsu.io/anime/12/poster.jpg",
+						},
+					},
+				],
+			]),
+		).getMeta("series", "tt12");
+		expect(result?.meta.poster).toBe(
+			"https://images.metahub.space/poster/medium/tt12/img",
+		);
 	});
 
 	it("skips a provider that threw", async () => {

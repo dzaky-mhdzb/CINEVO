@@ -37,6 +37,30 @@ const COMMUNITY_DIRECTORY: InstalledAddon = {
 	},
 };
 
+const ANIME_IDS = ["kitsu:", "mal:", "anilist:", "anidb:"];
+
+/**
+ * The public Anime Kitsu addon, asked for an anime's details when no installed
+ * addon knows its id. Catalogs list such titles (mostly Chinese ones, with no
+ * IMDb id) and stream addons play them, but AIOStreams can't describe them.
+ */
+export const ANIME_DETAILS: InstalledAddon = {
+	url: "https://anime-kitsu.strem.fun/manifest.json",
+	name: "Anime Kitsu",
+	enabled: true,
+	sortOrder: 0,
+	baseUrl: "https://anime-kitsu.strem.fun",
+	manifest: {
+		id: "community.anime.kitsu",
+		name: "Anime Kitsu",
+		version: "0.0.0",
+		types: ["movie", "series", "anime"],
+		resources: ["meta"],
+		catalogs: [],
+		idPrefixes: ANIME_IDS,
+	},
+};
+
 /**
  * Why a manifest didn't load: one of a fixed set of reasons, or the HTTP
  * status it answered. A code, not text: the registry is cached across
@@ -216,15 +240,21 @@ export class AddonRegistry {
 		);
 	}
 
-	/** Addons that serve `resource` for this `type`/`id`, in profile sort order. */
+	/**
+	 * Addons that serve `resource` for this `type`/`id`, in profile sort order;
+	 * for an anime's details none of them has, `ANIME_DETAILS`.
+	 */
 	providersFor(
 		resource: AddonResourceName,
 		type: string,
 		id: string,
 	): InstalledAddon[] {
-		return this.addons.filter((addon) =>
-			addonServes(addon.manifest, resource, type, id),
-		);
+		const serves = (addon: InstalledAddon) =>
+			addonServes(addon.manifest, resource, type, id);
+		const installed = this.addons.filter(serves);
+		return installed.length === 0 && resource === "meta"
+			? [ANIME_DETAILS].filter(serves)
+			: installed;
 	}
 }
 
