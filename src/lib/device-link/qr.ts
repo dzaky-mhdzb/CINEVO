@@ -19,5 +19,8 @@ export function qrPath(text: string): QrPath {
 	return { size, d };
 }
 
+/** What a waiting device learns when it polls its code. */
+export type DeviceLinkStatus = "pending" | "expired" | "approved" | "refused";
+
 /** The device's half of a link: only it can claim the approval with this. */
 export const DEVICE_LINK_COOKIE = "cinevo_device_link";

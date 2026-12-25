@@ -1,5 +1,11 @@
 # Android app
 
+> **Version 2 is a native app** in its own repository, `cinevo-android`, with
+> the same application id and signing key; it talks to `docs/app-api.md`. This
+> page describes the WebView app in `android/` (1.x), which it replaces. What
+> still holds for both: the Google sign-in steps, the signing key, and
+> publishing an APK on the server.
+
 The Android app (`android/`) is the web app in a WebView, one APK for phones and
 Android TV, with what a browser tab can't do:
 

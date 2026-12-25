@@ -8,12 +8,12 @@
 	import { insideAndroidApp } from "#lib/core/android-app.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
 	import { safeRedirectPath } from "#lib/core/url.js";
+	import type { DeviceLinkStatus } from "#lib/device-link/qr.js";
 	import { m } from "#lib/i18n/index.js";
 	import { tvMode } from "#lib/tv/tv-mode.svelte.js";
 	import { invalidateAll } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
-	import type { DeviceLinkStatus } from "./status/+server.ts";
 
 	pageTitle.set(m.auth_qr_title());
 

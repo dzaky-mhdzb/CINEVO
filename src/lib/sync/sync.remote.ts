@@ -2,7 +2,8 @@ import { error } from "@sveltejs/kit";
 import * as v from "valibot";
 import { m } from "#lib/i18n/index.js";
 import { requireProfile } from "#lib/server/guards.js";
-import { MAX_FLUSH_WRITES, PROFILE_MISMATCH_STATUS } from "#lib/sync/types.js";
+import { PROFILE_MISMATCH_STATUS } from "#lib/sync/types.js";
+import { withinBatchLimit, writeBatchEntries } from "#lib/sync/write-batch.js";
 import { localWrites } from "#lib/userdata/merge.js";
 import { NUVIO_SYNC, USER_DATA_STORE } from "#lib/userdata/tokens.js";
 import { command, query } from "$app/server";
@@ -59,83 +60,9 @@ export const syncDeltas = query(
 	},
 );
 
-const contentTypeSchema = v.picklist(["movie", "series"]);
-
-function batchOf<T extends v.GenericSchema>(item: T) {
-	return v.optional(v.pipe(v.array(item), v.maxLength(MAX_FLUSH_WRITES)), []);
-}
-
-const writeBatchSchema = v.object({
-	profileId: profileIdSchema,
-	libraryUpserts: batchOf(
-		v.object({
-			content_id: v.string(),
-			content_type: contentTypeSchema,
-			name: v.optional(v.string()),
-			poster: v.optional(v.string()),
-			background: v.optional(v.string()),
-			description: v.optional(v.string()),
-			release_info: v.optional(v.string()),
-			imdb_rating: v.optional(v.number()),
-			genres: v.optional(v.array(v.string())),
-			added_at: v.number(),
-		}),
-	),
-	libraryDeletes: batchOf(
-		v.object({
-			content_id: v.string(),
-			content_type: contentTypeSchema,
-			deleted_at: v.number(),
-		}),
-	),
-	progressPushes: batchOf(
-		v.object({
-			content_id: v.string(),
-			content_type: contentTypeSchema,
-			video_id: v.string(),
-			season: v.optional(v.number()),
-			episode: v.optional(v.number()),
-			position: v.number(),
-			duration: v.number(),
-			last_watched: v.number(),
-		}),
-	),
-	progressDeletes: batchOf(
-		v.object({ progress_key: v.string(), deleted_at: v.number() }),
-	),
-	historyDeletes: batchOf(
-		v.object({
-			content_id: v.string(),
-			season: v.optional(v.number()),
-			episode: v.optional(v.number()),
-			deleted_at: v.number(),
-		}),
-	),
-	historyRestores: batchOf(
-		v.object({
-			content_id: v.string(),
-			content_type: contentTypeSchema,
-			title: v.string(),
-			season: v.optional(v.number()),
-			episode: v.optional(v.number()),
-			watched_at: v.number(),
-			restored_at: v.number(),
-		}),
-	),
-});
-
 const flushSchema = v.pipe(
-	writeBatchSchema,
-	v.check(
-		(batch) =>
-			batch.libraryUpserts.length +
-				batch.libraryDeletes.length +
-				batch.progressPushes.length +
-				batch.progressDeletes.length +
-				batch.historyDeletes.length +
-				batch.historyRestores.length <=
-			MAX_FLUSH_WRITES,
-	),
+	v.object({ profileId: profileIdSchema, ...writeBatchEntries }),
+	v.check((batch) => withinBatchLimit(batch)),
 );
 
 /** Apply a batch of queued optimistic mutations. Idempotent, so safe to retry. */

@@ -4,9 +4,9 @@ import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
 import { imageUrlOrNull } from "#lib/core/url.js";
 import { MAIN_PROFILE, safeColor, toProfileView } from "#lib/nuvio/profile.js";
 import { pullAvatars, pullProfiles } from "#lib/nuvio/profiles-data.js";
+import { accessOf } from "#lib/server/access.js";
 import { adminUrl } from "#lib/server/admin-port.js";
 import { ADMIN, CACHE, LOGGER, SESSION } from "#lib/services/index.js";
-import { PAYMENTS } from "#lib/services/payments.service.js";
 import { ensureSingleProfile } from "#lib/userdata/single-profile.js";
 import { NUVIO_ADMIN_PORT, NUVIO_ADMIN_PUBLIC_URL } from "$app/env/private";
 import { resolve } from "$app/paths";
@@ -32,43 +32,6 @@ async function adminPortGate(locals: App.Locals): Promise<void> {
 	await locals.nuvio.signOut().catch(() => undefined);
 	locals.services.get(SESSION).clear();
 	redirect(303, `${resolve("admin/login")}?denied=1`);
-}
-
-/**
- * An account on the built-in backend has an access period (null: none ends),
- * and packages to buy more watch time when the gateway is set up and the
- * account has an end to extend. Any other backend's accounts have neither.
- * While the admin runs the service for free (`paymentRequired` off), nothing
- * is sold and no period locks anyone out.
- */
-function accessOf(locals: App.Locals, userId: string) {
-	const builtIn = locals.services.get(BUILT_IN_BACKEND);
-	const managed = builtIn.ownsSession(locals) ? builtIn.user(userId) : null;
-	if (!managed) {
-		return { access: null, packages: [] };
-	}
-	const paymentRequired = builtIn.paymentRequired();
-	const payments = locals.services.get(PAYMENTS);
-	return {
-		access: {
-			expiresAt: managed.isAdmin ? null : managed.expiresAt,
-			expired: paymentRequired && managed.status === "expired",
-			free: !paymentRequired,
-			// Signed up with no trial and no voucher yet: access that ended
-			// as it started.
-			neverActive:
-				!managed.isAdmin &&
-				managed.expiresAt !== null &&
-				managed.expiresAt <= managed.createdAt,
-		},
-		packages:
-			paymentRequired &&
-			!managed.isAdmin &&
-			managed.expiresAt !== null &&
-			payments.enabled()
-				? payments.packages()
-				: [],
-	};
 }
 
 export const load: LayoutServerLoad = async ({ locals, url, fetch }) => {
