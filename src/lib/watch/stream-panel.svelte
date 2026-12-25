@@ -242,7 +242,12 @@
 	}
 
 	/** The desktop app's server fetches any http(s) source, mpv-only ones too. */
+	// Not one its debrid service still has to fetch: what it sends meanwhile is
+	// a clip saying so, not the video.
 	function downloadable(row: Row): boolean {
+		if (row.uncached || row.debridDownload) {
+			return false;
+		}
 		return (
 			isPlayable(row) ||
 			(downloads.onDisk && /^https?:\/\//i.test(row.url ?? ""))
@@ -555,6 +560,7 @@
                 context={contextQuery.current}
                 url={row.url ?? ""}
                 requestHeaders={row.requestHeaders}
+                expectedBytes={row.fileSize}
                 label={row.info.title}
                 addonName={row.addonName}
               />

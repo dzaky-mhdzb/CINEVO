@@ -52,6 +52,13 @@ resume, delete, or play.
 - **Resumable.** Closing the tab pauses a download. It picks up where it left
   off the next time the app is open: a file continues from the bytes already
   saved, and an HLS download skips the segments it already has.
+- **Carries on by itself.** A dropped connection or a host that is briefly
+  unavailable is retried a few times, from the byte it stopped at, before the
+  download is reported as failed.
+- **Never the addon's error clip.** AIOStreams answers a source its debrid
+  service doesn't have yet with a short video that says so. A source marked as
+  not ready has no download button, and a download that gets such a clip anyway
+  fails with a message instead of saving it as the film.
 - **Played from the device.** Once a download finishes, the player uses the
   saved copy for that title, even online, and whichever source you picked.
 

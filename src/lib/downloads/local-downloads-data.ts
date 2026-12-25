@@ -31,6 +31,7 @@ export const newDownloadSchema = v.object({
 		v.pipe(v.unknown(), v.transform(safeRequestHeaders)),
 	),
 	sourceLabel: text(500),
+	expectedBytes: v.optional(v.nullable(v.pipe(v.number(), v.minValue(0)))),
 	addonName: text(200),
 	quality: text(20),
 	// A subtitle the server can't fetch is dropped, never the whole download.

@@ -134,11 +134,14 @@ const fetchSource: SourceFetch = async (url, plan, signal, range = null) => {
 			if (!(error instanceof TypeError)) {
 				throw error;
 			}
-			plan.viaProxy = true;
 		}
 	}
 	try {
-		return await fetch(proxiedUrl(url), { signal, headers });
+		const response = await fetch(proxiedUrl(url), { signal, headers });
+		// Only once it answered: with the connection down both ways fail, and
+		// that is no reason to send the rest through the server.
+		plan.viaProxy = true;
+		return response;
 	} catch (error) {
 		if (signal.aborted) {
 			throw new Aborted();

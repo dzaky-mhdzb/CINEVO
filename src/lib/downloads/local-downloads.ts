@@ -47,6 +47,27 @@ const HIDDEN_PLAN = ".nuvio-plan.json";
 /** What the first builds wrote, in a folder named by the id: moved on load. */
 const LEGACY_RECORD = "record.json";
 
+/**
+ * Windows refuses to replace a file while something reads it (the Downloads
+ * page listing, an indexer), for as long as that takes: a few more tries.
+ */
+async function renameOver(from: string, to: string): Promise<void> {
+	for (let tries = 1; ; tries++) {
+		try {
+			// biome-ignore lint/performance/noAwaitInLoops: one try after another is the point
+			return await rename(from, to);
+		} catch (error) {
+			const { code } = error as NodeJS.ErrnoException;
+			if (!["EPERM", "EACCES", "EBUSY"].includes(code ?? "") || tries === 8) {
+				throw error;
+			}
+			await new Promise((resolve) => {
+				setTimeout(resolve, 10 * tries);
+			});
+		}
+	}
+}
+
 /** An addon URL through the SSRF guard, like the browser's download proxy. */
 const guardedFetch: SourceFetch = async (url, plan, signal, range = null) => {
 	const headers: Record<string, string> = { ...plan.requestHeaders };
@@ -398,7 +419,7 @@ export class LocalDownloads {
 		this.#saving = this.#saving
 			.then(async () => {
 				await writeFile(`${file}.tmp`, text);
-				await rename(`${file}.tmp`, file);
+				await renameOver(`${file}.tmp`, file);
 			})
 			.catch((error: unknown) => {
 				this.logger.warn("Saving a download's record failed", {

@@ -16,6 +16,8 @@ export function failureText(error: string | null): string {
 			return m.downloads_error_playlist();
 		case "no-data":
 			return m.downloads_error_no_data();
+		case "not-ready":
+			return m.downloads_error_not_ready();
 		default:
 			break;
 	}

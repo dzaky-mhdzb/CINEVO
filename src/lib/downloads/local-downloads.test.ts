@@ -79,10 +79,13 @@ async function settled(downloads: LocalDownloads): Promise<DownloadRecord> {
 			);
 			expect(JSON.parse(saved)).toEqual(record);
 		},
-		{ timeout: 3000, interval: 10 },
+		{ timeout: 12_000, interval: 10 },
 	);
 	return record as DownloadRecord;
 }
+
+// Real files and real retry waits: a busy machine needs more than the default.
+vi.setConfig({ testTimeout: 15_000 });
 
 let folder: string;
 beforeEach(async () => {
@@ -139,7 +142,7 @@ describe("LocalDownloads", () => {
 					throw new Error("still running");
 				}
 			},
-			{ timeout: 3000, interval: 10 },
+			{ timeout: 12_000, interval: 10 },
 		);
 		expect((await downloads.list("user:2"))[0]).toMatchObject({
 			folder: "A film (2)",
@@ -246,7 +249,7 @@ describe("LocalDownloads", () => {
 					(await stat(join(folder, "A film", "media")).catch(() => null))?.size,
 				).toBe(500);
 			},
-			{ timeout: 3000, interval: 10 },
+			{ timeout: 12_000, interval: 10 },
 		);
 
 		await downloads.pause(OWNER, started.id);
@@ -403,6 +406,48 @@ describe("LocalDownloads", () => {
 			status: "error",
 			error: "http:404",
 		});
+	});
+
+	it("refuses the clip an addon sends for a source that isn't ready", async () => {
+		const clip = new Uint8Array(29_947);
+		const notice: SourceFetch = async (_url, _plan, _signal, range) =>
+			rangeResponse(clip, range, "video/mp4");
+		const downloads = new LocalDownloads(folder, logger, notice);
+		await downloads.add(OWNER, input({ expectedBytes: 4_000_000_000 }));
+		expect(await settled(downloads)).toMatchObject({
+			status: "error",
+			error: "not-ready",
+			bytes: 0,
+		});
+	});
+
+	it("goes on by itself after the connection drops", async () => {
+		const starts: number[] = [];
+		const dropping: SourceFetch = async (_url, _plan, _signal, range) => {
+			starts.push(range?.start ?? -1);
+			if (starts.length !== 2) {
+				return rangeResponse(FILE, range);
+			}
+			const body = new ReadableStream<Uint8Array>({
+				pull(controller) {
+					if (controller.desiredSize === 1) {
+						controller.enqueue(FILE.slice(0, 400));
+					}
+					controller.close();
+				},
+			});
+			return new Response(body, {
+				status: 206,
+				headers: { "content-range": `bytes 0-999/${FILE.length}` },
+			});
+		};
+		const downloads = new LocalDownloads(folder, logger, dropping);
+		await downloads.add(OWNER, input());
+		const record = await settled(downloads);
+		expect(record).toMatchObject({ status: "done", bytes: FILE.length });
+		expect(starts).toEqual([0, 0, 400]);
+		const file = await downloads.file(OWNER, record.id, "A film.mkv");
+		expect(new Uint8Array(await readFile(file?.path ?? ""))).toEqual(FILE);
 	});
 
 	it("keeps another profile's downloads out of reach", async () => {

@@ -20,6 +20,7 @@
 		context,
 		url,
 		requestHeaders,
+		expectedBytes,
 		label,
 		addonName,
 	}: {
@@ -36,6 +37,7 @@
 		};
 		url: string;
 		requestHeaders?: Record<string, string>;
+		expectedBytes?: number | null;
 		label: string;
 		addonName: string;
 	} = $props();
@@ -76,6 +78,7 @@
 				background: context.background,
 				sourceUrl: url,
 				requestHeaders,
+				expectedBytes,
 				sourceLabel: label,
 				addonName,
 				quality: theme.current.preferredQuality,

@@ -21,6 +21,8 @@ export type DownloadFailure =
 	| "live"
 	| "playlist"
 	| "no-data"
+	/** The addon sent its "not cached yet" (or error) clip instead of the video. */
+	| "not-ready"
 	| "failed"
 	| `http:${number}`
 	| `storage:${number}:${number}`;
@@ -63,6 +65,8 @@ export interface DownloadRecord {
 	/** What the addon asks the source to be fetched with (`proxyHeaders`). */
 	requestHeaders?: Record<string, string>;
 	sourceLabel: string;
+	/** The file's size as the addon gave it, to tell its error clips apart. */
+	expectedBytes?: number | null;
 	addonName: string;
 	/** The preferred quality at the time, for choosing an HLS variant. */
 	quality: string;
@@ -102,6 +106,7 @@ export type NewDownload = Pick<
 	| "sourceUrl"
 	| "requestHeaders"
 	| "sourceLabel"
+	| "expectedBytes"
 	| "addonName"
 	| "quality"
 > & {
