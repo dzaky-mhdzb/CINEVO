@@ -45,6 +45,12 @@ vi.mock("#lib/nuvio/index.js", () => ({
 	NuvioClient: class {},
 }));
 
+const gate = vi.hoisted(() => ({ old: false }));
+vi.mock("#lib/server/app-gate.js", () => ({
+	UPDATE_PATH: "/update",
+	appMustUpdate: async () => gate.old,
+}));
+
 vi.mock("#lib/admin/admin-data.js", () => ({
 	canSignIn: (...args: unknown[]) => admin.canSignIn(...(args as [])),
 	isLocked: () => admin.isLocked(),
@@ -137,7 +143,11 @@ function fakeEvent() {
 		fetch: async () => new Response(),
 		url: new URL("http://localhost/x"),
 		route: { id: null },
-		request: { method: "GET", url: "http://localhost/x" },
+		request: {
+			method: "GET",
+			url: "http://localhost/x",
+			headers: new Headers(),
+		},
 		locals: {} as Record<string, unknown>,
 	};
 }
@@ -154,6 +164,7 @@ beforeEach(() => {
 	backends.banned.clear();
 	database.tryConnect.mockReturnValue(null);
 	env.allowCustom = false;
+	gate.old = false;
 	maintenance.enabled = false;
 	maintenance.isAdmin.mockReturnValue(false);
 });
@@ -197,6 +208,21 @@ describe("handle", () => {
 		await handle({ event: probe, resolve: ok } as never);
 
 		expect(ok).toHaveBeenCalledTimes(2);
+	});
+
+	it("keeps an app that has to be updated out", async () => {
+		gate.old = true;
+		await expect(
+			handle({ event: fakeEvent(), resolve: ok } as never),
+		).rejects.toMatchObject({ status: 303, location: "update" });
+
+		const call = fakeEvent();
+		call.url = new URL("http://localhost/api/app/v1/home");
+		const refused = await handle({ event: call, resolve: ok } as never);
+
+		expect(refused.status).toBe(426);
+		expect(await refused.json()).toEqual({ error: "update_required" });
+		expect(ok).not.toHaveBeenCalled();
 	});
 
 	it("keeps a policy the route set itself", async () => {
@@ -413,7 +439,11 @@ describe("handle", () => {
 				event: {
 					...fakeEvent(),
 					url: new URL(`http://localhost${path}`),
-					request: { method: "GET", url: `http://localhost${path}` },
+					request: {
+						method: "GET",
+						url: `http://localhost${path}`,
+						headers: new Headers(),
+					},
 				},
 				resolve: ok,
 			} as never);
@@ -435,6 +465,7 @@ describe("handle", () => {
 			request: {
 				method: "GET",
 				url: `http://localhost/detail/movie/tt1/__data.json?x-sveltekit-invalidated=${mask}`,
+				headers: new Headers(),
 			},
 		});
 

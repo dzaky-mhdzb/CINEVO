@@ -19,6 +19,7 @@ import {
 } from "#lib/admin/backends-data.js";
 import { openDuringMaintenance } from "#lib/admin/maintenance.js";
 import { maintenanceState } from "#lib/admin/maintenance-data.js";
+import { refuse } from "#lib/app-api/respond.js";
 import type { AccessStatus } from "#lib/backend/accounts.js";
 import { BUILT_IN_MOUNT } from "#lib/backend/handler.js";
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
@@ -35,6 +36,7 @@ import {
 	startAdminPort,
 	viaAdminPort,
 } from "#lib/server/admin-port.js";
+import { appMustUpdate } from "#lib/server/app-gate.js";
 import { ACTIVITY } from "#lib/services/activity.service.js";
 import {
 	ADMIN,
@@ -46,12 +48,16 @@ import {
 } from "#lib/services/index.js";
 import { PAYMENTS } from "#lib/services/payments.service.js";
 import { createRequestScope, serverServices } from "#lib/services/server.js";
-import type { StoredSession } from "#lib/services/session.service.js";
+import type {
+	SessionService,
+	StoredSession,
+} from "#lib/services/session.service.js";
 import { SESSION_STORE } from "#lib/services/session-store.service.js";
 import { dev } from "$app/env";
 import {
 	NUVIO_ADMIN_PORT,
 	NUVIO_ALLOW_CUSTOM_BACKENDS,
+	NUVIO_DATA_DIR,
 	NUVIO_DEFAULT_BACKEND,
 	NUVIO_SEED_ACCOUNT,
 } from "$app/env/private";
@@ -462,29 +468,54 @@ function holdForMaintenance(
 	}
 }
 
-export const appHandle: Handle = async ({ event, resolve }) => {
-	const startedAt = performance.now();
-	const routed = adminPortRoute(event);
-	if (routed) {
-		return routed;
+/**
+ * An Android app behind the published version can't be used until it is
+ * updated: the native app is told so in its own API, the old one that showed
+ * the site goes to the update page.
+ */
+async function holdOldApp(event: RequestEvent): Promise<Response | null> {
+	const path = event.url.pathname;
+	const agent = event.request.headers.get("user-agent");
+	if (!(await appMustUpdate(agent, path, NUVIO_DATA_DIR))) {
+		return null;
 	}
-	makeBuiltInDefault(event.url.origin);
-	const services = createRequestScope(event);
-	event.locals.services = services;
-	const session = services.get(SESSION);
-	let stored: StoredSession | null;
+	if (path.startsWith("/api/")) {
+		const refused = refuse(426, "update_required");
+		applySecurityHeaders(refused.headers);
+		return refused;
+	}
+	redirect(303, resolvePath("update"));
+}
+
+/** The signed-in session, or null when signed out or it can't be refreshed now. */
+async function readStored(
+	session: SessionService,
+): Promise<StoredSession | null> {
 	try {
 		// Refreshes through the session store when due : the one refresh path
 		// the background sync shares, so the two never race on a rotated token.
-		stored = await session.read();
+		return await session.read();
 	} catch (error) {
 		if (!(error instanceof NuvioApiError)) {
 			throw error;
 		}
 		// Upstream hiccup (5xx, 429) mid-refresh: this request goes signed-out,
 		// the session is kept, and the next request retries.
-		stored = null;
+		return null;
 	}
+}
+
+export const appHandle: Handle = async ({ event, resolve }) => {
+	const startedAt = performance.now();
+	const answered = adminPortRoute(event) ?? (await holdOldApp(event));
+	if (answered) {
+		return answered;
+	}
+	makeBuiltInDefault(event.url.origin);
+	const services = createRequestScope(event);
+	event.locals.services = services;
+	const session = services.get(SESSION);
+	let stored = await readStored(session);
 
 	const db = services.get(DATABASE).tryConnect();
 	const policy = policyOrDefault(db);

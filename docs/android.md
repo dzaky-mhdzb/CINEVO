@@ -104,6 +104,13 @@ have to uninstall first, losing its sign-in and its downloads.
 
 The server serves them at `/apk` and `/apk/version`; no rebuild or restart.
 Installed apps compare `versionCode` on their next launch and offer the update.
+
+**Publishing locks out every older version at once.** The server turns away an
+app whose version name is behind the published one: the native app shows its
+update screen, version 1 is sent to `/update`. Publish only a tested APK, and
+put the file in place before `android.json`. A film downloaded with 2.0.1 or
+older still plays without a connection, since nothing asks the server then.
+
 They stream it straight into the system installer, which installs it only if it
 is this app, signed with the same key, and asks first.
 

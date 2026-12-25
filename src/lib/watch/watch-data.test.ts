@@ -526,6 +526,7 @@ describe("pullSubtitles", () => {
 				url: "https://s/1.srt",
 				addonName: "OpenSubtitles",
 				sdh: false,
+				release: "",
 			},
 			{
 				id: "os:1",
@@ -533,7 +534,37 @@ describe("pullSubtitles", () => {
 				url: "https://s/2.srt",
 				addonName: "OpenSubtitles",
 				sdh: true,
+				release: "",
 			},
+		]);
+	});
+
+	it("names the release and leaves out an addon's error", async () => {
+		const ids = [
+			"Interstellar.2014.BluRay.YIFY_2",
+			"[HI]Breaking Bad S01_10",
+			"1955298347",
+			"error.[❌] Some addon",
+		];
+		const options = await pullSubtitles(
+			{
+				getSubtitles: vi.fn(async () => ({
+					subtitles: ids.map((id, i) => ({
+						id,
+						url: `https://s/${i}.srt`,
+						lang: "ind",
+						addonId: "aio",
+						addonName: "AIO",
+					})),
+					errors: [],
+				})),
+			},
+			{ type: "movie", id: "tt1" },
+		);
+		expect(options.map((option) => option.release)).toEqual([
+			"Interstellar.2014.BluRay.YIFY",
+			"[HI]Breaking Bad S01",
+			"",
 		]);
 	});
 });

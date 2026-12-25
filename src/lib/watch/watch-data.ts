@@ -320,6 +320,25 @@ export interface SubtitleOption {
 	url: string;
 	addonName: string;
 	sdh: boolean;
+	/** The release it was made for, where its site names it; else empty. */
+	release: string;
+}
+
+/**
+ * AIOStreams reports an addon that failed as one more subtitle, whose
+ * "language" is the error's text.
+ */
+function isErrorNotice(subtitle: { id: string; lang: string }): boolean {
+	return subtitle.id.startsWith("error.") || subtitle.lang.includes("[❌]");
+}
+
+/**
+ * The release in an id such as `Film.2014.BluRay.YIFY_2`: the sites number
+ * what they found. An id that is only a number or a hash names none.
+ */
+function releaseOf(id: string): string {
+	const name = id.replace(/_\d+$/, "").trim();
+	return /[a-z]{2}/i.test(name) && /[\s._()[\]-]/.test(name) ? name : "";
 }
 
 /**
@@ -335,7 +354,7 @@ export async function pullSubtitles(
 	const seen = new Set<string>();
 	const options: SubtitleOption[] = [];
 	for (const subtitle of subtitles) {
-		if (!subtitle.url || seen.has(subtitle.url)) {
+		if (!subtitle.url || seen.has(subtitle.url) || isErrorNotice(subtitle)) {
 			continue;
 		}
 		seen.add(subtitle.url);
@@ -345,6 +364,7 @@ export async function pullSubtitles(
 			url: subtitle.url,
 			addonName: subtitle.addonName,
 			sdh: SDH_MARKER.test(`${subtitle.lang} ${subtitle.id}`),
+			release: releaseOf(subtitle.id),
 		});
 	}
 	return options;
