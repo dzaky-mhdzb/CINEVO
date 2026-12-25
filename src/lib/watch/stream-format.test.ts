@@ -423,6 +423,25 @@ describe("labelSaysUncached", () => {
 	});
 });
 
+describe("a release that looks like another title", () => {
+	const streams = [
+		stream({ index: 0, title: "Other 1080p", bingeGroup: "x", doubtful: true }),
+		stream({ index: 1, title: "Show 720p" }),
+	];
+
+	it("is passed over while another plays", () => {
+		expect(pickPreferredStream(streams, "auto")?.index).toBe(1);
+		expect(pickPreferredStream(streams, "1080p")?.index).toBe(1);
+		expect(pickPreferredStream([streams[0]], "1080p")?.index).toBe(0);
+	});
+
+	it("isn't the next episode's pick", () => {
+		expect(
+			pickBingeStream(streams, { addonName: "Torrentio", bingeGroup: "x" }),
+		).toBeNull();
+	});
+});
+
 describe("an uncached release", () => {
 	it("is passed over while a cached one plays", () => {
 		const streams = [

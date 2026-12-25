@@ -55,7 +55,9 @@ export const load: PageServerLoad = ({
 		// it from this browser's storage: no fan-out to the addons for it.
 		streams: url.searchParams.has("stream")
 			? null
-			: client.then((addons) => pullStreams(addons, video)).catch(() => null),
+			: client
+					.then(async (addons) => (await pullStreams(addons, video)).streams)
+					.catch(() => null),
 		subtitles: client
 			.then((addons) =>
 				pullSubtitles(addons, {

@@ -25,6 +25,8 @@ export interface ResolvedStream {
 	 * cached yet" clip (AIOStreams), not the title.
 	 */
 	uncached?: boolean;
+	/** Looks like another title or episode (`right-title.ts`): listed last. */
+	doubtful?: boolean;
 }
 
 /**
@@ -422,7 +424,9 @@ export function pickPreferredStream(
 	const ready = webReady.filter(
 		(stream) => !(stream.debridDownload || stream.uncached),
 	);
-	const playable = ready.length > 0 ? ready : webReady;
+	const startable = ready.length > 0 ? ready : webReady;
+	const sure = startable.filter((stream) => !stream.doubtful);
+	const playable = sure.length > 0 ? sure : startable;
 
 	const target = QUALITY_RANK[preferred];
 
@@ -515,6 +519,7 @@ export function pickBingeStream(
 			(stream) =>
 				isPlayable(stream) &&
 				!stream.uncached &&
+				!stream.doubtful &&
 				stream.addonName === previous.addonName &&
 				stream.bingeGroup === previous.bingeGroup,
 		) ?? null

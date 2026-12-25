@@ -477,11 +477,11 @@ describe("pullStreams", () => {
 			],
 			errors: [],
 		}));
-		const streams = await pullStreams(
-			{ getStreams },
+		const { streams } = await pullStreams(
+			{ getStreams, getMeta: async () => null },
 			{ type: "series", id: "tt1:1:2" },
 		);
-		expect(getStreams).toHaveBeenCalledWith("series", "tt1:1:2");
+		expect(getStreams).toHaveBeenCalledWith("series", "tt1:1:2", false);
 		expect(streams[0]).toMatchObject({
 			index: 0,
 			url: "https://cdn/e2.mp4",
@@ -493,6 +493,40 @@ describe("pullStreams", () => {
 			infoHash: "abc",
 			bingeGroup: null,
 		});
+	});
+
+	it("lists what looks like another title last", async () => {
+		const file = (filename: string) => ({
+			url: `https://cdn/${filename}`,
+			addonId: "aio",
+			addonName: "AIOStreams",
+			behaviorHints: { filename },
+		});
+		const getMeta = vi.fn(async () => ({
+			meta: { id: "tt1", type: "series", name: "One Piece", videos: [] },
+			addon: {} as never,
+		}));
+		const { streams } = await pullStreams(
+			{
+				getStreams: async () => ({
+					streams: [file("Frieren.S01E01.mkv"), file("One.Piece.S01E01.mkv")],
+					errors: [],
+				}),
+				getMeta,
+			},
+			{ type: "series", id: "tt1:1:1" },
+		);
+		expect(getMeta).toHaveBeenCalledWith("series", "tt1");
+		expect(
+			streams.map(({ index, filename, doubtful }) => [
+				index,
+				filename,
+				doubtful,
+			]),
+		).toEqual([
+			[0, "One.Piece.S01E01.mkv", false],
+			[1, "Frieren.S01E01.mkv", true],
+		]);
 	});
 });
 

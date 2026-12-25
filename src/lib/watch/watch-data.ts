@@ -1,4 +1,9 @@
-import type { AddonClient, Meta, StreamWithSource } from "#lib/addons/index.js";
+import type {
+	AddonClient,
+	AddonError,
+	Meta,
+	StreamWithSource,
+} from "#lib/addons/index.js";
 import { pooledMap } from "#lib/core/pool.js";
 import { safeRequestHeaders } from "#lib/core/request-headers.js";
 import { httpUrlOrNull } from "#lib/core/url.js";
@@ -18,6 +23,7 @@ import {
 	resumePoint,
 	resumeRowFor,
 } from "./playback-context.ts";
+import { doubtful } from "./right-title.ts";
 import { nextAiring, type ScheduleDeps, upcomingAfter } from "./schedule.ts";
 import { labelSaysUncached, type ResolvedStream } from "./stream-format.ts";
 
@@ -303,13 +309,34 @@ export function shapeStream(
 	};
 }
 
-/** Every addon's streams for a video : the player load's cold-start pick. */
+/**
+ * Every addon's streams for a video, in their order, but with the ones that
+ * look like another title or episode last. `fresh` skips the addons' caches.
+ */
 export async function pullStreams(
-	client: Pick<AddonClient, "getStreams">,
+	client: Pick<AddonClient, "getStreams" | "getMeta">,
 	video: { type: string; id: string },
-): Promise<ResolvedStream[]> {
-	const { streams } = await client.getStreams(video.type, video.id);
-	return streams.map(shapeStream);
+	fresh = false,
+): Promise<{ streams: ResolvedStream[]; errors: AddonError[] }> {
+	const [{ streams, errors }, title] = await Promise.all([
+		client.getStreams(video.type, video.id, fresh),
+		client
+			.getMeta(video.type, parseVideoId(video.type, video.id).contentId)
+			.catch(() => null),
+	]);
+	const shaped = streams.map(shapeStream);
+	if (!title) {
+		return { streams: shaped, errors };
+	}
+	const marks = doubtful(shaped, title.meta, video);
+	const marked = shaped.map((stream, i) => ({ ...stream, doubtful: marks[i] }));
+	return {
+		streams: [
+			...marked.filter((stream) => !stream.doubtful),
+			...marked.filter((stream) => stream.doubtful),
+		].map((stream, index) => ({ ...stream, index })),
+		errors,
+	};
 }
 
 const SDH_MARKER = /\b(sdh|cc|hi|hearing[- ]impaired)\b|\[cc\]/i;

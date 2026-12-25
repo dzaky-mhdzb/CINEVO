@@ -44,6 +44,14 @@ describe("appStreams", () => {
 		]);
 	});
 
+	it("says which ones look like another title", () => {
+		const listed = appStreams([
+			stream({ filename: "a.mkv" }),
+			stream({ filename: "b.mkv", doubtful: true }),
+		]);
+		expect(listed.map(({ doubtful }) => doubtful)).toEqual([false, true]);
+	});
+
 	it("keeps a notWebReady link: a native player opens it", () => {
 		expect(
 			appStreams([

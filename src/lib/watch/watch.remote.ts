@@ -7,7 +7,7 @@ import { CACHE } from "#lib/services/index.js";
 import { command, query } from "$app/server";
 import { debridLinkStatus } from "./debrid-link.ts";
 import { lastLinkSchema, writeLastLink } from "./last-links.ts";
-import { pullPlaybackMeta, pullSubtitles, shapeStream } from "./watch-data.ts";
+import { pullPlaybackMeta, pullStreams, pullSubtitles } from "./watch-data.ts";
 
 /**
  * A video's meta context (heading, art, episode tag) for the source drawer,
@@ -39,9 +39,9 @@ export const resolveStreams = query(
 	}),
 	async ({ type, id, fresh }) => {
 		const { client } = await getAddonClient();
-		const { streams, errors } = await client.getStreams(type, id, fresh);
+		const { streams, errors } = await pullStreams(client, { type, id }, fresh);
 		return {
-			streams: streams.map(shapeStream),
+			streams,
 			errors: errors.map((entry) => ({
 				addonName: entry.addonName,
 				reason: entry.reason,

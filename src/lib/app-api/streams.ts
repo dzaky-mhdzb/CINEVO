@@ -25,6 +25,8 @@ export interface AppStream {
 	headers: Record<string, string>;
 	/** False while the addon's debrid service still has to fetch the file. */
 	ready: boolean;
+	/** Looks like another title or episode: to try and to list last. */
+	doubtful: boolean;
 }
 
 /**
@@ -56,6 +58,7 @@ export function appStreams(streams: readonly ResolvedStream[]): AppStream[] {
 				bingeGroup: stream.bingeGroup,
 				headers: stream.requestHeaders ?? {},
 				ready: !(stream.uncached || stream.debridDownload),
+				doubtful: stream.doubtful === true,
 			},
 		];
 	});
