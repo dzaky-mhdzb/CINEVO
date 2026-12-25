@@ -207,7 +207,7 @@ function sourcesFor(
 }
 
 /** Takes one title from each list in turn, so no one catalog fills the page. */
-function interleave(lists: MetaPreview[][]): MetaPreview[] {
+export function interleave(lists: MetaPreview[][]): MetaPreview[] {
 	const out: MetaPreview[] = [];
 	const longest = Math.max(0, ...lists.map((list) => list.length));
 	for (let index = 0; index < longest; index++) {
