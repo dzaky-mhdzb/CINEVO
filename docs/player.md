@@ -71,7 +71,8 @@ through the server. Two things trigger it:
   playback starts and switches straight away; the silence check a few seconds in
   is only a backstop. Surround is not preserved.
 - **A container the browser refuses** (Matroska where `<video>` doesn't play
-  it). Audio the browser decodes is copied as is.
+  it). Audio the browser decodes is copied as is, on its own sample clock:
+  Matroska rounds each packet's time to the millisecond, which would crackle.
 
 It needs a browser with `MediaSource`, or `ManagedMediaSource` on an iPhone (iOS
 17.1 and later), where classic MSE doesn't exist. There, AirPlay is off while

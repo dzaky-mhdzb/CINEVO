@@ -7,7 +7,6 @@ import {
 	MATROSKA,
 	MP4,
 	Mp4OutputFormat,
-	Output,
 	StreamTarget,
 	UrlSource,
 } from "mediabunny";
@@ -17,6 +16,7 @@ import { directSource, sourceFetch } from "#lib/player/direct-source.js";
 import type { AudioTrackOption } from "#lib/player/media.js";
 import { MkvTextTracks } from "#lib/player/mkv-text-tracks.js";
 import * as mse from "#lib/player/mse.js";
+import { SteadyAudioOutput } from "#lib/player/steady-audio.js";
 import {
 	audioTrackLabel,
 	bufferedAhead,
@@ -448,7 +448,7 @@ export class TransmuxSession {
 	}
 
 	#output(el: HTMLVideoElement, mine: number) {
-		return new Output({
+		return new SteadyAudioOutput({
 			format: new Mp4OutputFormat({
 				fastStart: "fragmented",
 				minimumFragmentDuration: 1,
