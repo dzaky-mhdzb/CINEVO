@@ -8,7 +8,11 @@ import { NUVIO_SYNC, USER_DATA_STORE } from "#lib/userdata/tokens.js";
 
 const state = vi.hoisted(() => ({ services: null as unknown }));
 const nuvio = { marker: "request client" };
-const nuvioSync = { ensureImported: vi.fn(), touch: vi.fn() };
+const nuvioSync = {
+	ensureImported: vi.fn(),
+	finished: vi.fn(),
+	touch: vi.fn(),
+};
 
 // The handler, with its schema kept on it so a test can validate against it.
 function remoteFunction(schemaOrFn: unknown, fn?: object) {
@@ -58,9 +62,34 @@ beforeEach(() => {
 	store = new UserDataStore({ connect: () => db }, new UserDataEvents());
 	nuvioSync.ensureImported.mockReset().mockResolvedValue(true);
 	nuvioSync.touch.mockReset();
+	nuvioSync.finished.mockReset();
 	state.services = new Container("test")
 		.provide(USER_DATA_STORE, store)
 		.provide(NUVIO_SYNC, nuvioSync as never);
+});
+
+describe("a finished video", () => {
+	const push = (position: number) =>
+		flushWrites({
+			...empty,
+			progressPushes: [
+				{
+					content_id: "tt1",
+					content_type: "movie",
+					video_id: "tt1",
+					position,
+					duration: 100_000,
+					last_watched: 5,
+				},
+			],
+		});
+
+	it("sends a finished video out ahead of the schedule, and only that", async () => {
+		await push(40_000);
+		expect(nuvioSync.finished).not.toHaveBeenCalled();
+		await push(95_000);
+		expect(nuvioSync.finished).toHaveBeenCalledWith("user-1");
+	});
 });
 
 describe("syncSnapshot", () => {

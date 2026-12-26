@@ -1,13 +1,16 @@
 import { titleMeta } from "#lib/addons/server.js";
 import { pullEnrichedHistory } from "#lib/history/history-data.js";
 import { profileData } from "#lib/userdata/server.js";
+import { resolve } from "$app/paths";
 import type { PageServerLoad } from "./$types";
 
 // Streamed, never awaited. The addon enrichment (posters / clean titles) runs
 // here rather than in a client query, so rows arrive named instead of showing
 // raw content ids until a second round trip lands. One page at a time: a
 // profile with years of history would otherwise look up every title it holds.
-export const load: PageServerLoad = ({ locals, fetch, url }) => {
+export const load: PageServerLoad = ({ depends, locals, fetch, url }) => {
+	// The page asks again once the sync store hears of something newer.
+	depends(resolve("account/history"));
 	const page = Number(url.searchParams.get("page") ?? 1);
 	return {
 		page,

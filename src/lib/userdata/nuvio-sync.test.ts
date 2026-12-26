@@ -250,6 +250,34 @@ describe("syncUser", () => {
 		expect(store.dueOutbox(U, 1)).toEqual([]);
 	});
 
+	it("fetches the history entry a finished video becomes in the same sync", async () => {
+		await imported();
+		const watch = (key: string, position: number) => ({
+			entity: "progress" as const,
+			key,
+			record: {
+				progressKey: key,
+				contentId: key,
+				contentType: "movie" as const,
+				videoId: key,
+				season: null,
+				episode: null,
+				position,
+				duration: 100_000,
+				lastWatched: 3,
+			},
+			deleted: false,
+			at: 3,
+		});
+		store.applyWrites(U, 1, [watch("tt1", 20_000)]);
+		await sync.syncUser(U);
+		expect(client.watchHistory.pullDelta).toHaveBeenCalledTimes(1);
+
+		store.applyWrites(U, 1, [watch("tt2", 95_000)]);
+		await sync.syncUser(U);
+		expect(client.watchHistory.pullDelta).toHaveBeenCalledTimes(3);
+	});
+
 	it("keeps paging while a feed returns full pages", async () => {
 		await imported();
 		const page = Array.from({ length: 1000 }, (_, index) => ({
@@ -330,6 +358,24 @@ describe("scheduling", () => {
 		await vi.waitFor(() => {
 			expect(tokens.credentialsFor).toHaveBeenCalledTimes(2);
 		});
+	});
+
+	it("sends a finished video out once the window has passed", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		sync.touch(U);
+		await vi.advanceTimersByTimeAsync(0);
+		now += 5000;
+		sync.finished(U);
+		sync.finished(U);
+		await vi.advanceTimersByTimeAsync(29_000);
+		expect(tokens.credentialsFor).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(tokens.credentialsFor).toHaveBeenCalledTimes(2);
+
+		sync.finished(U);
+		sync.dispose();
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(tokens.credentialsFor).toHaveBeenCalledTimes(2);
 	});
 
 	it("the interval syncs recently active users and forgets idle ones", async () => {

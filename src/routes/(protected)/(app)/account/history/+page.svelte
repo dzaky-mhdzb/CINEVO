@@ -15,6 +15,7 @@
 	import type { EnrichedHistoryRow } from "#lib/history/history-data.js";
 	import { getLocale, m } from "#lib/i18n/index.js";
 	import { sync } from "#lib/sync/store.svelte.js";
+	import { invalidate } from "$app/navigation";
 	import { resolve } from "$app/paths";
 
 	let { data } = $props();
@@ -39,6 +40,23 @@
 	);
 	const page = $derived(historyStream.current.page);
 	const pageCount = $derived(historyStream.current.pageCount);
+
+	// Something finished since the load ran, here or on another device (the app,
+	// say) : the first page fetches itself again, once per change.
+	let askedFor = 0;
+	$effect(() => {
+		const newest = sync.authoritative ? (sync.history[0]?.watchedAt ?? 0) : 0;
+		const { page: shown, rows: loaded } = historyStream.current;
+		const known = Math.max(askedFor, loaded[0]?.watchedAt ?? 0);
+		if (!historyStream.ready || shown !== 1 || newest <= known) {
+			return;
+		}
+		const timer = setTimeout(() => {
+			askedFor = newest;
+			void invalidate(resolve("account/history"));
+		}, 500);
+		return () => clearTimeout(timer);
+	});
 
 	function pageHref(target: number): string {
 		return target === 1

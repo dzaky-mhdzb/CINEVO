@@ -11,6 +11,7 @@ import type {
 	LibraryRecord,
 	ProgressRecord,
 } from "#lib/sync/types.js";
+import { watchedToEnd } from "#lib/sync/write-batch.js";
 import {
 	backoffMs,
 	historyChanges,
@@ -60,6 +61,8 @@ export class NuvioSync implements DisposableService {
 	readonly #lastSync = new Map<string, number>();
 	readonly #running = new Map<string, Promise<void>>();
 	readonly #imports = new Map<string, Promise<boolean>>();
+	/** Syncs waiting for their user's `touchAfterMs` to pass. */
+	readonly #soon = new Map<string, ReturnType<typeof setTimeout>>();
 	#timer: ReturnType<typeof setInterval> | undefined;
 	readonly #intervalMs: number;
 	readonly #activeWindowMs: number;
@@ -91,6 +94,24 @@ export class NuvioSync implements DisposableService {
 		if (now - (this.#lastSync.get(userId) ?? 0) > this.#touchAfterMs) {
 			void this.syncUser(userId);
 		}
+	}
+
+	/**
+	 * A video was just watched to its end : Nuvio turns that into the history
+	 * entry, so it goes out now, or as soon as `touch` would sync again. Left to
+	 * the schedule it took minutes to show, on a page opened to look for it.
+	 */
+	finished(userId: string): void {
+		this.touch(userId);
+		if (this.#soon.has(userId)) {
+			return;
+		}
+		const timer = setTimeout(() => {
+			this.#soon.delete(userId);
+			void this.syncUser(userId);
+		}, this.#touchAfterMs);
+		timer.unref?.();
+		this.#soon.set(userId, timer);
 	}
 
 	/** One scheduler pass: every user active within the window, bounded. */
@@ -147,6 +168,10 @@ export class NuvioSync implements DisposableService {
 	dispose(): void {
 		clearInterval(this.#timer);
 		this.#timer = undefined;
+		for (const timer of this.#soon.values()) {
+			clearTimeout(timer);
+		}
+		this.#soon.clear();
 	}
 
 	/** No new passes; resolves once the syncs and imports already running are done. */
@@ -217,7 +242,11 @@ export class NuvioSync implements DisposableService {
 			try {
 				// biome-ignore lint/performance/noAwaitInLoops: one profile at a time keeps a user's sync to one request in flight
 				await this.#pull(client, userId, profileId);
-				await this.#push(client, userId, profileId);
+				// Nuvio turns a video watched to its end into a history entry :
+				// fetched now, not at the next pass minutes later.
+				if (await this.#push(client, userId, profileId)) {
+					await this.#pull(client, userId, profileId);
+				}
 			} catch (error) {
 				this.logger.warn("Nuvio sync failed; will retry", {
 					userId,
@@ -308,17 +337,20 @@ export class NuvioSync implements DisposableService {
 		}
 	}
 
+	/** Whether a video watched to its end went out. */
 	async #push(
 		client: NuvioClient,
 		userId: string,
 		profileId: number,
-	): Promise<void> {
+	): Promise<boolean> {
+		let finished = false;
 		const due = this.store.dueOutbox(userId, profileId);
 		for (const call of pushCalls(due, profileId)) {
 			try {
 				// biome-ignore lint/performance/noAwaitInLoops: sequential on purpose, one write in flight per user
 				await call.send(client);
 				this.store.settleOutbox(userId, profileId, call.entries, { ok: true });
+				finished ||= call.entries.some(isFinishedVideo);
 			} catch (error) {
 				this.store.settleOutbox(userId, profileId, call.entries, {
 					ok: false,
@@ -332,6 +364,7 @@ export class NuvioSync implements DisposableService {
 				});
 			}
 		}
+		return finished;
 	}
 }
 
@@ -375,6 +408,13 @@ async function pullAllProgress(
 		since = next;
 	}
 	return [...rows.values()];
+}
+
+function isFinishedVideo({ entity, deleted, record }: OutboxEntry): boolean {
+	if (entity !== "progress" || deleted) {
+		return false;
+	}
+	return watchedToEnd(record as ProgressRecord);
 }
 
 /** The outbox as Nuvio calls: one per entity and operation. */

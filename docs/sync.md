@@ -34,6 +34,8 @@ A background sync runs for each signed-in person:
   for that account is under 30 seconds old. A write from the app (adding to the
   library, saving progress) counts as activity too, so it usually reaches Nuvio
   within half a minute.
+- **Within 30 seconds of a video watched to its end**, so the history entry
+  Nuvio makes of it shows up on every device without waiting for the schedule.
 - **Every 5 minutes** for as long as the account is **active**: it made a
   request in the last 30 minutes, or has a tab open on this instance (an open
   tab's live connection counts as a request every 25 seconds). Idle accounts are

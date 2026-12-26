@@ -84,3 +84,11 @@ export function withinBatchLimit(
 		MAX_FLUSH_WRITES
 	);
 }
+
+/** Far enough in that Nuvio counts the video as watched. */
+export function watchedToEnd(progress: {
+	position: number;
+	duration: number;
+}): boolean {
+	return progress.position >= progress.duration * 0.9;
+}

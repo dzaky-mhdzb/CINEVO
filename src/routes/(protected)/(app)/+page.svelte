@@ -38,11 +38,12 @@
 	import { cn } from "#lib/utils.js";
 	import {
 		CONTINUE_WATCHING_LIMIT,
+		mergeResume,
 		resumeName,
 	} from "#lib/watch/continue-watching.js";
 	import type { ResumeRow } from "#lib/watch/watch-data.js";
 	import { browser } from "$app/env";
-	import { invalidateAll } from "$app/navigation";
+	import { invalidate, invalidateAll } from "$app/navigation";
 	import { resolve } from "$app/paths";
 
 	let { data } = $props();
@@ -83,115 +84,56 @@
 	}
 
 	// Continue-watching. The load ships rows already joined to addon meta (name
-	// / art, with a finished series episode rolled forward to the next one);
-	// the local store is the live source once authoritative. Meta falls back to
-	// the library mirror, then to the card's own fallback art.
-	const enrichedById = $derived(
-		new Map(ssrResume.map((item) => [item.id, item])),
+	// / art, with a finished series episode rolled forward to the next one); the
+	// local store, once authoritative, says what was watched since, here or on
+	// another device (see `mergeResume`).
+	const lastWatchedStream = streamed(() => data.lastWatched, 0);
+	const merged = $derived(
+		mergeResume(
+			ssrResume,
+			sync.authoritative ? sync.progress : [],
+			lastWatchedStream.current,
+		),
 	);
 
-	interface ResumeBase {
-		id: string;
-		type: "movie" | "series";
-		videoId: string;
-		season: number | null;
-		episode: number | null;
-		progress: number;
-		remainingMs: number;
-		lastWatched: number;
-	}
-
-	// The in-progress rows before enrichment: the local store when it's
-	// authoritative, otherwise the SSR payload (ordered, so `-index` keeps order).
-	function baseResumeRows(): Map<string, ResumeBase> {
-		const base = new Map<string, ResumeBase>();
-		if (sync.authoritative) {
-			for (const row of sync.progress) {
-				if (row.duration <= 60_000 || row.position >= row.duration * 0.9) {
-					continue;
-				}
-				const existing = base.get(row.contentId);
-				if (existing && existing.lastWatched >= row.lastWatched) {
-					continue;
-				}
-				base.set(row.contentId, {
-					id: row.contentId,
-					type: row.contentType,
-					videoId: row.videoId,
-					season: row.season,
-					episode: row.episode,
-					progress: row.position / row.duration,
-					remainingMs: Math.max(0, row.duration - row.position),
-					lastWatched: row.lastWatched,
-				});
-			}
-			return base;
+	// Watched since the load ran, and only a new load can show it : asked once
+	// per change, after the burst it came in.
+	let askedFor: string | null = null;
+	$effect(() => {
+		const behind =
+			resumeStream.ready && lastWatchedStream.ready ? merged.behind : null;
+		if (!behind || behind === askedFor) {
+			return;
 		}
-		for (const [index, row] of (ssrResume ?? []).entries()) {
-			base.set(row.id, {
-				id: row.id,
-				type: row.type,
-				videoId: row.videoId,
-				season: row.season,
-				episode: row.episode,
-				progress: row.progress,
-				remainingMs: row.remainingMs,
-				lastWatched: -index,
-			});
-		}
-		return base;
-	}
+		const timer = setTimeout(() => {
+			askedFor = behind;
+			void invalidate(resolve("/(protected)/(app)"));
+		}, 1000);
+		return () => clearTimeout(timer);
+	});
 
-	// Merge a base row with the enriched-query hit, the library mirror and (for
-	// the name) the history mirror, in that order of preference, down to the
-	// card's own fallback art.
-	function resumeCard(entry: ResumeBase): ResumeRow {
-		const rich = enrichedById.get(entry.id);
-		const lib = sync.library.find((record) => record.contentId === entry.id);
+	// A card the load didn't name falls back to the library mirror, then (for
+	// the name) the history mirror, down to the card's own fallback art.
+	function resumeCard(card: ResumeRow): ResumeRow {
+		const lib = sync.library.find((record) => record.contentId === card.id);
 		const seen = sync.history.find(
 			(record) =>
-				record.contentId === entry.id && record.title !== record.contentId,
+				record.contentId === card.id && record.title !== record.contentId,
 		);
 		return {
-			id: entry.id,
-			type: entry.type,
-			name: resumeName(entry.id, rich?.name, lib?.name, seen?.title),
-			poster: rich?.poster ?? lib?.poster ?? null,
-			background: rich?.background ?? lib?.background ?? lib?.poster ?? null,
-			logo: rich?.logo ?? null,
-			videoId: rich?.videoId ?? entry.videoId,
-			season: rich?.season ?? entry.season,
-			episode: rich?.episode ?? entry.episode,
-			episodeTitle: rich?.episodeTitle ?? null,
-			progress: rich?.progress ?? entry.progress,
-			remainingMs: rich?.remainingMs ?? entry.remainingMs,
+			...card,
+			name: resumeName(card.id, card.name, lib?.name, seen?.title),
+			poster: card.poster ?? lib?.poster ?? null,
+			background: card.background ?? lib?.background ?? lib?.poster ?? null,
 		};
 	}
 
-	const resume = $derived.by<ResumeRow[]>(() => {
-		const cards = new Map<string, ResumeRow>();
-
-		for (const entry of [...baseResumeRows().values()].sort(
-			(a, b) => b.lastWatched - a.lastWatched,
-		)) {
-			if (!dismissed.has(entry.id)) {
-				cards.set(entry.id, resumeCard(entry));
-			}
-		}
-
-		// A finished series that rolled forward to its next episode: `progress` is
-		// now 0 so it isn't "in progress" locally : the load's resolved rows are
-		// its only source.
-		for (const item of ssrResume) {
-			if (!(cards.has(item.id) || dismissed.has(item.id))) {
-				cards.set(item.id, item);
-			}
-		}
-
-		return [...cards.values()]
-			.filter((item) => item.progress < 0.9)
-			.slice(0, CONTINUE_WATCHING_LIMIT);
-	});
+	const resume = $derived(
+		merged.cards
+			.filter((card) => !dismissed.has(card.id) && card.progress < 0.9)
+			.slice(0, CONTINUE_WATCHING_LIMIT)
+			.map(resumeCard),
+	);
 
 	// The "My library" row reads the local store once it's authoritative so an
 	// add/remove (incl. a right-click action on any poster) reflects instantly —

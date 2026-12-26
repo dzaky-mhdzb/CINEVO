@@ -3,7 +3,11 @@ import * as v from "valibot";
 import { m } from "#lib/i18n/index.js";
 import { requireProfile } from "#lib/server/guards.js";
 import { PROFILE_MISMATCH_STATUS } from "#lib/sync/types.js";
-import { withinBatchLimit, writeBatchEntries } from "#lib/sync/write-batch.js";
+import {
+	watchedToEnd,
+	withinBatchLimit,
+	writeBatchEntries,
+} from "#lib/sync/write-batch.js";
 import { localWrites } from "#lib/userdata/merge.js";
 import { NUVIO_SYNC, USER_DATA_STORE } from "#lib/userdata/tokens.js";
 import { command, query } from "$app/server";
@@ -67,7 +71,10 @@ const flushSchema = v.pipe(
 
 /** Apply a batch of queued optimistic mutations. Idempotent, so safe to retry. */
 export const flushWrites = command(flushSchema, (batch) => {
-	const { profileId, store, userId } = userData(batch.profileId);
+	const { nuvioSync, profileId, store, userId } = userData(batch.profileId);
 	store.applyWrites(userId, profileId, localWrites(batch, Date.now()));
+	if (batch.progressPushes.some(watchedToEnd)) {
+		nuvioSync.finished(userId);
+	}
 	return { ok: true };
 });

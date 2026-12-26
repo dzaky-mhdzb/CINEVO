@@ -1,10 +1,16 @@
 import { homeCatalogSlots, titleMeta } from "#lib/addons/server.js";
 import { pullLibraryItems } from "#lib/library/library-data.js";
 import { profileData } from "#lib/userdata/server.js";
-import { pullContinueWatching } from "#lib/watch/watch-data.js";
+import {
+	pullContinueWatching,
+	pullLastWatched,
+} from "#lib/watch/watch-data.js";
+import { resolve } from "$app/paths";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = ({ locals, fetch }) => {
+export const load: PageServerLoad = ({ depends, locals, fetch }) => {
+	// The page asks again when another device has watched past what it shows.
+	depends(resolve("/(protected)/(app)"));
 	// Nothing is awaited: every pull is streamed to the page as a promise so
 	// the navigation completes on the shell and each row fills in behind its
 	// own skeleton. All three are self-recovering (empty on failure).
@@ -20,6 +26,7 @@ export const load: PageServerLoad = ({ locals, fetch }) => {
 	return {
 		library: pullLibraryItems(data),
 		resume: pullContinueWatching(data, metaLookup).catch(() => []),
+		lastWatched: pullLastWatched(data),
 		// Row headers as soon as the (cached) addon registry is up, each row's
 		// titles as their own nested promise: a row paints when its addon
 		// answers, not when the slowest one does. `[]` is "no catalogs" (add an

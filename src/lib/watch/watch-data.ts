@@ -51,6 +51,8 @@ export interface ResumeRow {
 	episodeTitle: string | null;
 	progress: number;
 	remainingMs: number;
+	/** When the title was last watched (ms), the row's order. */
+	lastWatched: number;
 }
 
 /**
@@ -129,6 +131,7 @@ export async function pullContinueWatching(
 					poster: meta?.poster ?? null,
 					background: meta?.background ?? meta?.poster ?? null,
 					logo: meta?.logo ?? null,
+					lastWatched: row.lastWatched,
 				};
 
 				const complete = row.position >= row.duration * 0.9;
@@ -169,6 +172,12 @@ export async function pullContinueWatching(
 	).filter((item): item is NonNullable<typeof item> => item !== null);
 
 	return items.slice(0, CONTINUE_WATCHING_LIMIT);
+}
+
+/** The newest progress there is : what a load that ran now has seen. */
+export async function pullLastWatched(data: ProfileData): Promise<number> {
+	const rows = await data.progress().catch(() => []);
+	return rows.reduce((newest, row) => Math.max(newest, row.lastWatched), 0);
 }
 
 /**
